@@ -26,8 +26,13 @@ for (const [,attributes] of videos) {
 }
 assert.ok(!/navigator\.hid|127\.0\.0\.1|fetch\(/.test(app),'Landing must not open hardware or make API calls');
 assert.ok(css.includes('prefers-reduced-motion'),'Reduced motion support');
-for (const match of html.matchAll(/data-i18n="([^"]+)"/g)) for(const language of ['en','vi']) assert.ok(content[language][match[1]],`Missing ${language} copy for ${match[1]}`);
-const expectedTargets = ['https://open-hero68.pages.dev/','https://github.com/shizunavn/OpenAula/releases/latest','https://github.com/shizunavn/OpenAula'];
+assert.ok(!/\sstyle\s*=/i.test(html), 'No inline style attributes allowed under strict CSP');
+for (const attr of ['data-i18n', 'data-i18n-aria', 'data-i18n-alt']) {
+  for (const match of html.matchAll(new RegExp(`${attr}="([^"]+)"`, 'g'))) {
+    for (const language of ['en', 'vi']) assert.ok(content[language][match[1]], `Missing ${language} copy for ${attr}="${match[1]}"`);
+  }
+}
+const expectedTargets = ['https://open-aula.pages.dev/','https://github.com/shizunavn/OpenAula/releases/latest','https://github.com/shizunavn/OpenAula'];
 for(const target of expectedTargets)assert.ok(html.includes(`href="${target}"`),`Missing CTA ${target}`);
 const canonical = html.match(/rel="canonical" href="([^"]+)"/)[1];
 assert.ok((await readFile(path.join(output,'robots.txt'),'utf8')).includes(canonical+'sitemap.xml'));

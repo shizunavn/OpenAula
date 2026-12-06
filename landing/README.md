@@ -1,8 +1,10 @@
-# OpenHero68 landing page
+# OpenAula landing page
 
-Standalone static English/Vietnamese site. It uses the real product screenshots,
-logo and bundled Nunito Sans fonts already tracked in this repository. No npm
-installation is needed for its build, checks or local preview.
+Standalone static English/Vietnamese launch site built on a Dark Precision
+Hardware + Bento Grid layout. It uses real product screenshots, board renders
+(`HERO68`, `HERO 68 XS`, `HERO84`, `WIN 68 HE MAX`), logo, and bundled
+Nunito Sans fonts already tracked in this repository. No npm installation is
+needed for its build, checks, or local preview.
 
 ```sh
 npm run build:landing
@@ -11,13 +13,15 @@ npm run preview:landing
 ```
 
 Preview: http://127.0.0.1:4174/. Language selection is browser-local and optional;
-English HTML remains readable without JavaScript. Screenshots can be enlarged
-using a native dialog, or followed as ordinary image links without JavaScript.
+English HTML remains readable without JavaScript, and scroll-reveal sections stay
+visible automatically when scripting or reduced motion is disabled. Screenshots can
+be enlarged using a native dialog, or followed as ordinary image links without
+JavaScript.
 
 ## Cloudflare Pages
 
 Use a separate Direct Upload Pages project named `openhero68-site`. Keep the
-configurator at https://open-hero68.pages.dev/.
+configurator at https://open-aula.pages.dev/.
 
 ```sh
 npm run package:landing
@@ -51,7 +55,7 @@ read the release notes and choose an installer from its assets.
 ## Search Console
 
 The homepage includes a Google Search Console verification meta tag and
-`WebSite` structured data naming OpenHero68. Keep the verification tag in future
+`WebSite` structured data naming OpenAula. Keep the verification tag in future
 deployments to retain ownership verification. The build generates `robots.txt`
 and `sitemap.xml` with the configured canonical origin.
 

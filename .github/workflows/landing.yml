@@ -1,10 +1,10 @@
 name: Landing page
 on:
   pull_request:
-    paths: ['landing/**', 'tools/*landing.mjs', 'docs/images/**', 'src/assets/fonts/**', 'src/assets/openhero68-logo.png', 'package.json', '.github/workflows/landing.yml']
+    paths: ['landing/**', 'tools/*landing.mjs', 'docs/images/**', 'src/assets/fonts/**', 'src/assets/openhero68-logo.png', 'src/assets/hero68.png', 'src/assets/hero68xs.png', 'src/assets/hero84.png', 'src/assets/win68HeMax.png', 'package.json', '.github/workflows/landing.yml']
   push:
     branches: [main]
-    paths: ['landing/**', 'tools/*landing.mjs', 'docs/images/**', 'src/assets/fonts/**', 'src/assets/openhero68-logo.png', 'package.json', '.github/workflows/landing.yml']
+    paths: ['landing/**', 'tools/*landing.mjs', 'docs/images/**', 'src/assets/fonts/**', 'src/assets/openhero68-logo.png', 'src/assets/hero68.png', 'src/assets/hero68xs.png', 'src/assets/hero84.png', 'src/assets/win68HeMax.png', 'package.json', '.github/workflows/landing.yml']
   workflow_dispatch:
 permissions:
   contents: read

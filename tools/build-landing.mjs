@@ -1,4 +1,4 @@
-import {readFile, writeFile, mkdir, copyFile, readdir} from 'node:fs/promises';
+import {readFile, writeFile, mkdir, copyFile, readdir, rm} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
@@ -13,20 +13,30 @@ assert.ok(url.protocol === 'https:' && !url.username && !url.password && url.pat
 const siteUrl = url.origin;
 assert.deepEqual(Object.keys(content.en).sort(), Object.keys(content.vi).sort(), 'EN and VI must have the same translation keys');
 const template = await readFile(path.join(root, 'landing/index.html'), 'utf8');
-for (const match of template.matchAll(/data-i18n="([^"]+)"/g)) assert.ok(content.en[match[1]] && content.vi[match[1]], `Missing translation: ${match[1]}`);
+for (const attr of ['data-i18n', 'data-i18n-aria', 'data-i18n-alt']) {
+  for (const match of template.matchAll(new RegExp(`${attr}="([^"]+)"`, 'g'))) {
+    assert.ok(content.en[match[1]] && content.vi[match[1]], `Missing translation (${attr}): ${match[1]}`);
+  }
+}
 const escape = value => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 const html = template.replace(/\{\{(\w+)\}\}/g, (_, key) => {
   const value = key === 'siteUrl' ? siteUrl : content.en[key];
   assert.equal(typeof value, 'string', `Unknown template key: ${key}`);
   return escape(value);
 });
+await rm(output, {recursive:true, force:true});
 await mkdir(path.join(output, 'assets/fonts'), {recursive:true});
 await mkdir(path.join(output, 'assets/media'), {recursive:true});
+await mkdir(path.join(output, 'assets/boards'), {recursive:true});
 for (const name of ['styles.css', 'app.js', 'content.mjs']) await copyFile(path.join(root, 'landing', name), path.join(output, name));
 for (const [source, destination] of [
   ['docs/images/Open-hero68.png', 'assets/configurator.png'],
   ['docs/images/RGB-Setting-Page.png', 'assets/rhythm.png'],
   ['src/assets/openhero68-logo.png', 'assets/logo.png'],
+  ['src/assets/hero68.png', 'assets/boards/hero68.png'],
+  ['src/assets/hero68xs.png', 'assets/boards/hero68xs.png'],
+  ['src/assets/hero84.png', 'assets/boards/hero84.png'],
+  ['src/assets/win68HeMax.png', 'assets/boards/win68HeMax.png'],
   ['src/assets/fonts/cd31765d.woff2', 'assets/fonts/cd31765d.woff2'],
   ['src/assets/fonts/d47ab3c3.woff2', 'assets/fonts/d47ab3c3.woff2']
 ]) await copyFile(path.join(root, source), path.join(output, destination));
@@ -62,7 +72,7 @@ if (process.argv.includes('--package')) {
   const localEntries = [], centralEntries = [];
   let offset = 0;
   const files = await distributionFiles();
-  const expected = ['_headers','app.js','assets/configurator.png','assets/fonts/cd31765d.woff2','assets/fonts/d47ab3c3.woff2','assets/logo.png','assets/rhythm.png','assets/media/rgb-demo.mp4','assets/media/rgb-poster.jpg','assets/media/gamepad-demo.mp4','assets/media/gamepad-poster.jpg','content.mjs','index.html','robots.txt','sitemap.xml','styles.css'];
+  const expected = ['_headers','app.js','assets/boards/hero68.png','assets/boards/hero68xs.png','assets/boards/hero84.png','assets/boards/win68HeMax.png','assets/configurator.png','assets/fonts/cd31765d.woff2','assets/fonts/d47ab3c3.woff2','assets/logo.png','assets/rhythm.png','assets/media/rgb-demo.mp4','assets/media/rgb-poster.jpg','assets/media/gamepad-demo.mp4','assets/media/gamepad-poster.jpg','content.mjs','index.html','robots.txt','sitemap.xml','styles.css'];
   assert.deepEqual(files, expected.sort(), 'Unexpected files in landing-dist; inspect before packaging');
   for (const file of files) {
     const bytes = await readFile(path.join(output, file));

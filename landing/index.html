@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101112">
+  <meta name="theme-color" content="#0a0c0f">
   <title>{{pageTitle}}</title>
   <meta name="description" content="{{pageDescription}}">
   <meta name="google-site-verification" content="XECZZvT9uRF6IRTA5KtRjSaI1DLSLX5Fj3U19lFOuI8">
@@ -17,7 +17,7 @@
   <meta property="og:description" content="{{pageDescription}}">
   <meta property="og:url" content="{{siteUrl}}/">
   <meta property="og:image" content="{{siteUrl}}/assets/configurator.png">
-  <meta property="og:image:alt" content="OpenAula — open-source software for AULA HERO68 HE">
+  <meta property="og:image:alt" content="{{appAlt}}">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="{{siteUrl}}/assets/configurator.png">
   <link rel="icon" href="assets/logo.png" type="image/png">
@@ -26,88 +26,557 @@
   <script type="module" src="app.js"></script>
 </head>
 <body>
-  <svg class="icon-definitions" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
-    <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
-    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></symbol>
-    <symbol id="github" viewBox="0 0 24 24"><path d="M9 19c-4 1-4-2-6-2m12 5v-4c0-1 .1-1.8-.5-2.5 3.5-.4 6.5-1.7 6.5-6A4.7 4.7 0 0 0 19.7 6c.1-1 .1-2.1-.4-3-1.2-.1-2.7.5-3.7 1.2a13 13 0 0 0-7.2 0C7.4 3.5 5.9 2.9 4.7 3c-.5.9-.5 2-.4 3A4.7 4.7 0 0 0 3 9.5c0 4.3 3 5.6 6.5 6-.6.7-.5 1.5-.5 2.5v4"/></symbol>
-    <symbol id="sliders" viewBox="0 0 24 24"><path d="M4 6h7m4 0h5M4 18h3m4 0h9M4 12h13m4 0h-1M11 3v6M17 9v6M7 15v6"/></symbol>
-    <symbol id="layers" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8l10-5Zm-10 9 10 5 10-5M2 16l10 5 10-5"/></symbol>
-    <symbol id="profile" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM7 9h4m-4 4h10m-2-4h2"/></symbol>
-    <symbol id="expand" viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></symbol>
-  </defs></svg>
+  <svg class="icon-definitions" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+      <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></symbol>
+      <symbol id="github" viewBox="0 0 24 24"><path d="M9 19c-4 1-4-2-6-2m12 5v-4c0-1 .1-1.8-.5-2.5 3.5-.4 6.5-1.7 6.5-6A4.7 4.7 0 0 0 19.7 6c.1-1 .1-2.1-.4-3-1.2-.1-2.7.5-3.7 1.2a13 13 0 0 0-7.2 0C7.4 3.5 5.9 2.9 4.7 3c-.5.9-.5 2-.4 3A4.7 4.7 0 0 0 3 9.5c0 4.3 3 5.6 6.5 6-.6.7-.5 1.5-.5 2.5v4"/></symbol>
+      <symbol id="expand" viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></symbol>
+      <symbol id="sliders" viewBox="0 0 24 24"><path d="M4 6h7m4 0h5M4 18h3m4 0h9M4 12h13m4 0h-1M11 3v6M17 9v6M7 15v6"/></symbol>
+      <symbol id="layers" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8l10-5Zm-10 9 10 5 10-5M2 16l10 5 10-5"/></symbol>
+      <symbol id="bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 10-12h-7l0-8Z"/></symbol>
+      <symbol id="cpu" viewBox="0 0 24 24"><path d="M8 8h8v8H8zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M6 5h12a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/></symbol>
+      <symbol id="play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7V5Z"/></symbol>
+      <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></symbol>
+    </defs>
+  </svg>
+
   <a class="skip-link" href="#main" data-i18n="skip">{{skip}}</a>
+
   <header class="header">
     <div class="shell nav-shell">
-      <a class="brand" href="#" aria-label="OpenAula"><img src="assets/logo.png" alt="" width="34" height="34"><span>OpenHero<span class="brand-number">68</span></span></a>
-      <nav class="navigation" id="navigation" aria-label="Main navigation" data-i18n-aria="navigationLabel">
-        <a href="#features" data-i18n="features">{{features}}</a><a href="#getting-started" data-i18n="gettingStarted">{{gettingStarted}}</a><a href="#faq" data-i18n="faq">{{faq}}</a>
+      <a class="brand" href="#" aria-label="OpenAula">
+        <img src="assets/logo.png" alt="" width="34" height="34">
+        <span>Open<span class="brand-accent">Aula</span></span>
+      </a>
+      <nav class="navigation" id="navigation" aria-label="{{navigationLabel}}" data-i18n-aria="navigationLabel">
+        <a href="#boards" data-i18n="navBoards">{{navBoards}}</a>
+        <a href="#demos" data-i18n="navDemos">{{navDemos}}</a>
+        <a href="#features" data-i18n="navFeatures">{{navFeatures}}</a>
+        <a href="#getting-started" data-i18n="navSetup">{{navSetup}}</a>
+        <a href="#faq" data-i18n="navFaq">{{navFaq}}</a>
       </nav>
-      <div class="nav-actions"><div class="language-switch" role="group" aria-label="Language" data-i18n-aria="language"><button type="button" data-language="en" aria-pressed="true" lang="en">EN</button><button type="button" data-language="vi" aria-pressed="false" lang="vi">VI</button></div><button type="button" class="menu-toggle" aria-controls="navigation" aria-expanded="false" data-i18n-aria="menu" aria-label="{{menu}}"><span></span><span></span></button></div>
+      <div class="nav-actions">
+        <a class="nav-cta" href="https://open-aula.pages.dev/">
+          <span data-i18n="openApp">{{openApp}}</span>
+          <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg>
+        </a>
+        <div class="language-switch" role="group" aria-label="{{language}}" data-i18n-aria="language">
+          <button type="button" data-language="en" aria-pressed="true" lang="en">EN</button>
+          <button type="button" data-language="vi" aria-pressed="false" lang="vi">VI</button>
+        </div>
+        <button type="button" class="menu-toggle" aria-controls="navigation" aria-expanded="false" data-i18n-aria="menu" aria-label="{{menu}}">
+          <span></span>
+          <span></span>
+        </button>
+      </div>
     </div>
   </header>
+
   <main id="main">
-    <section class="hero shell">
-      <p class="eyebrow hero-eyebrow"><span class="status-dot"></span><span data-i18n="eyebrow">{{eyebrow}}</span></p>
-      <h1><span data-i18n="heroLine1">{{heroLine1}}</span><span class="hero-color" data-i18n="heroLine2">{{heroLine2}}</span></h1>
-      <p class="hero-copy" data-i18n="heroBody">{{heroBody}}</p>
-      <div class="actions hero-actions">
-        <a class="button button-primary" href="https://open-hero68.pages.dev/"><span data-i18n="openApp">{{openApp}}</span><svg class="icon"><use href="#arrow"/></svg></a>
-        <a class="button button-secondary" href="https://github.com/shizunavn/OpenAula/releases/latest"><svg class="icon"><use href="#download"/></svg><span data-i18n="download">{{download}}</span></a>
-        <a class="source-link" href="https://github.com/shizunavn/OpenAula"><svg class="icon"><use href="#github"/></svg><span data-i18n="source">{{source}}</span></a>
+    <section class="hero">
+      <div class="hero-backdrop" aria-hidden="true"></div>
+      <div class="shell hero-inner">
+        <p class="eyebrow hero-eyebrow">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span data-i18n="eyebrow">{{eyebrow}}</span>
+        </p>
+        <h1><span data-i18n="heroLine1">{{heroLine1}}</span><span class="hero-color" data-i18n="heroLine2">{{heroLine2}}</span></h1>
+        <p class="hero-copy" data-i18n="heroBody">{{heroBody}}</p>
+        <div class="actions hero-actions">
+          <a class="button button-primary" href="https://open-aula.pages.dev/">
+            <span data-i18n="openApp">{{openApp}}</span>
+            <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg>
+          </a>
+          <a class="button button-secondary" href="https://github.com/shizunavn/OpenAula/releases/latest">
+            <svg class="icon" aria-hidden="true"><use href="#download"/></svg>
+            <span data-i18n="download">{{download}}</span>
+          </a>
+          <a class="source-link" href="https://github.com/shizunavn/OpenAula">
+            <svg class="icon" aria-hidden="true"><use href="#github"/></svg>
+            <span data-i18n="source">{{source}}</span>
+          </a>
+        </div>
+        <p class="hero-note" data-i18n="heroNote">{{heroNote}}</p>
+        <a class="watch-demos" href="#demos">
+          <svg class="icon" aria-hidden="true"><use href="#play"/></svg>
+          <span data-i18n="watchDemos">{{watchDemos}}</span>
+        </a>
+
+        <figure class="app-window">
+          <div class="window-top">
+            <div class="window-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+            <div class="window-title">
+              <strong>OpenAula</strong>
+              <span class="window-path" data-i18n="windowPath">{{windowPath}}</span>
+            </div>
+            <span class="window-mark" aria-hidden="true">[<span>H</span>]</span>
+          </div>
+          <a class="screenshot-link" href="assets/configurator.png" data-lightbox data-i18n-aria="enlarge" aria-label="{{enlarge}}">
+            <img src="assets/configurator.png" alt="{{appAlt}}" data-i18n-alt="appAlt" width="1919" height="910" fetchpriority="high">
+            <span class="expand-hint" aria-hidden="true">
+              <svg class="icon"><use href="#expand"/></svg>
+            </span>
+          </a>
+          <figcaption data-i18n="appCaption">{{appCaption}}</figcaption>
+        </figure>
       </div>
-      <p class="hero-note" data-i18n="heroNote">{{heroNote}}</p>
-      <a class="watch-demos" href="#demos"><span aria-hidden="true">▷</span><span data-i18n="watchDemos">{{watchDemos}}</span><span aria-hidden="true">↓</span></a>
-      <figure class="app-window">
-        <div class="window-top"><div class="window-dots" aria-hidden="true"><i></i><i></i><i></i></div><span>OpenAula <span class="window-path">/ configurator</span></span><span class="window-mark">H<span>68</span></span></div>
-        <a class="screenshot-link" href="assets/configurator.png" data-lightbox data-i18n-aria="enlarge" aria-label="{{enlarge}}"><img src="assets/configurator.png" alt="OpenAula configurator showing the HERO68 keyboard, Quick Settings and configuration sidebar" data-i18n-alt="appAlt" width="1919" height="910" fetchpriority="high"><span class="expand-hint" aria-hidden="true"><svg class="icon"><use href="#expand"/></svg></span></a>
-        <figcaption data-i18n="appCaption">{{appCaption}}</figcaption>
-      </figure>
     </section>
-    <div class="feature-strip"><div class="shell strip-inner"><span data-i18n="strip1">{{strip1}}</span><i></i><span data-i18n="strip2">{{strip2}}</span><i></i><span data-i18n="strip3">{{strip3}}</span><i></i><span data-i18n="strip4">{{strip4}}</span><i></i><span data-i18n="strip5">{{strip5}}</span></div></div>
+
+    <section class="telemetry-bar" aria-label="OpenAula key specifications">
+      <div class="shell telemetry-grid">
+        <div class="telemetry-item">
+          <strong class="mono-stat" data-i18n="metric1Value">{{metric1Value}}</strong>
+          <span data-i18n="metric1Label">{{metric1Label}}</span>
+        </div>
+        <div class="telemetry-item">
+          <strong class="mono-stat" data-i18n="metric2Value">{{metric2Value}}</strong>
+          <span data-i18n="metric2Label">{{metric2Label}}</span>
+        </div>
+        <div class="telemetry-item">
+          <strong class="mono-stat" data-i18n="metric3Value">{{metric3Value}}</strong>
+          <span data-i18n="metric3Label">{{metric3Label}}</span>
+        </div>
+        <div class="telemetry-item">
+          <strong class="mono-stat" data-i18n="metric4Value">{{metric4Value}}</strong>
+          <span data-i18n="metric4Label">{{metric4Label}}</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="shell section boards-section" id="boards" aria-labelledby="boards-title">
+      <div class="section-heading reveal">
+        <p class="eyebrow" data-i18n="boardsTag">{{boardsTag}}</p>
+        <h2 id="boards-title" data-i18n="boardsTitle">{{boardsTitle}}</h2>
+        <p class="muted" data-i18n="boardsBody">{{boardsBody}}</p>
+      </div>
+
+      <div class="boards-grid">
+        <article class="board-card reveal">
+          <div class="board-meta-top">
+            <span class="chip mono-stat" data-i18n="b1Tag">{{b1Tag}}</span>
+            <span class="proto-pill mono-stat" data-i18n="b1Proto">{{b1Proto}}</span>
+          </div>
+          <div class="board-stage">
+            <img src="assets/boards/hero68.png" alt="{{b1Alt}}" data-i18n-alt="b1Alt" width="429" height="173" loading="lazy">
+          </div>
+          <h3 data-i18n="b1Name">{{b1Name}}</h3>
+          <ul class="board-specs">
+            <li data-i18n="b1Spec1">{{b1Spec1}}</li>
+            <li data-i18n="b1Spec2">{{b1Spec2}}</li>
+            <li data-i18n="b1Spec3">{{b1Spec3}}</li>
+          </ul>
+          <span class="status-badge">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span data-i18n="b1Status">{{b1Status}}</span>
+          </span>
+        </article>
+
+        <article class="board-card board-card-featured reveal">
+          <div class="board-meta-top">
+            <span class="chip chip-accent mono-stat" data-i18n="b2Tag">{{b2Tag}}</span>
+            <span class="proto-pill mono-stat" data-i18n="b2Proto">{{b2Proto}}</span>
+          </div>
+          <div class="board-stage">
+            <img src="assets/boards/hero68xs.png" alt="{{b2Alt}}" data-i18n-alt="b2Alt" width="1024" height="391" loading="lazy">
+          </div>
+          <h3 data-i18n="b2Name">{{b2Name}}</h3>
+          <ul class="board-specs">
+            <li data-i18n="b2Spec1">{{b2Spec1}}</li>
+            <li data-i18n="b2Spec2">{{b2Spec2}}</li>
+            <li data-i18n="b2Spec3">{{b2Spec3}}</li>
+          </ul>
+          <span class="status-badge">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span data-i18n="b2Status">{{b2Status}}</span>
+          </span>
+        </article>
+
+        <article class="board-card reveal">
+          <div class="board-meta-top">
+            <span class="chip mono-stat" data-i18n="b3Tag">{{b3Tag}}</span>
+            <span class="proto-pill mono-stat" data-i18n="b3Proto">{{b3Proto}}</span>
+          </div>
+          <div class="board-stage">
+            <img src="assets/boards/hero84.png" alt="{{b3Alt}}" data-i18n-alt="b3Alt" width="429" height="187" loading="lazy">
+          </div>
+          <h3 data-i18n="b3Name">{{b3Name}}</h3>
+          <ul class="board-specs">
+            <li data-i18n="b3Spec1">{{b3Spec1}}</li>
+            <li data-i18n="b3Spec2">{{b3Spec2}}</li>
+            <li data-i18n="b3Spec3">{{b3Spec3}}</li>
+          </ul>
+          <span class="status-badge">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span data-i18n="b3Status">{{b3Status}}</span>
+          </span>
+        </article>
+
+        <article class="board-card reveal">
+          <div class="board-meta-top">
+            <span class="chip chip-cyan mono-stat" data-i18n="b4Tag">{{b4Tag}}</span>
+            <span class="proto-pill mono-stat" data-i18n="b4Proto">{{b4Proto}}</span>
+          </div>
+          <div class="board-stage">
+            <img src="assets/boards/win68HeMax.png" alt="{{b4Alt}}" data-i18n-alt="b4Alt" width="576" height="177" loading="lazy">
+          </div>
+          <h3 data-i18n="b4Name">{{b4Name}}</h3>
+          <ul class="board-specs">
+            <li data-i18n="b4Spec1">{{b4Spec1}}</li>
+            <li data-i18n="b4Spec2">{{b4Spec2}}</li>
+            <li data-i18n="b4Spec3">{{b4Spec3}}</li>
+          </ul>
+          <span class="status-badge">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span data-i18n="b4Status">{{b4Status}}</span>
+          </span>
+        </article>
+      </div>
+
+      <div class="board-callout reveal">
+        <div class="board-callout-copy">
+          <h3 data-i18n="boardsOtherTitle">{{boardsOtherTitle}}</h3>
+          <p class="muted" data-i18n="boardsOtherBody">{{boardsOtherBody}}</p>
+        </div>
+        <a class="button button-secondary" href="https://github.com/shizunavn/OpenAula/issues/new?template=add-a-board.yml">
+          <span data-i18n="boardsOtherLink">{{boardsOtherLink}}</span>
+          <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg>
+        </a>
+      </div>
+    </section>
+
     <section class="shell section demos-section" id="demos" aria-labelledby="demos-title">
-      <div class="section-heading"><p class="eyebrow" data-i18n="demosTag">{{demosTag}}</p><h2 id="demos-title" data-i18n="demosTitle">{{demosTitle}}</h2><p class="muted" data-i18n="demosBody">{{demosBody}}</p></div>
+      <div class="section-heading reveal">
+        <p class="eyebrow" data-i18n="demosTag">{{demosTag}}</p>
+        <h2 id="demos-title" data-i18n="demosTitle">{{demosTitle}}</h2>
+        <p class="muted" data-i18n="demosBody">{{demosBody}}</p>
+      </div>
       <div class="demo-grid">
-        <figure class="video-demo" id="rgb-demo">
-          <video controls playsinline muted preload="none" poster="assets/media/rgb-poster.jpg" width="1280" height="720" data-i18n-aria="rgbDemoTitle" aria-label="{{rgbDemoTitle}}" aria-describedby="rgb-demo-caption"><source src="assets/media/rgb-demo.mp4" type="video/mp4"><a href="assets/media/rgb-demo.mp4" data-i18n="videoFallback">{{videoFallback}}</a></video>
-          <figcaption id="rgb-demo-caption"><div class="demo-title"><h3 data-i18n="rgbDemoTitle">{{rgbDemoTitle}}</h3><time datetime="PT34S">0:34</time></div><p data-i18n="rgbDemoCaption">{{rgbDemoCaption}}</p></figcaption>
+        <figure class="video-demo reveal" id="rgb-demo">
+          <video controls playsinline muted preload="none" poster="assets/media/rgb-poster.jpg" width="1280" height="720" data-i18n-aria="rgbDemoTitle" aria-label="{{rgbDemoTitle}}" aria-describedby="rgb-demo-caption">
+            <source src="assets/media/rgb-demo.mp4" type="video/mp4">
+            <a href="assets/media/rgb-demo.mp4" data-i18n="videoFallback">{{videoFallback}}</a>
+          </video>
+          <figcaption id="rgb-demo-caption">
+            <div class="demo-title">
+              <h3 data-i18n="rgbDemoTitle">{{rgbDemoTitle}}</h3>
+              <time class="mono-stat" datetime="PT34S">0:34</time>
+            </div>
+            <p data-i18n="rgbDemoCaption">{{rgbDemoCaption}}</p>
+          </figcaption>
         </figure>
-        <figure class="video-demo" id="gamepad-demo">
-          <video controls playsinline muted preload="none" poster="assets/media/gamepad-poster.jpg" width="1280" height="720" data-i18n-aria="gamepadDemoTitle" aria-label="{{gamepadDemoTitle}}" aria-describedby="gamepad-demo-caption"><source src="assets/media/gamepad-demo.mp4" type="video/mp4"><a href="assets/media/gamepad-demo.mp4" data-i18n="videoFallback">{{videoFallback}}</a></video>
-          <figcaption id="gamepad-demo-caption"><div class="demo-title"><h3 data-i18n="gamepadDemoTitle">{{gamepadDemoTitle}}</h3><time datetime="PT51S">0:51</time></div><p data-i18n="gamepadDemoCaption">{{gamepadDemoCaption}}</p></figcaption>
+        <figure class="video-demo reveal" id="gamepad-demo">
+          <video controls playsinline muted preload="none" poster="assets/media/gamepad-poster.jpg" width="1280" height="720" data-i18n-aria="gamepadDemoTitle" aria-label="{{gamepadDemoTitle}}" aria-describedby="gamepad-demo-caption">
+            <source src="assets/media/gamepad-demo.mp4" type="video/mp4">
+            <a href="assets/media/gamepad-demo.mp4" data-i18n="videoFallback">{{videoFallback}}</a>
+          </video>
+          <figcaption id="gamepad-demo-caption">
+            <div class="demo-title">
+              <h3 data-i18n="gamepadDemoTitle">{{gamepadDemoTitle}}</h3>
+              <time class="mono-stat" datetime="PT51S">0:51</time>
+            </div>
+            <p data-i18n="gamepadDemoCaption">{{gamepadDemoCaption}}</p>
+          </figcaption>
         </figure>
       </div>
     </section>
-    <section class="shell section features-section" id="features">
-      <div class="section-heading"><p class="eyebrow" data-i18n="featureEyebrow">{{featureEyebrow}}</p><h2 data-i18n="featureHeading">{{featureHeading}}</h2><p class="muted" data-i18n="featureBody">{{featureBody}}</p></div>
-      <article class="rgb-feature">
-        <div class="rgb-copy"><p class="section-index" data-i18n="rgbTag">{{rgbTag}}</p><h3 data-i18n="rgbTitle">{{rgbTitle}}</h3><p class="muted" data-i18n="rgbBody">{{rgbBody}}</p><p class="detail-line" data-i18n="rgbDetail">{{rgbDetail}}</p><span class="badge" data-i18n="serviceBadge">{{serviceBadge}}</span></div>
-        <figure class="rgb-image"><a href="assets/rhythm.png" class="screenshot-link" data-lightbox data-i18n-aria="enlarge" aria-label="{{enlarge}}"><img src="assets/rhythm.png" alt="Rhythm Sync settings with a colorful HERO68 keyboard preview and system-audio controls" data-i18n-alt="rgbAlt" width="1918" height="916" loading="lazy"><span class="expand-hint" aria-hidden="true"><svg class="icon"><use href="#expand"/></svg></span></a><figcaption data-i18n="rgbCaption">{{rgbCaption}}</figcaption></figure>
-      </article>
-      <div class="feature-pair">
-        <article class="feature-card rhythm-card"><div class="waveform" role="img" aria-label="{{waveformLabel}}" data-i18n-aria="waveformLabel"><div class="wave-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="visual-label">SYSTEM AUDIO → RGB</span></div><div class="card-copy"><p class="section-index" data-i18n="rhythmTag">{{rhythmTag}}</p><h3 data-i18n="rhythmTitle">{{rhythmTitle}}</h3><p class="muted" data-i18n="rhythmBody">{{rhythmBody}}</p><p class="detail-line" data-i18n="rhythmNote">{{rhythmNote}}</p></div></article>
-        <article class="feature-card gamepad-card"><div class="gamepad-visual" role="img" aria-label="{{gamepadLabel}}" data-i18n-aria="gamepadLabel"><div class="key-cluster" aria-hidden="true"><kbd>W</kbd><div><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div></div><svg class="mapping-arrow icon" aria-hidden="true"><use href="#arrow"/></svg><svg class="controller" viewBox="0 0 190 120" fill="none" aria-hidden="true"><path d="M58 23h74c14 0 23 10 27 23l14 43c4 15-12 26-24 16l-24-21H65l-24 21c-12 10-28-1-24-16l14-43c4-13 13-23 27-23Z" stroke="currentColor" stroke-width="3"/><path d="M46 50h26M59 37v26" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><circle cx="78" cy="72" r="11" stroke="currentColor" stroke-width="2"/><circle cx="113" cy="72" r="11" stroke="currentColor" stroke-width="2"/><circle cx="139" cy="37" r="4" fill="#ffd45c"/><circle cx="151" cy="49" r="4" fill="#ff83ad"/><circle cx="139" cy="61" r="4" fill="#86e2ba"/><circle cx="127" cy="49" r="4" fill="#88b8ff"/></svg><span class="visual-label">ANALOG KEYS → XBOX INPUT</span></div><div class="card-copy"><p class="section-index" data-i18n="gamepadTag">{{gamepadTag}}</p><h3 data-i18n="gamepadTitle">{{gamepadTitle}}</h3><p class="muted" data-i18n="gamepadBody">{{gamepadBody}}</p><p class="detail-line" data-i18n="gamepadNote">{{gamepadNote}}</p></div></article>
+
+    <section class="shell section features-section" id="features" aria-labelledby="features-title">
+      <div class="section-heading reveal">
+        <p class="eyebrow" data-i18n="featureEyebrow">{{featureEyebrow}}</p>
+        <h2 id="features-title" data-i18n="featureHeading">{{featureHeading}}</h2>
+        <p class="muted" data-i18n="featureBody">{{featureBody}}</p>
       </div>
-      <div class="essentials"><div><h3 data-i18n="essentialsTitle">{{essentialsTitle}}</h3><p class="muted" data-i18n="essentialsBody">{{essentialsBody}}</p></div><div class="essential-grid"><article><svg class="icon"><use href="#sliders"/></svg><h4 data-i18n="essential1">{{essential1}}</h4><p data-i18n="essential1Body">{{essential1Body}}</p></article><article><svg class="icon"><use href="#layers"/></svg><h4 data-i18n="essential2">{{essential2}}</h4><p data-i18n="essential2Body">{{essential2Body}}</p></article><article><svg class="icon"><use href="#profile"/></svg><h4 data-i18n="essential3">{{essential3}}</h4><p data-i18n="essential3Body">{{essential3Body}}</p></article></div></div>
+
+      <div class="bento-grid">
+        <article class="bento-card bento-wide reveal">
+          <div class="bento-copy">
+            <p class="section-index mono-stat" data-i18n="rgbTag">{{rgbTag}}</p>
+            <h3 data-i18n="rgbTitle">{{rgbTitle}}</h3>
+            <p class="muted" data-i18n="rgbBody">{{rgbBody}}</p>
+            <p class="detail-line" data-i18n="rgbDetail">{{rgbDetail}}</p>
+            <span class="chip" data-i18n="serviceBadge">{{serviceBadge}}</span>
+          </div>
+          <figure class="bento-media-shot">
+            <a href="assets/rhythm.png" class="screenshot-link" data-lightbox data-i18n-aria="enlarge" aria-label="{{enlarge}}">
+              <img src="assets/rhythm.png" alt="{{rgbAlt}}" data-i18n-alt="rgbAlt" width="1918" height="916" loading="lazy">
+              <span class="expand-hint" aria-hidden="true">
+                <svg class="icon"><use href="#expand"/></svg>
+              </span>
+            </a>
+            <figcaption data-i18n="rgbCaption">{{rgbCaption}}</figcaption>
+          </figure>
+        </article>
+
+        <article class="bento-card bento-medium reveal">
+          <div class="hall-visual" aria-hidden="true">
+            <svg class="hall-diagram" viewBox="0 0 340 160" fill="none">
+              <line x1="28" y1="26" x2="312" y2="26" stroke="currentColor" stroke-opacity="0.18" stroke-dasharray="3 4"/>
+              <line x1="28" y1="74" x2="312" y2="74" stroke="#ffd45c" stroke-opacity="0.55" stroke-width="1.5"/>
+              <line x1="28" y1="126" x2="312" y2="126" stroke="#5ce1e6" stroke-opacity="0.45" stroke-dasharray="4 3"/>
+              <rect x="64" y="26" width="54" height="100" rx="8" fill="#ffd45c" fill-opacity="0.14" stroke="#ffd45c" stroke-width="1.5"/>
+              <path d="M91 40v52m-10-10 10 10 10-10" stroke="#ffd45c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <rect x="164" y="48" width="54" height="78" rx="8" fill="#5ce1e6" fill-opacity="0.12" stroke="#5ce1e6" stroke-width="1.5"/>
+              <path d="M191 108V66m-10 10 10-10 10 10" stroke="#5ce1e6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <rect x="256" y="34" width="44" height="92" rx="6" fill="#6ee7b7" fill-opacity="0.10" stroke="#6ee7b7" stroke-width="1.2"/>
+              <text x="278" y="64" text-anchor="middle" fill="#6ee7b7" font-size="11" font-weight="700" font-family="ui-monospace, monospace">0.005</text>
+              <text x="278" y="80" text-anchor="middle" fill="#8e99a6" font-size="10" font-family="ui-monospace, monospace">MM</text>
+            </svg>
+            <span class="visual-label mono-stat" data-i18n="hallVisualLabel">{{hallVisualLabel}}</span>
+          </div>
+          <div class="bento-copy">
+            <p class="section-index mono-stat" data-i18n="hallTag">{{hallTag}}</p>
+            <h3 data-i18n="hallTitle">{{hallTitle}}</h3>
+            <p class="muted" data-i18n="hallBody">{{hallBody}}</p>
+            <p class="detail-line" data-i18n="hallDetail">{{hallDetail}}</p>
+          </div>
+        </article>
+
+        <article class="bento-card bento-medium reveal">
+          <div class="waveform" role="img" aria-label="{{waveformLabel}}" data-i18n-aria="waveformLabel">
+            <div class="wave-bars" aria-hidden="true">
+              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+            </div>
+            <span class="visual-label mono-stat" data-i18n="visualAudio">{{visualAudio}}</span>
+          </div>
+          <div class="bento-copy">
+            <p class="section-index mono-stat" data-i18n="rhythmTag">{{rhythmTag}}</p>
+            <h3 data-i18n="rhythmTitle">{{rhythmTitle}}</h3>
+            <p class="muted" data-i18n="rhythmBody">{{rhythmBody}}</p>
+            <p class="detail-line" data-i18n="rhythmNote">{{rhythmNote}}</p>
+          </div>
+        </article>
+
+        <article class="bento-card bento-wide-reverse reveal">
+          <div class="gamepad-visual" role="img" aria-label="{{gamepadLabel}}" data-i18n-aria="gamepadLabel">
+            <div class="gamepad-stage" aria-hidden="true">
+              <div class="key-cluster">
+                <kbd>W</kbd>
+                <div><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div>
+              </div>
+              <svg class="mapping-arrow icon"><use href="#arrow"/></svg>
+              <svg class="controller" viewBox="0 0 190 120" fill="none">
+                <path d="M58 23h74c14 0 23 10 27 23l14 43c4 15-12 26-24 16l-24-21H65l-24 21c-12 10-28-1-24-16l14-43c4-13 13-23 27-23Z" stroke="currentColor" stroke-width="3"/>
+                <path d="M46 50h26M59 37v26" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>
+                <circle cx="78" cy="72" r="11" stroke="#ffd45c" stroke-width="2.2"/>
+                <circle cx="113" cy="72" r="11" stroke="currentColor" stroke-width="2"/>
+                <circle cx="139" cy="37" r="4" fill="#ffd45c"/>
+                <circle cx="151" cy="49" r="4" fill="#ff83ad"/>
+                <circle cx="139" cy="61" r="4" fill="#6ee7b7"/>
+                <circle cx="127" cy="49" r="4" fill="#5ce1e6"/>
+              </svg>
+            </div>
+            <span class="visual-label mono-stat" data-i18n="visualGamepad">{{visualGamepad}}</span>
+          </div>
+          <div class="bento-copy">
+            <p class="section-index mono-stat" data-i18n="gamepadTag">{{gamepadTag}}</p>
+            <h3 data-i18n="gamepadTitle">{{gamepadTitle}}</h3>
+            <p class="muted" data-i18n="gamepadBody">{{gamepadBody}}</p>
+            <p class="detail-line" data-i18n="gamepadNote">{{gamepadNote}}</p>
+          </div>
+        </article>
+
+        <article class="bento-card bento-half reveal">
+          <div class="bento-icon-head">
+            <span class="feature-icon-box" aria-hidden="true">
+              <svg class="icon"><use href="#cpu"/></svg>
+            </span>
+            <p class="section-index mono-stat" data-i18n="profileTag">{{profileTag}}</p>
+          </div>
+          <h3 data-i18n="profileTitle">{{profileTitle}}</h3>
+          <p class="muted" data-i18n="profileBody">{{profileBody}}</p>
+          <div class="token-row" aria-hidden="true">
+            <span class="mono-pill">RAM STREAM</span>
+            <span class="mono-pill">SMART SLOT 3</span>
+            <span class="mono-pill">OA2-...</span>
+          </div>
+          <p class="detail-line" data-i18n="profileDetail">{{profileDetail}}</p>
+        </article>
+
+        <article class="bento-card bento-half reveal">
+          <div class="bento-icon-head">
+            <span class="feature-icon-box" aria-hidden="true">
+              <svg class="icon"><use href="#layers"/></svg>
+            </span>
+            <p class="section-index mono-stat" data-i18n="advTag">{{advTag}}</p>
+          </div>
+          <h3 data-i18n="advTitle">{{advTitle}}</h3>
+          <p class="muted" data-i18n="advBody">{{advBody}}</p>
+          <div class="token-row" aria-hidden="true">
+            <span class="mono-pill">SOCD × 4</span>
+            <span class="mono-pill">DKS 7-NODE</span>
+            <span class="mono-pill">MOD TAP / MPT</span>
+          </div>
+          <p class="detail-line" data-i18n="advDetail">{{advDetail}}</p>
+        </article>
+      </div>
+
+      <div class="mid-cta reveal">
+        <div>
+          <p class="eyebrow" data-i18n="midCtaTag">{{midCtaTag}}</p>
+          <h3 data-i18n="midCtaTitle">{{midCtaTitle}}</h3>
+          <p class="muted" data-i18n="midCtaBody">{{midCtaBody}}</p>
+        </div>
+        <div class="actions mid-cta-actions">
+          <a class="button button-primary" href="https://open-aula.pages.dev/">
+            <span data-i18n="openApp">{{openApp}}</span>
+            <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg>
+          </a>
+          <a class="button button-secondary" href="https://github.com/shizunavn/OpenAula/releases/latest">
+            <svg class="icon" aria-hidden="true"><use href="#download"/></svg>
+            <span data-i18n="download">{{download}}</span>
+          </a>
+        </div>
+      </div>
     </section>
-    <section class="compare-section section"><div class="shell"><div class="section-heading"><p class="eyebrow" data-i18n="compareTag">{{compareTag}}</p><h2 data-i18n="compareTitle">{{compareTitle}}</h2><p class="muted" data-i18n="compareBody">{{compareBody}}</p></div>
-      <div class="setup-parts">
-        <article class="setup-part"><h3 data-i18n="browser">{{browser}}</h3><p class="muted" data-i18n="browserSubtitle">{{browserSubtitle}}</p><ul><li data-i18n="row1">{{row1}}</li><li data-i18n="row2">{{row2}}</li><li data-i18n="webProfiles">{{webProfiles}}</li></ul><a class="text-link" href="https://open-hero68.pages.dev/"><span data-i18n="openApp">{{openApp}}</span><svg class="icon"><use href="#arrow"/></svg></a></article>
-        <article class="setup-part setup-part-service"><h3 data-i18n="tray">{{tray}}</h3><p class="muted" data-i18n="serviceSubtitle">{{serviceSubtitle}}</p><ul><li data-i18n="row3">{{row3}}</li><li data-i18n="row4">{{row4}}</li><li data-i18n="row5">{{row5}}</li></ul><p class="service-requirement" data-i18n="serviceRequirement">{{serviceRequirement}}</p><a class="text-link" href="https://github.com/shizunavn/OpenAula/releases/latest"><span data-i18n="download">{{download}}</span><svg class="icon"><use href="#download"/></svg></a></article>
-      </div><p class="compare-note" data-i18n="compareNote">{{compareNote}}</p></div></section>
-    <section class="shell section" id="getting-started"><div class="section-heading"><p class="eyebrow" data-i18n="setupTag">{{setupTag}}</p><h2 data-i18n="setupTitle">{{setupTitle}}</h2></div><div class="steps"><article><span class="step-number">01</span><h3 data-i18n="step1Title">{{step1Title}}</h3><p class="muted" data-i18n="step1Body">{{step1Body}}</p></article><article><span class="step-number">02</span><h3 data-i18n="step2Title">{{step2Title}}</h3><p class="muted" data-i18n="step2Body">{{step2Body}}</p></article><article><span class="step-number">03</span><h3 data-i18n="step3Title">{{step3Title}}</h3><p class="muted" data-i18n="step3Body">{{step3Body}}</p></article></div><p class="setup-note"><span aria-hidden="true">↳</span> <span data-i18n="setupNote">{{setupNote}}</span></p>
-      <div class="compatibility"><div><p class="eyebrow" data-i18n="compatibilityTag">{{compatibilityTag}}</p><h3 data-i18n="compatibilityTitle">{{compatibilityTitle}}</h3><p class="muted" data-i18n="compatibilityBody">{{compatibilityBody}}</p><span class="badge tested"><span class="status-dot"></span><span data-i18n="testedBadge">{{testedBadge}}</span></span></div><div class="hero84"><h4 data-i18n="hero84Title">{{hero84Title}}</h4><p class="muted" data-i18n="hero84Body">{{hero84Body}}</p><a class="text-link" href="https://github.com/shizunavn/OpenAula/issues/new?template=add-a-board.yml"><span data-i18n="hero84Link">{{hero84Link}}</span><svg class="icon"><use href="#arrow"/></svg></a></div></div>
+
+    <section class="compare-section section" id="how-it-works" aria-labelledby="compare-title">
+      <div class="shell">
+        <div class="section-heading reveal">
+          <p class="eyebrow" data-i18n="compareTag">{{compareTag}}</p>
+          <h2 id="compare-title" data-i18n="compareTitle">{{compareTitle}}</h2>
+          <p class="muted" data-i18n="compareBody">{{compareBody}}</p>
+        </div>
+        <div class="setup-parts">
+          <article class="setup-part reveal">
+            <div class="setup-part-head">
+              <svg class="icon" aria-hidden="true"><use href="#sliders"/></svg>
+              <span class="chip mono-stat" data-i18n="browserBadge">{{browserBadge}}</span>
+            </div>
+            <h3 data-i18n="browser">{{browser}}</h3>
+            <p class="muted" data-i18n="browserSubtitle">{{browserSubtitle}}</p>
+            <ul>
+              <li data-i18n="row1">{{row1}}</li>
+              <li data-i18n="row2">{{row2}}</li>
+              <li data-i18n="webProfiles">{{webProfiles}}</li>
+              <li data-i18n="rowWeb4">{{rowWeb4}}</li>
+            </ul>
+            <a class="text-link" href="https://open-aula.pages.dev/">
+              <span data-i18n="openApp">{{openApp}}</span>
+              <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg>
+            </a>
+          </article>
+
+          <article class="setup-part setup-part-service reveal">
+            <div class="setup-part-head">
+              <svg class="icon" aria-hidden="true"><use href="#bolt"/></svg>
+              <span class="chip chip-accent mono-stat" data-i18n="serviceBadgeShort">{{serviceBadgeShort}}</span>
+            </div>
+            <h3 data-i18n="tray">{{tray}}</h3>
+            <p class="muted" data-i18n="serviceSubtitle">{{serviceSubtitle}}</p>
+            <ul>
+              <li data-i18n="row3">{{row3}}</li>
+              <li data-i18n="row4">{{row4}}</li>
+              <li data-i18n="row5">{{row5}}</li>
+              <li data-i18n="rowSvc4">{{rowSvc4}}</li>
+            </ul>
+            <p class="service-requirement" data-i18n="serviceRequirement">{{serviceRequirement}}</p>
+            <a class="text-link" href="https://github.com/shizunavn/OpenAula/releases/latest">
+              <span data-i18n="download">{{download}}</span>
+              <svg class="icon" aria-hidden="true"><use href="#download"/></svg>
+            </a>
+          </article>
+        </div>
+        <p class="compare-note" data-i18n="compareNote">{{compareNote}}</p>
+      </div>
     </section>
-    <section class="shell section faq-section" id="faq"><div class="faq-heading"><p class="eyebrow" data-i18n="faqTag">{{faqTag}}</p><h2 data-i18n="faqTitle">{{faqTitle}}</h2></div><div class="faq-list">
-      <details><summary data-i18n="q1">{{q1}}</summary><p data-i18n="a1">{{a1}}</p></details>
-      <details><summary data-i18n="q2">{{q2}}</summary><p data-i18n="a2">{{a2}}</p></details>
-      <details><summary data-i18n="q3">{{q3}}</summary><p data-i18n="a3">{{a3}}</p></details>
-      <details><summary data-i18n="q4">{{q4}}</summary><p data-i18n="a4">{{a4}}</p></details>
-      <details><summary data-i18n="q5">{{q5}}</summary><p data-i18n="a5">{{a5}}</p></details>
-      <details><summary data-i18n="q6">{{q6}}</summary><p data-i18n="a6">{{a6}}</p></details>
-    </div></section>
-    <section class="final-section"><div class="shell"><p class="eyebrow" data-i18n="finalTag">{{finalTag}}</p><h2 data-i18n="finalTitle">{{finalTitle}}</h2><p class="muted" data-i18n="finalBody">{{finalBody}}</p><div class="actions"><a class="button button-primary" href="https://open-hero68.pages.dev/"><span data-i18n="openApp">{{openApp}}</span><svg class="icon"><use href="#arrow"/></svg></a><a class="button button-secondary" href="https://github.com/shizunavn/OpenAula/releases/latest"><svg class="icon"><use href="#download"/></svg><span data-i18n="download">{{download}}</span></a><a class="source-link" href="https://github.com/shizunavn/OpenAula"><svg class="icon"><use href="#github"/></svg><span data-i18n="source">{{source}}</span></a></div></div></section>
+
+    <section class="shell section" id="getting-started" aria-labelledby="setup-title">
+      <div class="section-heading reveal">
+        <p class="eyebrow" data-i18n="setupTag">{{setupTag}}</p>
+        <h2 id="setup-title" data-i18n="setupTitle">{{setupTitle}}</h2>
+      </div>
+      <div class="steps">
+        <article class="step-card reveal">
+          <span class="step-number mono-stat">01</span>
+          <h3 data-i18n="step1Title">{{step1Title}}</h3>
+          <p class="muted" data-i18n="step1Body">{{step1Body}}</p>
+        </article>
+        <article class="step-card reveal">
+          <span class="step-number mono-stat">02</span>
+          <h3 data-i18n="step2Title">{{step2Title}}</h3>
+          <p class="muted" data-i18n="step2Body">{{step2Body}}</p>
+        </article>
+        <article class="step-card reveal">
+          <span class="step-number mono-stat">03</span>
+          <h3 data-i18n="step3Title">{{step3Title}}</h3>
+          <p class="muted" data-i18n="step3Body">{{step3Body}}</p>
+        </article>
+      </div>
+      <div class="setup-notes reveal">
+        <p class="setup-note"><svg class="icon" aria-hidden="true"><use href="#check"/></svg><span data-i18n="setupNote">{{setupNote}}</span></p>
+        <p class="setup-note"><svg class="icon" aria-hidden="true"><use href="#check"/></svg><span data-i18n="upgradeNote">{{upgradeNote}}</span></p>
+      </div>
+    </section>
+
+    <section class="shell section faq-section" id="faq" aria-labelledby="faq-title">
+      <div class="faq-heading reveal">
+        <p class="eyebrow" data-i18n="faqTag">{{faqTag}}</p>
+        <h2 id="faq-title" data-i18n="faqTitle">{{faqTitle}}</h2>
+        <p class="muted" data-i18n="faqSubtitle">{{faqSubtitle}}</p>
+      </div>
+      <div class="faq-list reveal">
+        <details><summary data-i18n="q1">{{q1}}</summary><p data-i18n="a1">{{a1}}</p></details>
+        <details><summary data-i18n="q2">{{q2}}</summary><p data-i18n="a2">{{a2}}</p></details>
+        <details><summary data-i18n="q3">{{q3}}</summary><p data-i18n="a3">{{a3}}</p></details>
+        <details><summary data-i18n="q4">{{q4}}</summary><p data-i18n="a4">{{a4}}</p></details>
+        <details><summary data-i18n="q5">{{q5}}</summary><p data-i18n="a5">{{a5}}</p></details>
+        <details><summary data-i18n="q6">{{q6}}</summary><p data-i18n="a6">{{a6}}</p></details>
+        <details><summary data-i18n="q7">{{q7}}</summary><p data-i18n="a7">{{a7}}</p></details>
+      </div>
+    </section>
+
+    <section class="final-section">
+      <div class="shell reveal">
+        <p class="eyebrow" data-i18n="finalTag">{{finalTag}}</p>
+        <h2 data-i18n="finalTitle">{{finalTitle}}</h2>
+        <p class="muted" data-i18n="finalBody">{{finalBody}}</p>
+        <div class="actions">
+          <a class="button button-primary" href="https://open-aula.pages.dev/">
+            <span data-i18n="openApp">{{openApp}}</span>
+            <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg>
+          </a>
+          <a class="button button-secondary" href="https://github.com/shizunavn/OpenAula/releases/latest">
+            <svg class="icon" aria-hidden="true"><use href="#download"/></svg>
+            <span data-i18n="download">{{download}}</span>
+          </a>
+          <a class="source-link" href="https://github.com/shizunavn/OpenAula">
+            <svg class="icon" aria-hidden="true"><use href="#github"/></svg>
+            <span data-i18n="source">{{source}}</span>
+          </a>
+        </div>
+      </div>
+    </section>
   </main>
-  <footer class="shell footer"><div class="footer-top"><div><a class="brand" href="#" aria-label="OpenAula"><img src="assets/logo.png" alt="" width="30" height="30"><span>OpenHero<span class="brand-number">68</span></span></a><p data-i18n="footerDescription">{{footerDescription}}</p></div><nav aria-label="Project links" data-i18n-aria="projectLinks"><a href="https://github.com/shizunavn/OpenAula">GitHub</a><a href="https://github.com/shizunavn/OpenAula/releases" data-i18n="releases">{{releases}}</a><a href="https://github.com/shizunavn/OpenAula/issues/new?template=bug-report.yml" data-i18n="report">{{report}}</a></nav></div><div class="footer-bottom"><a href="https://github.com/shizunavn/OpenAula/blob/main/LICENSE" data-i18n="license">{{license}}</a><p data-i18n="footerNote">{{footerNote}}</p></div><p class="screenshot-note" data-i18n="screenshotNote">{{screenshotNote}}</p></footer>
-  <dialog class="lightbox" aria-label="Product screenshot" data-i18n-aria="screenshotLabel"><button type="button" class="lightbox-close" data-i18n-aria="close" aria-label="{{close}}">×</button><img alt=""></dialog>
+
+  <footer class="shell footer">
+    <div class="footer-top">
+      <div>
+        <a class="brand" href="#" aria-label="OpenAula">
+          <img src="assets/logo.png" alt="" width="30" height="30">
+          <span>Open<span class="brand-accent">Aula</span></span>
+        </a>
+        <p data-i18n="footerDescription">{{footerDescription}}</p>
+      </div>
+      <nav aria-label="{{projectLinks}}" data-i18n-aria="projectLinks">
+        <a href="https://github.com/shizunavn/OpenAula">GitHub</a>
+        <a href="https://github.com/shizunavn/OpenAula/releases" data-i18n="releases">{{releases}}</a>
+        <a href="https://github.com/shizunavn/OpenAula/issues/new?template=bug-report.yml" data-i18n="report">{{report}}</a>
+        <a href="https://github.com/shizunavn/OpenAula/issues/new?template=add-a-board.yml" data-i18n="requestBoard">{{requestBoard}}</a>
+      </nav>
+    </div>
+    <div class="footer-bottom">
+      <a href="https://github.com/shizunavn/OpenAula/blob/main/LICENSE" data-i18n="license">{{license}}</a>
+      <p data-i18n="footerNote">{{footerNote}}</p>
+    </div>
+    <p class="screenshot-note" data-i18n="screenshotNote">{{screenshotNote}}</p>
+  </footer>
+
+  <dialog class="lightbox" aria-label="{{screenshotLabel}}" data-i18n-aria="screenshotLabel">
+    <button type="button" class="lightbox-close" data-i18n-aria="close" aria-label="{{close}}">×</button>
+    <img alt="">
+  </dialog>
 </body>
 </html>

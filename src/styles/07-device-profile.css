@@ -965,7 +965,7 @@
 .woot-icon-picker-btn {
   width: 48px;
   height: 48px;
-  border-radius: 9px;
+  border-radius: 999px;
   border: 1.5px solid transparent;
   padding: 3px;
   background: transparent;
@@ -985,7 +985,7 @@
 .woot-icon-picker-btn.is-active {
   border-color: var(--woot-border-focus);
   background: rgba(242, 190, 34, 0.12);
-  box-shadow: 2px 2px 0 #141518;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
 }
 .woot-preset-banner {
   width: 100%;
