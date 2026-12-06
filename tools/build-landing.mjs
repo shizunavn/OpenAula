@@ -28,6 +28,7 @@ await rm(output, {recursive:true, force:true});
 await mkdir(path.join(output, 'assets/fonts'), {recursive:true});
 await mkdir(path.join(output, 'assets/media'), {recursive:true});
 await mkdir(path.join(output, 'assets/boards'), {recursive:true});
+await mkdir(path.join(output, 'functions/api'), {recursive:true});
 for (const name of ['styles.css', 'app.js', 'content.mjs']) await copyFile(path.join(root, 'landing', name), path.join(output, name));
 for (const [source, destination] of [
   ['docs/images/Open-hero68.png', 'assets/configurator.png'],
@@ -46,10 +47,12 @@ for (const name of ['rgb-demo.mp4', 'rgb-poster.jpg', 'gamepad-demo.mp4', 'gamep
   assert.ok(bytes.length < 25 * 1024 * 1024, `${name} must fit the Cloudflare Pages per-file size limit`);
   await copyFile(source, path.join(output, 'assets/media', name));
 }
+const regionWorker = await readFile(path.join(root, 'worker/region.js'), 'utf8');
+await writeFile(path.join(output, 'functions/api/region.js'), `${regionWorker.trimEnd()}\n\nexport const onRequest = ({ request }) => handleRegion(request);\n`);
 await writeFile(path.join(output, 'index.html'), html);
 await writeFile(path.join(output, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${siteUrl}/sitemap.xml\n`);
 await writeFile(path.join(output, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${siteUrl}/</loc></url></urlset>\n`);
-await writeFile(path.join(output, '_headers'), '/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  Permissions-Policy: camera=(), microphone=(), geolocation=(), hid=(), usb=(), serial=()\n  Content-Security-Policy: default-src \'self\'; script-src \'self\'; style-src \'self\'; img-src \'self\'; font-src \'self\'; connect-src \'none\'; object-src \'none\'; base-uri \'self\'; frame-ancestors \'none\'\n  X-Frame-Options: DENY\n');
+await writeFile(path.join(output, '_headers'), '/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  Permissions-Policy: camera=(), microphone=(), geolocation=(), hid=(), usb=(), serial=()\n  Content-Security-Policy: default-src \'self\'; script-src \'self\'; style-src \'self\'; img-src \'self\'; font-src \'self\'; connect-src \'self\'; object-src \'none\'; base-uri \'self\'; frame-ancestors \'none\'\n  X-Frame-Options: DENY\n');
 
 export async function distributionFiles(directory = output, prefix = '') {
   const files = [];
@@ -72,7 +75,7 @@ if (process.argv.includes('--package')) {
   const localEntries = [], centralEntries = [];
   let offset = 0;
   const files = await distributionFiles();
-  const expected = ['_headers','app.js','assets/boards/hero68.png','assets/boards/hero68xs.png','assets/boards/hero84.png','assets/boards/win68HeMax.png','assets/configurator.png','assets/fonts/cd31765d.woff2','assets/fonts/d47ab3c3.woff2','assets/logo.png','assets/rhythm.png','assets/media/rgb-demo.mp4','assets/media/rgb-poster.jpg','assets/media/gamepad-demo.mp4','assets/media/gamepad-poster.jpg','content.mjs','index.html','robots.txt','sitemap.xml','styles.css'];
+  const expected = ['_headers','app.js','assets/boards/hero68.png','assets/boards/hero68xs.png','assets/boards/hero84.png','assets/boards/win68HeMax.png','assets/configurator.png','assets/fonts/cd31765d.woff2','assets/fonts/d47ab3c3.woff2','assets/logo.png','assets/rhythm.png','assets/media/rgb-demo.mp4','assets/media/rgb-poster.jpg','assets/media/gamepad-demo.mp4','assets/media/gamepad-poster.jpg','content.mjs','functions/api/region.js','index.html','robots.txt','sitemap.xml','styles.css'];
   assert.deepEqual(files, expected.sort(), 'Unexpected files in landing-dist; inspect before packaging');
   for (const file of files) {
     const bytes = await readFile(path.join(output, file));

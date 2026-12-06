@@ -6,7 +6,21 @@ export function storedLanguage(storage) {
   try {return storage.getItem(storageKey) === 'vi' ? 'vi' : 'en';} catch {return 'en';}
 }
 
-export function setLanguage(language) {
+function hasSavedLanguage() {
+  try {
+    const value = localStorage.getItem(storageKey);
+    return value === 'vi' || value === 'en';
+  } catch {
+    return false;
+  }
+}
+
+function browserSuggestedLanguage() {
+  const languages = navigator.languages?.length ? navigator.languages : [navigator.language];
+  return languages.some(language => language?.toLowerCase().startsWith('vi')) ? 'vi' : 'en';
+}
+
+export function setLanguage(language, persist = true) {
   const lang = language === 'vi' ? 'vi' : 'en';
   const strings = content[lang];
   document.documentElement.lang = lang;
@@ -33,17 +47,39 @@ export function setLanguage(language) {
     ? document.querySelector(`[data-lightbox][href="${activeImage.dataset.source ?? ''}"] img`)
     : null;
   if (sourceImage) activeImage.alt = sourceImage.alt;
-  try {localStorage.setItem(storageKey, lang);} catch { /* Storage access may be restricted. */ }
+  if (persist) {
+    try {localStorage.setItem(storageKey, lang);} catch { /* Storage access may be restricted. */ }
+  }
 }
 
 document.documentElement.classList.add('js');
 
-let saved = 'en';
-try {saved = storedLanguage(localStorage);} catch { /* Storage access may be denied. */ }
-setLanguage(saved);
+let manualChoice = hasSavedLanguage();
+let initialLang = 'en';
+if (manualChoice) {
+  try {initialLang = storedLanguage(localStorage);} catch { /* Storage access may be denied. */ }
+} else {
+  initialLang = browserSuggestedLanguage();
+}
+setLanguage(initialLang, false);
+
+if (!manualChoice) {
+  fetch('/api/region', {method: 'GET', headers: {accept: 'application/json'}, cache: 'no-store'})
+    .then(response => (response.ok ? response.json() : null))
+    .then(data => {
+      if (manualChoice || !data) return;
+      if (data.suggestedLanguage === 'vi' || data.suggestedLanguage === 'en') {
+        setLanguage(data.suggestedLanguage, false);
+      }
+    })
+    .catch(() => { /* Keep browser language fallback when /api/region is unavailable. */ });
+}
 
 document.querySelectorAll('[data-language]').forEach(button => {
-  button.addEventListener('click', () => setLanguage(button.dataset.language));
+  button.addEventListener('click', () => {
+    manualChoice = true;
+    setLanguage(button.dataset.language, true);
+  });
 });
 
 const menuButton = document.querySelector('.menu-toggle');

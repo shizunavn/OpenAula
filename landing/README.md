@@ -30,8 +30,10 @@ npm run check:landing
 
 Upload `openhero68-landing-pages.zip` (not the configurator ZIP) in the Pages
 dashboard. `index.html` is at the ZIP root. Preview the site before promoting
-to production. This static package does not contain a Worker or region endpoint.
-The separate Landing page GitHub workflow also produces the ZIP and checksum.
+to production. The build packages a minimal `/api/region` Cloudflare Pages
+Function (`functions/api/region.js`) so first-time visitors in Vietnam auto-select
+Vietnamese (with browser-language fallback when offline). The separate Landing
+page GitHub workflow also produces the ZIP and checksum.
 
 The default canonical URL is https://openhero68-site.pages.dev/. If the project
 name changes or a custom domain is added, rebuild with the actual HTTPS origin:

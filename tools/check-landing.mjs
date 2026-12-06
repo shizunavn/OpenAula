@@ -24,7 +24,11 @@ for (const [,attributes] of videos) {
   assert.ok(attributes.includes('controls') && attributes.includes('playsinline') && attributes.includes('muted'), 'Demos need accessible native controls, inline playback and muted defaults');
   assert.ok(attributes.includes('preload="none"') && !attributes.includes('autoplay'), 'Demos must not download or play automatically');
 }
-assert.ok(!/navigator\.hid|127\.0\.0\.1|fetch\(/.test(app),'Landing must not open hardware or make API calls');
+assert.ok(!/navigator\.hid|127\.0\.0\.1/.test(app),'Landing must not open hardware or call local service');
+const fetchCalls = [...app.matchAll(/fetch\(\s*['"`]([^'"`]+)['"`]/g)].map(match => match[1]);
+for (const endpoint of fetchCalls) assert.equal(endpoint, '/api/region', `Unexpected fetch endpoint in landing: ${endpoint}`);
+const regionFn = await readFile(path.join(output,'functions/api/region.js'),'utf8');
+assert.ok(regionFn.includes('onRequest') && regionFn.includes('handleRegion'), 'Landing /api/region Pages Function must be packaged');
 assert.ok(css.includes('prefers-reduced-motion'),'Reduced motion support');
 assert.ok(!/\sstyle\s*=/i.test(html), 'No inline style attributes allowed under strict CSP');
 for (const attr of ['data-i18n', 'data-i18n-aria', 'data-i18n-alt']) {
