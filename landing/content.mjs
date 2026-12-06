@@ -76,7 +76,7 @@ export const content = {
     b4Spec1: '4 onboard slots (Fn + P1..P4)',
     b4Spec2: 'Smart Slot 3 wear-guarded auto-profile',
     b4Spec3: 'WebHID + 4-mode SOCD & 7-node DKS',
-    b4Status: 'WebHID + Auto-Profile',
+    b4Status: 'Hardware tested',
     b4Alt: 'AULA WIN 68 HE MAX Hall-effect keyboard',
     boardsOtherTitle: 'Own another AULA Hall-effect keyboard?',
     boardsOtherBody:
@@ -301,7 +301,7 @@ export const content = {
     b4Spec1: '4 slot lưu trên phím (Fn + P1..P4)',
     b4Spec2: 'Ảo hóa Smart Slot 3 chống mòn Flash',
     b4Spec3: 'WebHID + SOCD 4 chế độ & DKS 7 nút',
-    b4Status: 'WebHID + Auto-Profile',
+    b4Status: 'Đã test phần cứng thật',
     b4Alt: 'Bàn phím từ AULA WIN 68 HE MAX',
     boardsOtherTitle: 'Bạn đang dùng một mẫu phím từ AULA khác?',
     boardsOtherBody:
