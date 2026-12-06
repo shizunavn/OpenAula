@@ -451,7 +451,7 @@ export default function MyProfilePage({
           style={{
             backgroundColor: '#141518',
             border: `2px solid ${activeOnboardMeta.color || '#f2be22'}`,
-            borderRadius: 12,
+            borderRadius: '999px',
             padding: 3,
             overflow: 'hidden',
             cursor: 'pointer'

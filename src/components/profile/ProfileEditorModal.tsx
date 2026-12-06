@@ -286,7 +286,7 @@ export function ProfileEditorModal({
                       width: '100%',
                       height: '100%',
                       objectFit: 'contain',
-                      borderRadius: 0,
+                      borderRadius: '50%',
                       display: 'block'
                     }}
                   />

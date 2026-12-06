@@ -51,7 +51,7 @@
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  border-radius: 14px;
+  border-radius: 999px;
   background: color-mix(in srgb, var(--profile-accent) 14%, transparent);
   color: var(--profile-accent);
 }
@@ -251,7 +251,7 @@
 .onboard-profile-icon {
   width: 42px;
   height: 42px;
-  border-radius: 10px;
+  border-radius: 999px;
 }
 .onboard-profile-copy {
   min-width: 0;
