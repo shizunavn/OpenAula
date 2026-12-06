@@ -15,7 +15,7 @@ export interface CustomAppFormProps {
   onConfirm: (rule: LinkedAppRule) => void;
 }
 
-/** Validates custom app rule according to Wootility GJ / zJ (L61441-L61465) */
+/** Validates custom app detection rules before saving. */
 export function validateCustomAppRule(
   appName: string,
   enabledKinds: Record<'processName' | 'processDirectory' | 'windowTitle', boolean>,

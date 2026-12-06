@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 140" fill="none">
+  <defs>
+    <linearGradient id="grad_pastel_pink_bg" x1="0" y1="0" x2="140" y2="140" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FAD0E5"/>
+      <stop offset="50%" stop-color="#EE9FC7"/>
+      <stop offset="100%" stop-color="#D673A5"/>
+    </linearGradient>
+  </defs>
+  <circle cx="70" cy="70" r="68" fill="url(#grad_pastel_pink_bg)"/>
+</svg>

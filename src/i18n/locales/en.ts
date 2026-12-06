@@ -1,5 +1,4 @@
-// English baseline dictionary for Wootility v5 Profile UI & OpenMAD Auto-Profile strings
-// Extracted from wootility.readable.js (L18208-L18325)
+// English baseline dictionary for Profile UI & Auto-Profile strings
 export const EN_PROFILES_AND_SERVICE: Readonly<Record<string, string>> = {
   'My Profiles': 'My Profiles',
   'Search...': 'Search...',
@@ -90,10 +89,9 @@ export const EN_PROFILES_AND_SERVICE: Readonly<Record<string, string>> = {
   'Activates automatically on focus': 'Activates automatically on focus',
   Inactive: 'Inactive',
   'Saved locally in OpenAula': 'Saved locally in OpenAula',
-  'SWITCHY & UwU': 'SWITCHY & UwU',
-  WOOTING: 'WOOTING',
+  'SWITCH MEMES': 'SWITCH MEMES',
+  OPENAULA: 'OPENAULA',
   GRADIENTS: 'GRADIENTS',
-  'Wootility Assets': 'Wootility Assets',
   'Switches hardware slot via CMD 0x10 / 0x00 0x70 (SRAM load only)':
     'Switches hardware slot via CMD 0x10 / 0x00 0x70 (SRAM load only)',
   'Streams config into RAM or Smart Slot 3 Virtualization (0 wear)':

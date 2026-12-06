@@ -1,6 +1,6 @@
-/* Wootility-style Hero68 realtime-ready RGB keyboard preview */
+/* Hero68 realtime-ready RGB keyboard preview */
 .hero68-preview-wrap {
-  /* Wootility-style fit: ResizeObserver sets one font-size scale for the whole keyboard. */
+  /* Responsive keyboard sizing: ResizeObserver sets one font-size scale for the whole keyboard. */
   --woot-key-outer: 3.815em;
   --woot-key-inner: 3.653em;
   --woot-gap: 0.0812em;
@@ -30,7 +30,7 @@
     0 10px 22px rgba(0, 0, 0, 0.22);
 }
 
-/* Small side protrusion visible on the original Wootility device shell.
+/* Small side protrusion on the 65% Hero68 device shell.
    The 75% HERO84 shell has no protrusion. */
 .hero68-case::before {
   content: '';
@@ -110,7 +110,7 @@
   overflow: visible;
 }
 
-/* Exact 1U Wootility key metrics from getComputedStyle():
+/* Standard 1U keycap metrics:
    47.2656px outer, 1px #393d41 border, 3.69597px radius. */
 .hero-key {
   --key-rgb: #34393b;
@@ -147,7 +147,7 @@
   border-color: rgba(255, 212, 92, 0.85);
 }
 
-/* Wootility's keyRender is the inner 45.2656px colored face of a 47.2656px key. */
+/* Inner 45.2656px colored face of a 47.2656px key. */
 .hero-key-render {
   position: absolute;
   left: 1px;
@@ -408,7 +408,7 @@
 }
 
 .hero-key.is-feature-disabled .hero-key-render {
-  /* Wootility's keyboard-key variant uses 0.7 opacity for the RGB face. */
+  /* Dim disabled key RGB face to 0.7 opacity. */
   filter: none;
   opacity: 0.7;
   transition:

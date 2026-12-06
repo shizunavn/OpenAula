@@ -1,0 +1,32 @@
+<svg width="280" height="92" viewBox="0 0 280 92" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="ring_l" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#FF7A18"/>
+      <stop offset="1" stop-color="#FFD15C"/>
+    </linearGradient>
+    <filter id="glow_r" x="44" y="48" width="152" height="60" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="3.5"/>
+    </filter>
+  </defs>
+  <g transform="translate(140 46) scale(0.84) translate(-120 -56)">
+<!-- Top RT / Gas key -->
+  <rect x="100" y="14" width="40" height="40" rx="6" fill="#202328" stroke="#FFD15C" stroke-opacity="0.75" stroke-width="1.25"/>
+  <text x="120" y="39" text-anchor="middle" fill="#FFFFFF" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="700" letter-spacing="0.5">RT</text>
+  <!-- Glow for L steering rings -->
+  <g opacity="0.45" filter="url(#glow_r)">
+    <circle cx="76" cy="78" r="11" stroke="#FF9F2E" stroke-width="2.5"/>
+    <circle cx="164" cy="78" r="11" stroke="#FF9F2E" stroke-width="2.5"/>
+  </g>
+  <!-- Left steer key -->
+  <rect x="56" y="58" width="40" height="40" rx="6" fill="#202328" stroke="#FFD15C" stroke-opacity="0.55" stroke-width="1"/>
+  <circle cx="76" cy="78" r="11" stroke="url(#ring_l)" stroke-width="2"/>
+  <text x="76" y="82" text-anchor="middle" fill="#FFFFFF" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="11" font-weight="700">L</text>
+  <!-- Center LT / Brake key -->
+  <rect x="100" y="58" width="40" height="40" rx="6" fill="#26292E" stroke="#B6C4D2" stroke-opacity="0.16" stroke-width="1"/>
+  <text x="120" y="83" text-anchor="middle" fill="#D1D8E0" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" letter-spacing="0.5">LT</text>
+  <!-- Right steer key -->
+  <rect x="144" y="58" width="40" height="40" rx="6" fill="#202328" stroke="#FFD15C" stroke-opacity="0.55" stroke-width="1"/>
+  <circle cx="164" cy="78" r="11" stroke="url(#ring_l)" stroke-width="2"/>
+  <text x="164" y="82" text-anchor="middle" fill="#FFFFFF" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="11" font-weight="700">R</text>
+  </g>
+</svg>

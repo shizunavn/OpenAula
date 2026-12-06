@@ -1,0 +1,26 @@
+<svg width="280" height="92" viewBox="0 0 280 92" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="grad_pro" x1="120" y1="24" x2="120" y2="88" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFE07D"/>
+      <stop offset="1" stop-color="#FF6B1A"/>
+    </linearGradient>
+    <filter id="glow_pro" x="68" y="10" width="104" height="92" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="5.5"/>
+    </filter>
+  </defs>
+  <g transform="translate(140 46) scale(0.84) translate(-120 -56)">
+<!-- Subtle tactical corner brackets -->
+  <path d="M84 34V26H94M156 34V26H146M84 78V86H94M156 78V86H146" stroke="#B6C4D2" stroke-opacity="0.22" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Rapid-trigger micro ticks -->
+  <line x1="72" y1="56" x2="82" y2="56" stroke="#FF8A2B" stroke-opacity="0.4" stroke-width="1.5" stroke-linecap="round"/>
+  <line x1="158" y1="56" x2="168" y2="56" stroke="#FF8A2B" stroke-opacity="0.4" stroke-width="1.5" stroke-linecap="round"/>
+  <!-- Glow layer -->
+  <g opacity="0.5" filter="url(#glow_pro)">
+    <path d="M124 27L103 58H119L115 85L137 53H121L124 27Z" fill="#FF9F2E"/>
+  </g>
+  <!-- Crisp outer diamond ring -->
+  <path d="M120 20L152 56L120 92L88 56L120 20Z" stroke="#FFD15C" stroke-opacity="0.28" stroke-width="1.25"/>
+  <!-- Razor-sharp rapid trigger bolt -->
+  <path d="M124 27L103 58H119L115 85L137 53H121L124 27Z" fill="url(#grad_pro)" stroke="#FFE8A3" stroke-width="1" stroke-linejoin="round"/>
+  </g>
+</svg>

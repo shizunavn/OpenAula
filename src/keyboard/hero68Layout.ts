@@ -13,8 +13,7 @@ export type Hero68Row = Hero68Key[]
 /**
  * AULA Hero68 visual layout (68 keys / 65%).
  *
- * This layout follows the physical Hero68 board more closely than the
- * reference Wootility 60HE screenshot:
+ * This layout matches the physical 65% Hero68 board:
  * - right column uses Ins / Del / PgUp / PgDn
  * - arrow cluster is the standard 65% arrangement
  * - total key count remains 68 so protocol mapping stays 1:1 later

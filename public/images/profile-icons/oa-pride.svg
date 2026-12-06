@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 140" fill="none">
+  <defs>
+    <linearGradient id="oa_pride_bg" x1="15" y1="15" x2="125" y2="125" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F43F5E"/>
+      <stop offset="20%" stop-color="#F97316"/>
+      <stop offset="40%" stop-color="#FACC15"/>
+      <stop offset="60%" stop-color="#22C55E"/>
+      <stop offset="80%" stop-color="#06B6D4"/>
+      <stop offset="100%" stop-color="#7C3AED"/>
+    </linearGradient>
+    <filter id="oa_pride_glow" x="16" y="16" width="108" height="108" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="3.4"/>
+    </filter>
+    <filter id="oa_pride_drop" x="28" y="34" width="84" height="86" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="4" stdDeviation="2.5" flood-color="#000000" flood-opacity="0.24"/>
+    </filter>
+  </defs>
+  <circle cx="70" cy="70" r="68" fill="url(#oa_pride_bg)"/>
+  <!-- Luminous outer glow on [ H ] -->
+  <g opacity="0.68" filter="url(#oa_pride_glow)">
+    <rect x="40" y="40" width="60" height="60" rx="6" stroke="#FFFFFF" stroke-width="3.8"/>
+    <path d="M55 53H63V66.5H77V53H85V87H77V73.5H63V87H55V53Z" fill="#FFFFFF"/>
+  </g>
+  <!-- Crisp OpenAula [ H ] emblem -->
+  <g filter="url(#oa_pride_drop)">
+    <rect x="40" y="40" width="60" height="60" rx="6" stroke="#FFFFFF" stroke-width="3.6"/>
+    <path d="M55 53H63V66.5H77V53H85V87H77V73.5H63V87H55V53Z" fill="#FFFFFF"/>
+  </g>
+</svg>

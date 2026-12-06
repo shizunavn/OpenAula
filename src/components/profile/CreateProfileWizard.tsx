@@ -7,15 +7,15 @@ import {
   MAX_INACTIVE_PROFILES,
   MAX_LINKED_PROFILES,
   MAX_PROFILE_NAME_BYTES,
-  resolveWootProfileIconUrl,
+  PROFILE_ICON_CATEGORIES,
+  resolveProfileIconUrl,
   utf8ByteLength,
-  WOOT_ICON_CATEGORIES,
   WOOT_PROFILE_COLORS,
   WOOT_PROFILE_PRESETS,
   type LinkedAppRule,
+  type ProfileIconCategory,
   type ProfileNamespace,
   type StoredProfileRecord,
-  type WootIconCategory,
   type WootPresetDefinition,
   type WootProfileMetadata
 } from '../../state/profileTypes';
@@ -57,7 +57,9 @@ export function CreateProfileWizard({
   const [name, setName] = useState(WOOT_PROFILE_PRESETS[0].defaultName);
   const [color, setColor] = useState(WOOT_PROFILE_PRESETS[0].color);
   const [icon, setIcon] = useState(WOOT_PROFILE_PRESETS[0].icon);
-  const [iconCategory, setIconCategory] = useState<WootIconCategory>('switchyUwu');
+  const [iconCategory, setIconCategory] = useState<ProfileIconCategory>(
+    PROFILE_ICON_CATEGORIES[0].id
+  );
   const [namespace, setNamespace] = useState<ProfileNamespace>(
     usedOnboardSlots < totalOnboardSlots ? 'onboard' : 'linked'
   );
@@ -65,19 +67,22 @@ export function CreateProfileWizard({
   const [error, setError] = useState<string | null>(null);
 
   const activeCategoryIcons =
-    WOOT_ICON_CATEGORIES.find(c => c.id === iconCategory)?.icons ?? WOOT_ICON_CATEGORIES[0].icons;
+    PROFILE_ICON_CATEGORIES.find(c => c.id === iconCategory)?.icons ??
+    PROFILE_ICON_CATEGORIES[0].icons;
 
   function handleSelectPreset(preset: WootPresetDefinition) {
     setSelectedPreset(preset);
     setName(preset.defaultName);
     setColor(preset.color);
     setIcon(preset.icon);
+    const matchingCategory = PROFILE_ICON_CATEGORIES.find(c => c.icons.includes(preset.icon));
+    setIconCategory(matchingCategory?.id ?? PROFILE_ICON_CATEGORIES[0].id);
     setStep(2);
   }
 
   function handleAppsChange(nextApps: LinkedAppRule[]) {
     setLinkedApps(nextApps);
-    // Auto-extract dominant color when first app is linked (mirrors iee(iconUrl) in Wootility L61875)
+    // Auto-extract dominant color when first app is linked
     if (nextApps.length === 1 && linkedApps.length === 0) {
       setColor(extractDominantColorFromApp(nextApps[0].name));
       setNamespace('linked');
@@ -156,7 +161,7 @@ export function CreateProfileWizard({
 
         <div className="woot-editor-body">
           {step === 1 ? (
-            /* Step 1: 3-column Preset Selection Grid with authentic Wootility Preset Banners (lee, L62030-L62164) */
+            /* Step 1: 3-column Preset Selection Grid */
             <div className="woot-preset-grid woot-slot-shallow">
               {WOOT_PROFILE_PRESETS.map(preset => (
                 <button
@@ -213,7 +218,7 @@ export function CreateProfileWizard({
               ))}
             </div>
           ) : (
-            /* Step 2: Profile details + Wootility Icon Picker + Storage Location + App Linking (oee, L61770-L61994) */
+            /* Step 2: Profile details + Icon Picker + Storage Location + App Linking */
             <div
               className="woot-slot-deepen"
               style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
@@ -279,31 +284,35 @@ export function CreateProfileWizard({
                 ))}
               </div>
 
-              {/* Visual Wootility Icon Picker */}
+              {/* Visual Profile Icon Picker */}
               <div>
                 <div
                   style={{
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: 8,
                     marginBottom: 6
                   }}
                 >
                   <label style={{ fontSize: 12, color: 'var(--woot-text-subtle)' }}>
                     {tr('Profile Icon')}
                   </label>
-                  <div className="woot-icon-picker-tabs" style={{ marginBottom: 0 }}>
-                    {WOOT_ICON_CATEGORIES.map(cat => (
-                      <button
-                        key={cat.id}
-                        type="button"
-                        className={`woot-icon-picker-tab ${iconCategory === cat.id ? 'is-active' : ''}`}
-                        onClick={() => setIconCategory(cat.id)}
-                      >
-                        {tr(cat.label)}
-                      </button>
-                    ))}
-                  </div>
+                  {PROFILE_ICON_CATEGORIES.length > 1 && (
+                    <div className="woot-icon-picker-tabs" style={{ marginBottom: 0 }}>
+                      {PROFILE_ICON_CATEGORIES.map(cat => (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          className={`woot-icon-picker-tab ${iconCategory === cat.id ? 'is-active' : ''}`}
+                          onClick={() => setIconCategory(cat.id)}
+                        >
+                          {tr(cat.label)} ({cat.icons.length})
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
                 <div className="woot-icon-picker-grid" style={{ maxHeight: 112 }}>
                   {activeCategoryIcons.map(iconId => (
@@ -316,14 +325,14 @@ export function CreateProfileWizard({
                       onClick={() => setIcon(iconId)}
                     >
                       <img
-                        src={resolveWootProfileIconUrl(iconId)}
+                        src={resolveProfileIconUrl(iconId)}
                         alt={iconId}
                         draggable={false}
                         style={{
                           width: '100%',
                           height: '100%',
-                          objectFit: 'cover',
-                          borderRadius: '50%',
+                          objectFit: 'contain',
+                          borderRadius: 0,
                           display: 'block'
                         }}
                       />
@@ -332,7 +341,7 @@ export function CreateProfileWizard({
                 </div>
               </div>
 
-              {/* Storage Destination Cards with usedSlots / totalSlots (yJ in Wootility L61905) */}
+              {/* Storage Destination Cards with usedSlots / totalSlots */}
               <div>
                 <label
                   style={{

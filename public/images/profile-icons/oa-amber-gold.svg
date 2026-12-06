@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 140" fill="none">
+  <defs>
+    <linearGradient id="oa_amber_gold_bg" x1="10" y1="10" x2="130" y2="130" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FDE047"/>
+      <stop offset="55%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#B45309"/>
+    </linearGradient>
+    <filter id="oa_amber_gold_glow" x="16" y="16" width="108" height="108" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="3.4"/>
+    </filter>
+    <filter id="oa_amber_gold_drop" x="28" y="34" width="84" height="86" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="4" stdDeviation="2.5" flood-color="#000000" flood-opacity="0.24"/>
+    </filter>
+  </defs>
+  <circle cx="70" cy="70" r="68" fill="url(#oa_amber_gold_bg)"/>
+  <!-- Luminous outer glow on [ H ] -->
+  <g opacity="0.68" filter="url(#oa_amber_gold_glow)">
+    <rect x="40" y="40" width="60" height="60" rx="6" stroke="#FFFFFF" stroke-width="3.8"/>
+    <path d="M55 53H63V66.5H77V53H85V87H77V73.5H63V87H55V53Z" fill="#FFFFFF"/>
+  </g>
+  <!-- Crisp OpenAula [ H ] emblem -->
+  <g filter="url(#oa_amber_gold_drop)">
+    <rect x="40" y="40" width="60" height="60" rx="6" stroke="#FFFFFF" stroke-width="3.6"/>
+    <path d="M55 53H63V66.5H77V53H85V87H77V73.5H63V87H55V53Z" fill="#FFFFFF"/>
+  </g>
+</svg>

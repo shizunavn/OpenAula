@@ -58,7 +58,7 @@ export function MyProfilesDrawer({
     useBgService();
   const [query, setQuery] = useState('');
 
-  // Reset search query when drawer closes (wootility.readable.js L92870)
+  // Reset search query when drawer closes
   useEffect(() => {
     if (!isOpen) {
       setQuery('');
@@ -100,7 +100,7 @@ export function MyProfilesDrawer({
 
   return (
     <div className="woot-profiles-drawer" role="dialog" aria-label={tr('My Profiles')}>
-      {/* Header (L92905-L92939): Search + Import + New Profile */}
+      {/* Header: Search + Import + New Profile */}
       <div className="woot-drawer-header">
         <div className="woot-search-box">
           <Search size={15} />
@@ -136,7 +136,7 @@ export function MyProfilesDrawer({
         </button>
       </div>
 
-      {/* Scrollable Body (maxH: 420px, L92941) */}
+      {/* Scrollable Body */}
       <div className="woot-drawer-scroll-wrap">
         <div className="woot-drawer-scroll">
           {totalCards === 0 && (
@@ -152,7 +152,7 @@ export function MyProfilesDrawer({
             </div>
           )}
 
-          {/* Section 1: ONBOARD PROFILES (L92954-L93004) */}
+          {/* Section 1: ONBOARD PROFILES */}
           {onboardList.length > 0 && (
             <section className="woot-profile-section" aria-label={tr('ONBOARD PROFILES')}>
               <div className="woot-profile-section-header">
@@ -185,7 +185,7 @@ export function MyProfilesDrawer({
             </section>
           )}
 
-          {/* Section 2: LINKED WITH AN APPLICATION (L93005-L93048) */}
+          {/* Section 2: LINKED WITH AN APPLICATION */}
           {filteredLinked.length > 0 && (
             <section className="woot-profile-section" aria-label={tr('LINKED WITH AN APPLICATION')}>
               <div className="woot-profile-section-header">
@@ -245,7 +245,7 @@ export function MyProfilesDrawer({
             </section>
           )}
 
-          {/* Section 3: INACTIVE PROFILES (L93049-L93090) */}
+          {/* Section 3: INACTIVE PROFILES */}
           {filteredInactive.length > 0 && (
             <section className="woot-profile-section" aria-label={tr('INACTIVE PROFILES')}>
               <div className="woot-profile-section-header">
@@ -275,7 +275,7 @@ export function MyProfilesDrawer({
           )}
         </div>
 
-        {/* Bottom gradient fade when totalCards > 4 (L92893) */}
+        {/* Bottom gradient fade when totalCards > 4 */}
         {totalCards > 4 && <div className="woot-drawer-bottom-fade" />}
       </div>
 

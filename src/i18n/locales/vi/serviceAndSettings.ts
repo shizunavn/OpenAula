@@ -105,7 +105,7 @@ export const VI_SERVICE_AND_SETTINGS: Record<string, string> = {
     'Bản nháp đã sẵn sàng. Bấm Lưu vào hồ sơ ở phía trên để áp dụng lên bàn phím.',
   'Draft changes are kept locally. Connect HERO68, then use Save to profile above.':
     'Bản nháp được giữ trên máy. Kết nối HERO68, sau đó bấm Lưu vào hồ sơ ở phía trên.',
-  // Wootility v5 Profile UI & OpenMAD Auto-Profile translations (from web/i18n/vi.json)
+  // Profile UI & Auto-Profile translations
   'Search...': 'Tìm kiếm...',
   'New Profile': 'Hồ sơ mới',
   'No profiles found': 'Không tìm thấy hồ sơ nào',
@@ -198,10 +198,9 @@ export const VI_SERVICE_AND_SETTINGS: Record<string, string> = {
   'Activates automatically on focus': 'Tự động kích hoạt khi mở ứng dụng',
   Inactive: 'Hồ sơ lưu trữ',
   'Saved locally in OpenAula': 'Lưu trữ cục bộ trong OpenAula',
-  'SWITCHY & UwU': 'SWITCHY & UwU',
-  WOOTING: 'WOOTING',
-  GRADIENTS: 'MÀU CHUYỂN SẮC',
-  'Wootility Assets': 'Tài nguyên Wootility',
+  'SWITCH MEMES': 'LINH VẬT SWITCH',
+  OPENAULA: 'OPENAULA',
+  GRADIENTS: 'DẢI MÀU',
   'Switches hardware slot via CMD 0x10 / 0x00 0x70 (SRAM load only)':
     'Chuyển khe phần cứng qua CMD 0x10 / 0x00 0x70 (Chỉ nạp SRAM)',
   'Streams config into RAM or Smart Slot 3 Virtualization (0 wear)':

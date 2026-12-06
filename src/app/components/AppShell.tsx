@@ -78,7 +78,7 @@ export type AppShellProps = {
   canRedo?: boolean;
   onUndo?: () => void;
   onRedo?: () => void;
-  // Optional Wootility v5 Profile Workspace bindings
+  // Optional 3-Tier Profile Workspace bindings
   onboardMetadata?: Record<ProfileSlot, WootProfileMetadata>;
   linkedProfiles?: StoredProfileRecord[];
   inactiveProfiles?: StoredProfileRecord[];
@@ -193,7 +193,7 @@ export function AppShell({
     return [...onboardRecs, ...linkedProfiles, ...inactiveProfiles];
   }, [inactiveProfiles, linkedProfiles, maxOnboardSlots, resolvedOnboardMeta]);
 
-  // Global Ctrl+S / Cmd+S shortcut for Save (Pp in wootility.readable.js L93310-L93420)
+  // Global Ctrl+S / Cmd+S shortcut for Save
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
@@ -248,7 +248,7 @@ export function AppShell({
     [tr]
   );
 
-  // 4-state Save button class & label (Pp, L93310-L93420)
+  // 4-state Save button class & label
   const saveButtonState = profileBusy
     ? 'is-saving'
     : saveState === 'sent'
@@ -402,7 +402,7 @@ export function AppShell({
                 </div>
               ) : showKeyboardArea ? (
                 <>
-                  {/* Wootility v5 TopBar Profile Bar (xae, L93098-L93245) */}
+                  {/* TopBar Profile Bar */}
                   <div
                     className="woot-topbar-profile-bar"
                     style={
@@ -413,7 +413,7 @@ export function AppShell({
                   >
                     <span className="woot-topbar-accent-arch" aria-hidden="true" />
 
-                    {/* Clickable avatar button opens ProfileEditorModal directly (h4 -> aw) */}
+                    {/* Clickable avatar button opens ProfileEditorModal directly */}
                     <button
                       type="button"
                       className="woot-topbar-avatar-btn"
@@ -425,7 +425,7 @@ export function AppShell({
                       {renderProfileAvatarIcon(currentProfileMeta.icon, 18)}
                     </button>
 
-                    {/* Body button opens MyProfilesDrawer (bae) */}
+                    {/* Body button opens MyProfilesDrawer */}
                     <button
                       type="button"
                       className="woot-topbar-body-btn"
@@ -468,7 +468,7 @@ export function AppShell({
                     </button>
                   </div>
 
-                  {/* Wootility v5 MyProfilesDrawer (bae, L92807-L93096) */}
+                  {/* MyProfilesDrawer */}
                   <MyProfilesDrawer
                     isOpen={profileOpen}
                     onClose={() => setProfileOpen(false)}

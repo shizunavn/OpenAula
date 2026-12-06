@@ -1,4 +1,4 @@
-/* Actuation Point page — Wootility-aligned two-card layout with HERO68/HERO84 0.10–3.40 mm travel limits
+/* Actuation Point page — two-card layout with HERO68/HERO84 0.10–3.40 mm travel limits
    and live Hall Stream feedback. */
 .actuation-page {
   container-type: inline-size;

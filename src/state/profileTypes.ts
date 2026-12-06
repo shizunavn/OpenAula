@@ -44,7 +44,7 @@ export interface WootProfileMetadata {
   uid: string;
   name: string; // Max 55 UTF-8 bytes
   color: string; // Hex color, default '#ffd45c'
-  icon: string; // Wootility icon ID: 'woot:g:yellow', 'switchy:gamer', 'uwu:excited', etc.
+  icon: string; // Profile icon ID: 'hw:keyboard', 'emo:cat', 'play:target', etc.
   tier?: ProfileNamespace;
   presetType?: WootPresetType;
   createdFor: HeroDeviceModelId;
@@ -68,7 +68,7 @@ export const MAX_INACTIVE_PROFILES = 25;
 export const REQUIRED_AUTO_PROFILE_SERVICE_VERSION = '1.8.0';
 
 export const WOOT_PROFILE_COLORS: readonly string[] = [
-  '#ffd45c', // Wooting Gold
+  '#ffd45c', // Amber Gold
   '#38bdf8', // Sky Blue
   '#4ade80', // Emerald Green
   '#f87171', // Coral Red
@@ -79,160 +79,166 @@ export const WOOT_PROFILE_COLORS: readonly string[] = [
   '#e2e8f0' // Silver
 ];
 
-/**
- * Exact Wootility v5 ProfileIcons registry (`j3` in `wootility.readable.js`),
- * mapped to `/images/ProfileIcons/<Filename>.svg` extracted from `wootility-assets.zip`.
- */
-export const WOOT_ICON_MAP: Readonly<Record<string, string>> = {
-  // Gradients (18)
-  'grad:gray': 'Gradient_gray',
-  'grad:black': 'Gradient_black',
-  'grad:pastelRed': 'Gradient_pastelRed',
-  'grad:pastelOrange': 'Gradient_pastelOrange',
-  'grad:pastelYellow': 'Gradient_pastelYellow',
-  'grad:pastelGreen': 'Gradient_pastelGreen',
-  'grad:pastelBlue': 'Gradient_pastelBlue',
-  'grad:pastelPurple': 'Gradient_pastelPurple',
-  'grad:pastelPink': 'Gradient_pastelPink',
-  'grad:red': 'Gradient_red',
-  'grad:orange': 'Gradient_orange',
-  'grad:yellow': 'Gradient_yellow',
-  'grad:green': 'Gradient_green',
-  'grad:turquoise': 'Gradient_turquoise',
-  'grad:blue': 'Gradient_blue',
-  'grad:purple': 'Gradient_purple',
-  'grad:pink': 'Gradient_pink',
-  'grad:pride': 'Gradient_pride',
+export const DEFAULT_PROFILE_ICON_ID = 'oa:black';
 
-  // Switchy & UwU (43)
-  'switchy:actually': 'Switchy_actually',
-  'switchy:angry': 'Switchy_angry',
-  'switchy:ban': 'Switchy_ban',
-  'switchy:confetti': 'Switchy_confetti',
-  'switchy:confused': 'Switchy_confused',
-  'switchy:cool': 'Switchy_cool',
-  'switchy:cosy': 'Switchy_cosy',
-  'switchy:cross': 'Switchy_cross',
-  'switchy:cry': 'Switchy_cry',
-  'switchy:dead': 'Switchy_dead',
-  'switchy:drool': 'Switchy_drool',
-  'switchy:evil': 'Switchy_evil',
-  'switchy:gamer': 'Switchy_gamer',
-  'switchy:gamerUltra': 'Switchy_gamerUltra',
-  'switchy:heart': 'Switchy_heart',
-  'switchy:heartEyes': 'Switchy_heartEyes',
-  'switchy:hehe': 'Switchy_hehe',
-  'switchy:knife': 'Switchy_knife',
-  'switchy:laser': 'Switchy_laser',
-  'switchy:nervous': 'Switchy_nervous',
-  'switchy:o7': 'Switchy_o7',
-  'switchy:oops': 'Switchy_oops',
-  'switchy:pog': 'Switchy_pog',
-  'switchy:popcorn': 'Switchy_popcorn',
-  'switchy:pray': 'Switchy_pray',
-  'switchy:scared': 'Switchy_scared',
-  'switchy:sippy': 'Switchy_sippy',
-  'switchy:sit': 'Switchy_sit',
-  'switchy:smug': 'Switchy_smug',
-  'switchy:sweat': 'Switchy_sweat',
-  'switchy:think': 'Switchy_think',
-  'switchy:tikky': 'Switchy_tikky',
-  'switchy:tired': 'Switchy_tired',
-  'switchy:uwu': 'Switchy_uwu',
-  'switchy:wave': 'Switchy_wave',
-  'uwu:cool': 'Uwu_cool',
-  'uwu:angry': 'Uwu_angry',
-  'uwu:confused': 'Uwu_confused',
-  'uwu:cry': 'Uwu_cry',
-  'uwu:default': 'Uwu_default',
-  'uwu:excited': 'Uwu_excited',
-  'uwu:kiss': 'Uwu_kiss',
-  'uwu:owo': 'Uwu_owo',
+export const PROFILE_ICON_MAP: Readonly<Record<string, string>> = {
+  // OpenAula Switch Mascot Memes (19)
+  'switch:gaming': 'switch-gaming',
+  'switch:bonk': 'switch-bonk',
+  'switch:smug': 'switch-smug',
+  'switch:cool': 'switch-cool',
+  'switch:winner': 'switch-winner',
+  'switch:pog': 'switch-pog',
+  'switch:cooking': 'switch-cooking',
+  'switch:neko': 'switch-neko',
+  'switch:heart': 'switch-heart',
+  'switch:o7': 'switch-o7',
+  'switch:sip-tea': 'switch-sip-tea',
+  'switch:popcorn': 'switch-popcorn',
+  'switch:peek': 'switch-peek',
+  'switch:shh': 'switch-shh',
+  'switch:think': 'switch-think',
+  'switch:pray': 'switch-pray',
+  'switch:cold': 'switch-cold',
+  'switch:broke': 'switch-broke',
+  'switch:pirate': 'switch-pirate',
 
-  // Wooting Logos (28)
-  'woot:p:white': 'WootingLogo_Plain_white',
-  'woot:p:black': 'WootingLogo_Plain_black',
-  'woot:p:pastelRed': 'WootingLogo_Plain_pastelRed',
-  'woot:p:pastelOrange': 'WootingLogo_Plain_pastelOrange',
-  'woot:p:pastelYellow': 'WootingLogo_Plain_pastelYellow',
-  'woot:p:pastelGreen': 'WootingLogo_Plain_pastelGreen',
-  'woot:p:pastelBlue': 'WootingLogo_Plain_pastelBlue',
-  'woot:p:pastelPurple': 'WootingLogo_Plain_pastelPurple',
-  'woot:p:pastelPink': 'WootingLogo_Plain_pastelPink',
-  'woot:p:red': 'WootingLogo_Plain_red',
-  'woot:p:orange': 'WootingLogo_Plain_orange',
-  'woot:p:yellow': 'WootingLogo_Plain_yellow',
-  'woot:p:green': 'WootingLogo_Plain_green',
-  'woot:p:turquoise': 'WootingLogo_Plain_turquoise',
-  'woot:p:blue': 'WootingLogo_Plain_blue',
-  'woot:p:purple': 'WootingLogo_Plain_purple',
-  'woot:p:magenta': 'WootingLogo_Plain_magenta',
-  'woot:pride': 'WootingLogo_pride',
-  'woot:g:orange': 'WootingLogo_Gradient_orange',
-  'woot:g:yellow': 'WootingLogo_Gradient_yellow',
-  'woot:g:sunset': 'WootingLogo_Gradient_sunset',
-  'woot:g:peachBlue': 'WootingLogo_Gradient_peachBlue',
-  'woot:g:greenPurple': 'WootingLogo_Gradient_greenPurple',
-  'woot:g:blue': 'WootingLogo_Gradient_blue',
-  'woot:g:green': 'WootingLogo_Gradient_green',
-  'woot:g:yellowPurple': 'WootingLogo_Gradient_yellowPurple',
-  'woot:g:pinkPurple': 'WootingLogo_Gradient_pinkPurple',
-  'woot:g:pinkMagenta': 'WootingLogo_Gradient_pinkMagenta',
+  // OpenAula Signature Glowing [ H ] (28)
+  'oa:white': 'oa-white',
+  'oa:black': 'oa-black',
+  'oa:pastel-red': 'oa-pastel-red',
+  'oa:pastel-orange': 'oa-pastel-orange',
+  'oa:pastel-yellow': 'oa-pastel-yellow',
+  'oa:pastel-green': 'oa-pastel-green',
+  'oa:pastel-blue': 'oa-pastel-blue',
+  'oa:pastel-purple': 'oa-pastel-purple',
+  'oa:pastel-pink': 'oa-pastel-pink',
+  'oa:red': 'oa-red',
+  'oa:orange': 'oa-orange',
+  'oa:yellow': 'oa-yellow',
+  'oa:green': 'oa-green',
+  'oa:turquoise': 'oa-turquoise',
+  'oa:blue': 'oa-blue',
+  'oa:purple': 'oa-purple',
+  'oa:magenta': 'oa-magenta',
+  'oa:pride': 'oa-pride',
+  'oa:sunset': 'oa-sunset',
+  'oa:amber-gold': 'oa-amber-gold',
+  'oa:holo-pearl': 'oa-holo-pearl',
+  'oa:peach-blue': 'oa-peach-blue',
+  'oa:cyan-purple': 'oa-cyan-purple',
+  'oa:aqua-mint': 'oa-aqua-mint',
+  'oa:green-lime': 'oa-green-lime',
+  'oa:iridescent': 'oa-iridescent',
+  'oa:rose-violet': 'oa-rose-violet',
+  'oa:coral-pink': 'oa-coral-pink',
 
-  // Friendly aliases for presets
-  fps: 'Switchy_gamer',
-  racing: 'Switchy_cool',
-  typing: 'WootingLogo_Plain_black',
-  analog: 'Switchy_gamerUltra',
-  tenz: 'WootingLogo_Gradient_blue',
-  code: 'Switchy_think',
-  music: 'Switchy_confetti',
-  sparkles: 'WootingLogo_Gradient_yellow',
-  custom: 'WootingLogo_Plain_black'
+  // Gradient Discs (18)
+  'grad:silver': 'grad-silver',
+  'grad:black': 'grad-black',
+  'grad:pastel-red': 'grad-pastel-red',
+  'grad:pastel-orange': 'grad-pastel-orange',
+  'grad:pastel-yellow': 'grad-pastel-yellow',
+  'grad:pastel-green': 'grad-pastel-green',
+  'grad:pastel-blue': 'grad-pastel-blue',
+  'grad:pastel-purple': 'grad-pastel-purple',
+  'grad:pastel-pink': 'grad-pastel-pink',
+  'grad:red': 'grad-red',
+  'grad:orange': 'grad-orange',
+  'grad:yellow': 'grad-yellow',
+  'grad:green': 'grad-green',
+  'grad:turquoise': 'grad-turquoise',
+  'grad:blue': 'grad-blue',
+  'grad:purple': 'grad-purple',
+  'grad:magenta': 'grad-magenta',
+  'grad:pride': 'grad-pride'
 };
 
-export function resolveWootProfileIconUrl(iconId?: string | null): string {
-  const key = iconId && WOOT_ICON_MAP[iconId] ? WOOT_ICON_MAP[iconId] : 'WootingLogo_Plain_black';
-  return `/images/ProfileIcons/${key}.svg`;
+const PRESET_ICON_ALIASES: Readonly<Record<string, string>> = {
+  fps: 'switch:bonk',
+  racing: 'switch:cool',
+  typing: 'switch:sip-tea',
+  analog: 'switch:gaming',
+  tenz: 'switch:winner',
+  code: 'switch:cooking',
+  music: 'switch:gaming',
+  sparkles: 'switch:neko',
+  custom: DEFAULT_PROFILE_ICON_ID,
+  // Migration aliases for prior icon sets
+  'emo:sunglasses': 'switch:cool',
+  'emo:mind-blown': 'switch:pog',
+  'emo:cat': 'switch:neko',
+  'emo:cat-smirk': 'switch:smug',
+  'emo:cat-cry': 'switch:broke',
+  'hw:keyboard': 'switch:gaming',
+  'hw:threshold': 'switch:gaming',
+  'hw:circuit': 'switch:think',
+  'hw:terminal': 'switch:cooking',
+  'hw:settings': DEFAULT_PROFILE_ICON_ID,
+  'play:target': 'switch:bonk',
+  'play:racing': 'switch:cool',
+  'play:trophy': 'switch:winner',
+  'play:gamepad': 'switch:gaming',
+  'play:music': 'switch:gaming',
+  'sig:oa-ink': DEFAULT_PROFILE_ICON_ID,
+  'sig:oa-cobalt': 'oa:blue',
+  'pal:pog': 'switch:pog',
+  'pal:smug': 'switch:smug',
+  'pal:cry': 'switch:broke',
+  'pal:cool': 'switch:cool',
+  'pal:heart': 'switch:heart',
+  'hw:keycap': 'switch:gaming',
+  'hw:switch': 'switch:gaming',
+  'hw:pcb': 'switch:think',
+  'play:wasd': 'switch:bonk',
+  'play:aim': 'switch:bonk',
+  'play:apex': 'switch:cool',
+  'play:rt': 'switch:bonk',
+  'play:rhythm': 'switch:gaming',
+  'play:pad': 'switch:gaming',
+  'play:macro': 'switch:cooking'
+};
+
+export function normalizeProfileIconId(iconId?: string | null): string {
+  if (!iconId) {
+    return DEFAULT_PROFILE_ICON_ID;
+  }
+  if (PROFILE_ICON_MAP[iconId]) {
+    return iconId;
+  }
+  if (PRESET_ICON_ALIASES[iconId]) {
+    return PRESET_ICON_ALIASES[iconId];
+  }
+  return DEFAULT_PROFILE_ICON_ID;
 }
 
-export type WootIconCategory = 'switchyUwu' | 'wooting' | 'gradients';
+export function resolveProfileIconUrl(iconId?: string | null): string {
+  const normalized = normalizeProfileIconId(iconId);
+  return `/images/profile-icons/${PROFILE_ICON_MAP[normalized]}.svg`;
+}
 
-export const WOOT_ICON_CATEGORIES: readonly {
-  id: WootIconCategory;
+export type ProfileIconCategory = 'switch' | 'signature' | 'gradients';
+
+export const PROFILE_ICON_CATEGORIES: readonly {
+  id: ProfileIconCategory;
   label: string;
   icons: readonly string[];
 }[] = [
   {
-    id: 'switchyUwu',
-    label: 'SWITCHY & UwU',
-    icons: Object.keys(WOOT_ICON_MAP).filter(k => k.startsWith('switchy:') || k.startsWith('uwu:'))
+    id: 'switch',
+    label: 'SWITCH MEMES',
+    icons: Object.keys(PROFILE_ICON_MAP).filter(k => k.startsWith('switch:'))
   },
   {
-    id: 'wooting',
-    label: 'WOOTING',
-    icons: Object.keys(WOOT_ICON_MAP).filter(k => k.startsWith('woot:'))
+    id: 'signature',
+    label: 'OPENAULA',
+    icons: Object.keys(PROFILE_ICON_MAP).filter(k => k.startsWith('oa:'))
   },
   {
     id: 'gradients',
     label: 'GRADIENTS',
-    icons: Object.keys(WOOT_ICON_MAP).filter(k => k.startsWith('grad:'))
+    icons: Object.keys(PROFILE_ICON_MAP).filter(k => k.startsWith('grad:'))
   }
-];
-
-export const WOOT_PROFILE_ICONS: readonly { id: string; label: string }[] = [
-  { id: 'woot:p:black', label: 'Default' },
-  { id: 'switchy:gamer', label: 'Switchy Gamer' },
-  { id: 'switchy:gamerUltra', label: 'Gamer Ultra' },
-  { id: 'switchy:cool', label: 'Switchy Cool' },
-  { id: 'switchy:pog', label: 'Switchy Pog' },
-  { id: 'switchy:laser', label: 'Switchy Laser' },
-  { id: 'switchy:heartEyes', label: 'Heart Eyes' },
-  { id: 'switchy:knife', label: 'Knife' },
-  { id: 'uwu:excited', label: 'UwU Excited' },
-  { id: 'uwu:cool', label: 'UwU Cool' },
-  { id: 'woot:g:yellow', label: 'Gold Gradient' },
-  { id: 'woot:g:blue', label: 'Blue Gradient' }
 ];
 
 export interface WootPresetDefinition {
@@ -256,8 +262,8 @@ export const WOOT_PROFILE_PRESETS: readonly WootPresetDefinition[] = [
       'Ultra-fast actuation (0.4 mm) and Rapid Trigger (0.15 mm) for competitive shooters.',
     defaultName: 'New FPS Profile',
     color: '#f87171',
-    icon: 'switchy:gamer',
-    imageSrc: '/images/ProfilePresetImages/fps.svg',
+    icon: 'switch:bonk',
+    imageSrc: '/images/profile-presets/fps.svg',
     actuationMm: 0.4,
     rapidTrigger: true,
     rapidSensitivityMm: 0.15
@@ -268,8 +274,8 @@ export const WOOT_PROFILE_PRESETS: readonly WootPresetDefinition[] = [
     description: 'Smooth travel response (1.2 mm) with balanced Rapid Trigger (0.35 mm).',
     defaultName: 'New Racing Profile',
     color: '#fb923c',
-    icon: 'switchy:cool',
-    imageSrc: '/images/ProfilePresetImages/racing.svg',
+    icon: 'switch:cool',
+    imageSrc: '/images/profile-presets/racing.svg',
     actuationMm: 1.2,
     rapidTrigger: true,
     rapidSensitivityMm: 0.35
@@ -280,8 +286,8 @@ export const WOOT_PROFILE_PRESETS: readonly WootPresetDefinition[] = [
     description: 'Comfortable 2.0 mm actuation point with Rapid Trigger disabled to prevent typos.',
     defaultName: 'New Typing Profile',
     color: '#38bdf8',
-    icon: 'woot:p:blue',
-    imageSrc: '/images/ProfilePresetImages/typing.svg',
+    icon: 'switch:sip-tea',
+    imageSrc: '/images/profile-presets/typing.svg',
     actuationMm: 2.0,
     rapidTrigger: false,
     rapidSensitivityMm: 0.65
@@ -292,8 +298,8 @@ export const WOOT_PROFILE_PRESETS: readonly WootPresetDefinition[] = [
     description: 'Optimized 1.0 mm actuation for hybrid keyboard + analog controller workflows.',
     defaultName: 'New Analog Profile',
     color: '#4ade80',
-    icon: 'switchy:gamerUltra',
-    imageSrc: '/images/ProfilePresetImages/analogMovement.svg',
+    icon: 'switch:gaming',
+    imageSrc: '/images/profile-presets/analog.svg',
     actuationMm: 1.0,
     rapidTrigger: true,
     rapidSensitivityMm: 0.25
@@ -305,8 +311,8 @@ export const WOOT_PROFILE_PRESETS: readonly WootPresetDefinition[] = [
       'Instant 0.1 mm actuation and 0.15 mm Rapid Trigger tuned for peak competitive play.',
     defaultName: 'TenZ Pro Profile',
     color: '#38bdf8',
-    icon: 'woot:g:blue',
-    imageSrc: '/images/ProfilePresetImages/tenz.svg',
+    icon: 'switch:winner',
+    imageSrc: '/images/profile-presets/pro-fps.svg',
     actuationMm: 0.2,
     rapidTrigger: true,
     rapidSensitivityMm: 0.15
@@ -317,8 +323,8 @@ export const WOOT_PROFILE_PRESETS: readonly WootPresetDefinition[] = [
     description: 'Start from standard baseline settings (1.6 mm) and customize every key yourself.',
     defaultName: 'New Custom Profile',
     color: '#ffd45c',
-    icon: 'woot:p:black',
-    imageSrc: '/images/ProfilePresetImages/custom.svg',
+    icon: DEFAULT_PROFILE_ICON_ID,
+    imageSrc: '/images/profile-presets/custom.svg',
     actuationMm: 1.6,
     rapidTrigger: false,
     rapidSensitivityMm: 0.65
@@ -356,16 +362,16 @@ export function createDefaultOnboardMetadata(
     3: '#a78bfa'
   };
   const defaultIcons: Record<ProfileSlot, string> = {
-    0: 'woot:p:black',
-    1: 'switchy:gamer',
-    2: 'switchy:cool',
-    3: 'uwu:excited'
+    0: DEFAULT_PROFILE_ICON_ID,
+    1: 'switch:bonk',
+    2: 'switch:cool',
+    3: 'switch:winner'
   };
   return {
     uid: `onboard-${slot}`,
     name: name || `Onboard Profile ${slot}`,
     color: defaultColors[slot] ?? '#ffd45c',
-    icon: defaultIcons[slot] ?? 'woot:p:black',
+    icon: defaultIcons[slot] ?? DEFAULT_PROFILE_ICON_ID,
     tier: 'onboard',
     presetType: slot === 1 ? 'fps' : slot === 2 ? 'typing' : slot === 3 ? 'analog' : 'custom',
     createdFor: model,
@@ -376,7 +382,7 @@ export function createDefaultOnboardMetadata(
   };
 }
 
-/** Deterministic dominant accent color from app name (mirrors iee(iconUrl) in Wootility L61875) */
+/** Deterministic dominant accent color derived from app name. */
 export function extractDominantColorFromApp(appName: string): string {
   const lower = appName.toLowerCase();
   if (lower.includes('valorant') || lower.includes('apex') || lower.includes('doom')) {
@@ -461,7 +467,7 @@ export function decodeProfileShareCode(input: string): StoredProfileRecord {
         uid: `imported-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         name: clampUtf8String(meta.name || 'Imported Profile'),
         color: meta.color || '#ffd45c',
-        icon: meta.icon || 'woot:p:black',
+        icon: normalizeProfileIconId(meta.icon),
         createdFor: (meta.createdFor as HeroDeviceModelId) || 'hero68',
         updatedAt: Date.now(),
         executionMode: meta.executionMode === 'ram-stream' ? 'ram-stream' : 'slot-switch',
@@ -476,7 +482,7 @@ export function decodeProfileShareCode(input: string): StoredProfileRecord {
         uid: `imported-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         name: clampUtf8String(typeof parsed.name === 'string' ? parsed.name : 'Imported Profile'),
         color: '#ffd45c',
-        icon: 'woot:p:black',
+        icon: DEFAULT_PROFILE_ICON_ID,
         createdFor: (parsed.deviceModel as HeroDeviceModelId) || 'hero68',
         updatedAt: Date.now(),
         executionMode: 'slot-switch',

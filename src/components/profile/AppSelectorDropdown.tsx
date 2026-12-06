@@ -27,7 +27,7 @@ export function AppSelectorDropdown({
   const [query, setQuery] = useState('');
   const [customMode, setCustomMode] = useState(false);
 
-  // Refresh openWindows and installedApps when dropdown mounts (mirrors L61550)
+  // Refresh openWindows and installedApps when dropdown mounts
   useEffect(() => {
     void fetchOpenWindows();
     void fetchLinkableApps();
@@ -250,7 +250,7 @@ export function AppSelectorDropdown({
         )}
       </div>
 
-      {/* Footer trigger: "App not listed? Add it manually." (L61420) */}
+      {/* Footer trigger: "App not listed? Add it manually." */}
       <div
         style={{
           display: 'flex',

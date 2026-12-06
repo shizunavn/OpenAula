@@ -93,7 +93,7 @@ export function useProfileWorkspace({ persistedState, modelKeyIds }: UseProfileW
     initialDraft?.remapBaseline ?? defaultRemapLayers(modelKeyIds)
   );
 
-  // === Wootility v5 + OpenMAD 3-Tier Profile State (supports 4 onboard slots 0..3 for WIN 68 HE MAX) ===
+  // === 3-Tier Profile State (supports 4 onboard slots 0..3 for WIN 68 HE MAX) ===
   const [onboardMetadata, setOnboardMetadata] = useState<Record<ProfileSlot, WootProfileMetadata>>(
     () => ({
       0:
@@ -648,7 +648,7 @@ export function useProfileWorkspace({ persistedState, modelKeyIds }: UseProfileW
     copyRemapLayer,
     expandWorkspaceForModel,
     restoreWorkspaceDraft,
-    // Wootility v5 + OpenMAD 3-Tier Profile Management
+    // 3-Tier Profile Management
     onboardMetadata,
     setOnboardMetadata,
     linkedProfiles,

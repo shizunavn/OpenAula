@@ -5,13 +5,14 @@ import { getBoard, isBoardModelId } from '../../keyboard/registry';
 import type { ProfileSlot } from '../../protocol/hero68/types';
 import {
   MAX_PROFILE_NAME_BYTES,
-  resolveWootProfileIconUrl,
+  normalizeProfileIconId,
+  PROFILE_ICON_CATEGORIES,
+  resolveProfileIconUrl,
   utf8ByteLength,
-  WOOT_ICON_CATEGORIES,
   WOOT_PROFILE_COLORS,
   type LinkedAppRule,
+  type ProfileIconCategory,
   type StoredProfileRecord,
-  type WootIconCategory,
   type WootProfileMetadata
 } from '../../state/profileTypes';
 import { LinkedAppsList } from './LinkedAppsList';
@@ -37,14 +38,15 @@ export function ProfileEditorModal({
   const { tr } = useI18n();
   const [name, setName] = useState(profile.name);
   const [color, setColor] = useState(profile.color || '#ffd45c');
-  const [icon, setIcon] = useState(profile.icon || 'woot:p:black');
-  const [iconCategory, setIconCategory] = useState<WootIconCategory>(() => {
-    for (const cat of WOOT_ICON_CATEGORIES) {
-      if (cat.icons.includes(profile.icon)) {
+  const [icon, setIcon] = useState(() => normalizeProfileIconId(profile.icon));
+  const [iconCategory, setIconCategory] = useState<ProfileIconCategory>(() => {
+    const normalized = normalizeProfileIconId(profile.icon);
+    for (const cat of PROFILE_ICON_CATEGORIES) {
+      if (cat.icons.includes(normalized)) {
         return cat.id;
       }
     }
-    return 'switchyUwu';
+    return PROFILE_ICON_CATEGORIES[0].id;
   });
   const [executionMode, setExecutionMode] = useState<'slot-switch' | 'ram-stream'>(
     profile.executionMode ?? 'slot-switch'
@@ -68,7 +70,8 @@ export function ProfileEditorModal({
 
   const nameBytes = utf8ByteLength(name.trim());
   const activeCategoryIcons =
-    WOOT_ICON_CATEGORIES.find(c => c.id === iconCategory)?.icons ?? WOOT_ICON_CATEGORIES[0].icons;
+    PROFILE_ICON_CATEGORIES.find(c => c.id === iconCategory)?.icons ??
+    PROFILE_ICON_CATEGORIES[0].icons;
 
   function handleSave() {
     if (!name.trim()) {
@@ -101,7 +104,7 @@ export function ProfileEditorModal({
         aria-label={tr('Edit Profile')}
         onClick={e => e.stopPropagation()}
       >
-        {/* Top 64px horizontal color bar with hover "Change Colour" (aw, L92560-L92602) */}
+        {/* Top 64px horizontal color bar with hover "Change Colour" */}
         <div
           className="woot-editor-color-banner"
           style={{ backgroundColor: color }}
@@ -172,7 +175,7 @@ export function ProfileEditorModal({
             </div>
           )}
 
-          {/* Avatar + Profile Name Input (max 55 UTF-8 bytes, Ss L92630) */}
+          {/* Avatar + Profile Name Input (max 55 UTF-8 bytes) */}
           <div className="woot-editor-top-row">
             <div
               className="woot-profile-avatar"
@@ -234,31 +237,35 @@ export function ProfileEditorModal({
             </p>
           )}
 
-          {/* Authentic Wootility v5 Visual Icon Picker (89 SVG Icons across 3 categories) */}
+          {/* Visual Icon Picker across 3 categories */}
           <div>
             <div
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 8,
                 marginBottom: 6
               }}
             >
               <label style={{ fontSize: 12, color: 'var(--woot-text-subtle)' }}>
-                {tr('Profile Icon')} ({tr('Wootility Assets')})
+                {tr('Profile Icon')}
               </label>
-              <div className="woot-icon-picker-tabs" style={{ marginBottom: 0 }}>
-                {WOOT_ICON_CATEGORIES.map(cat => (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    className={`woot-icon-picker-tab ${iconCategory === cat.id ? 'is-active' : ''}`}
-                    onClick={() => setIconCategory(cat.id)}
-                  >
-                    {tr(cat.label)} ({cat.icons.length})
-                  </button>
-                ))}
-              </div>
+              {PROFILE_ICON_CATEGORIES.length > 1 && (
+                <div className="woot-icon-picker-tabs" style={{ marginBottom: 0 }}>
+                  {PROFILE_ICON_CATEGORIES.map(cat => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      className={`woot-icon-picker-tab ${iconCategory === cat.id ? 'is-active' : ''}`}
+                      onClick={() => setIconCategory(cat.id)}
+                    >
+                      {tr(cat.label)} ({cat.icons.length})
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="woot-icon-picker-grid">
@@ -272,14 +279,14 @@ export function ProfileEditorModal({
                   onClick={() => setIcon(iconId)}
                 >
                   <img
-                    src={resolveWootProfileIconUrl(iconId)}
+                    src={resolveProfileIconUrl(iconId)}
                     alt={iconId}
                     draggable={false}
                     style={{
                       width: '100%',
                       height: '100%',
-                      objectFit: 'cover',
-                      borderRadius: '50%',
+                      objectFit: 'contain',
+                      borderRadius: 0,
                       display: 'block'
                     }}
                   />
@@ -358,7 +365,7 @@ export function ProfileEditorModal({
             )}
           </div>
 
-          {/* Linked Applications List (gv, L61478-L61700) */}
+          {/* Linked Applications List */}
           <LinkedAppsList
             currentProfileUid={profile.uid}
             linkedApps={linkedApps}

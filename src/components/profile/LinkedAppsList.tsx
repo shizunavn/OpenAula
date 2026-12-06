@@ -32,7 +32,7 @@ export function LinkedAppsList({
   const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
   const [cachedApps, setCachedApps] = useState<LinkedAppRule[]>(() => loadCachedLinkedApps());
 
-  // Map exe -> profile name across other profiles (mirrors L61500-L61515 in wootility.readable.js)
+  // Map exe -> profile name across other profiles
   const profileNameByExe = useMemo(() => {
     const map = new Map<string, string>();
     for (const rec of allProfiles) {
@@ -92,7 +92,7 @@ export function LinkedAppsList({
           </p>
         </div>
 
-        {/* Service status badge (Y0 status success/warning, L61680) */}
+        {/* Service status badge */}
         <span
           style={{
             display: 'inline-flex',
@@ -188,7 +188,7 @@ export function LinkedAppsList({
         </div>
       )}
 
-      {/* Smooth transition between dashed button and AppSelectorDropdown (B7 deepen/shallow, L61630-L61670) */}
+      {/* Smooth transition between dashed button and AppSelectorDropdown */}
       {selectorOpen ? (
         <AppSelectorDropdown
           profileNameByExe={profileNameByExe}
@@ -206,7 +206,7 @@ export function LinkedAppsList({
         </button>
       )}
 
-      {/* Previously linked apps quick chips (L92668-L92708) */}
+      {/* Previously linked apps quick chips */}
       {availableCachedApps.length > 0 && (
         <div style={{ marginTop: 4 }}>
           <small

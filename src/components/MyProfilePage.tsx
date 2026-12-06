@@ -50,7 +50,7 @@ type Props = {
   onRefresh: () => void;
   onResetProfile?: () => () => void;
   onDiscardDraft?: () => void;
-  // Wootility v5 + OpenMAD 3-Tier Profile Workspace props
+  // 3-Tier Profile Workspace props
   onboardMetadata?: Record<ProfileSlot, WootProfileMetadata>;
   linkedProfiles?: StoredProfileRecord[];
   inactiveProfiles?: StoredProfileRecord[];
@@ -131,7 +131,7 @@ export default function MyProfilePage({
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [deletingProfile, setDeletingProfile] = useState<WootProfileMetadata | null>(null);
 
-  // Drag-and-drop state (bee L63250-L63447 in wootility.readable.js)
+  // Drag-and-drop state
   const [dragSourceUid, setDragSourceUid] = useState<string | null>(null);
   const [dropTargetKey, setDropTargetKey] = useState<string | null>(null);
   const [ctrlPressedDuringDrag, setCtrlPressedDuringDrag] = useState(false);
@@ -144,7 +144,7 @@ export default function MyProfilePage({
     setUndoReset(null);
   }, [slot, names]);
 
-  // Listen to Ctrl key while dragging to show "Hold Ctrl to copy profile" / "Release to copy profile" toast (L63400-L63434)
+  // Listen to Ctrl key while dragging to show "Hold Ctrl to copy profile" / "Release to copy profile" toast
   useEffect(() => {
     if (!dragSourceUid) {
       setCtrlPressedDuringDrag(false);
@@ -308,7 +308,7 @@ export default function MyProfilePage({
           <p>{tr('Your keyboard settings, together in one profile.')}</p>
         </div>
 
-        {/* Wootility v5 Header Bar: Search + Import + New Profile */}
+        {/* Header Bar: Search + Import + New Profile */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <div className="woot-search-box" style={{ minWidth: 210 }}>
             <Search size={15} />
@@ -449,9 +449,9 @@ export default function MyProfilePage({
         <div
           className={`profile-detail-icon profile-accent-${slot}`}
           style={{
-            backgroundColor: '#181a1b',
-            border: `3px solid ${activeOnboardMeta.color || '#ffd45c'}`,
-            borderRadius: '50%',
+            backgroundColor: '#141518',
+            border: `2px solid ${activeOnboardMeta.color || '#f2be22'}`,
+            borderRadius: 12,
             padding: 3,
             overflow: 'hidden',
             cursor: 'pointer'
@@ -767,7 +767,7 @@ export default function MyProfilePage({
           ))}
       </section>
 
-      {/* Drag Hint Toast at bottom of screen (L63400-L63434) */}
+      {/* Drag Hint Toast at bottom of screen */}
       {dragSourceUid && (
         <div className="woot-drag-hint-toast" role="status">
           {ctrlPressedDuringDrag ? tr('Release to copy profile') : tr('Hold Ctrl to copy profile')}

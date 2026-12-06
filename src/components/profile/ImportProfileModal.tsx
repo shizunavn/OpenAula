@@ -141,7 +141,7 @@ export function ImportProfileModal({
             </div>
           )}
 
-          {/* Compatibility warning (Profiles_ImportModal_CompatibilityWarning, L63495) */}
+          {/* Compatibility warning */}
           {isDifferentModel && (
             <div className="woot-bg-warning-banner">
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>

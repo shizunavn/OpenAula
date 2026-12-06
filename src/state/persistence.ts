@@ -47,7 +47,7 @@ export type PersistedOpenHeroState = {
   profileNames?: Record<0 | 1 | 2 | 3, string>;
   remapLayers?: RemapLayers;
   profileDrafts?: Partial<Record<0 | 1 | 2 | 3, ProfileDraft>>;
-  // Wootility v5 + OpenMAD 3-Tier Profile Storage
+  // 3-Tier Profile Storage
   activeProfileId?: ProfileId;
   onboardMetadata?: Partial<Record<0 | 1 | 2 | 3, WootProfileMetadata>>;
   linkedProfiles?: StoredProfileRecord[];

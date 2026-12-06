@@ -56,7 +56,7 @@ export function wildcardMatch(text: string, pattern: string): boolean {
   return new RegExp(`^${escaped}$`, 'i').test(text.toLowerCase());
 }
 
-/** Evaluates a single CustomAppFilter matching Wootility zJ (L61450) + OpenMAD fnmatch */
+/** Evaluates a single CustomAppFilter using OpenAula wildcard matching */
 export function matchesFilter(app: ForegroundAppInfo, filter: CustomAppFilter): boolean {
   const val = filter.value.trim();
   if (!val) return false;

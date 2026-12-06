@@ -12,7 +12,7 @@ import {
   Upload
 } from 'lucide-react';
 import { useI18n } from '../../i18n';
-import { resolveWootProfileIconUrl, type WootProfileMetadata } from '../../state/profileTypes';
+import { resolveProfileIconUrl, type WootProfileMetadata } from '../../state/profileTypes';
 
 export interface ProfileCardProps {
   profile: WootProfileMetadata;
@@ -43,7 +43,7 @@ export interface ProfileCardProps {
 }
 
 export function renderProfileAvatarIcon(iconId: string, _size = 18) {
-  const src = resolveWootProfileIconUrl(iconId);
+  const src = resolveProfileIconUrl(iconId);
   return (
     <img
       src={src}
@@ -52,8 +52,8 @@ export function renderProfileAvatarIcon(iconId: string, _size = 18) {
       style={{
         width: '100%',
         height: '100%',
-        objectFit: 'cover',
-        borderRadius: '50%',
+        objectFit: 'contain',
+        borderRadius: 0,
         display: 'block'
       }}
     />
@@ -90,7 +90,7 @@ export function ProfileCard({
   const { language, tr } = useI18n();
   const [menuOpen, setMenuOpen] = useState(false);
 
-  // Equivalent to u20 in I3 (wootility.readable.js L62386-L62394)
+  // Build summary label for linked apps
   const linkedSummary = useMemo(() => {
     const apps = profile.linkedApps ?? [];
     if (apps.length === 0) {
@@ -136,13 +136,13 @@ export function ProfileCard({
         .filter(Boolean)
         .join(' ')}
     >
-      {/* Top-left Onboard Slot index badge (L62474-L62483) */}
+      {/* Top-left Onboard Slot index badge */}
       {typeof onboardIndex === 'number' && (
         <span className="woot-profile-slot-badge">{onboardIndex + 1}</span>
       )}
 
       <div className="woot-profile-card-main">
-        {/* Circular Wootility SVG Avatar inside profile.color ring (h4, L62486) */}
+        {/* Circular Profile SVG Avatar inside profile.color ring */}
         <div
           className="woot-profile-avatar"
           style={
@@ -180,7 +180,7 @@ export function ProfileCard({
         </div>
       </div>
 
-      {/* 11-action context menu matching Wootility v5 (C4, L62395-L62449) */}
+      {/* Profile actions context menu */}
       <div className="woot-profile-actions" onClick={e => e.stopPropagation()}>
         <button
           type="button"

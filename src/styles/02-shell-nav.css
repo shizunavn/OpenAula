@@ -279,7 +279,7 @@
   color: #5c656c;
 }
 
-/* Wootility-like responsive secondary navigation: compact it before the content starts to crush. */
+/* Responsive secondary navigation: compact it before the content starts to crush. */
 .app-shell.is-sidebar-compact {
   grid-template-columns: var(--rail-width) 112px minmax(0, 1fr);
 }

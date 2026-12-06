@@ -1,0 +1,23 @@
+<svg width="280" height="92" viewBox="0 0 280 92" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="glow_fps" x="60" y="0" width="120" height="112" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+    </filter>
+  </defs>
+  <g transform="translate(140 46) scale(0.84) translate(-120 -56)">
+<g opacity="0.55" filter="url(#glow_fps)">
+    <circle cx="120" cy="56" r="24" stroke="#FFB830" stroke-width="3.5"/>
+    <line x1="120" y1="22" x2="120" y2="38" stroke="#FFB830" stroke-width="3.5" stroke-linecap="round"/>
+    <line x1="120" y1="74" x2="120" y2="90" stroke="#FFB830" stroke-width="3.5" stroke-linecap="round"/>
+    <line x1="86" y1="56" x2="102" y2="56" stroke="#FFB830" stroke-width="3.5" stroke-linecap="round"/>
+    <line x1="138" y1="56" x2="154" y2="56" stroke="#FFB830" stroke-width="3.5" stroke-linecap="round"/>
+  </g>
+  <circle cx="120" cy="56" r="32" stroke="#B6C4D2" stroke-opacity="0.14" stroke-width="1" stroke-dasharray="3 4"/>
+  <circle cx="120" cy="56" r="23" stroke="#FFD15C" stroke-width="2.5"/>
+  <line x1="120" y1="24" x2="120" y2="37" stroke="#FFD15C" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="120" y1="75" x2="120" y2="88" stroke="#FFD15C" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="88" y1="56" x2="101" y2="56" stroke="#FFD15C" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="139" y1="56" x2="152" y2="56" stroke="#FFD15C" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="120" cy="56" r="2.5" fill="#FF7A18"/>
+  </g>
+</svg>

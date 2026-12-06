@@ -80,7 +80,7 @@
   --card-pad-x: clamp(16px, 1.25vw, 24px);
   --switch-preview-key-size: 48px;
 
-  /* === WOOTILITY V5 SEMANTIC DESIGN TOKENS (web/assets/index-CDXn1GwQ.css) === */
+  /* === PROFILE UI SEMANTIC DESIGN TOKENS === */
   /* Elevation & Surfaces */
   --woot-elevation-surface: #181a1b;
   --woot-elevation-sunken: #111213;
@@ -131,7 +131,7 @@
   --woot-shadow-md-brand: 0 2px 15px 6px hsla(44.17, 100%, 68.04%, 0.12);
 }
 
-/* Slot transition animations (Deepen / Shallow) from Wootility v5 */
+/* Slot transition animations (Deepen / Shallow) */
 @keyframes woot-deepen-in {
   0% {
     opacity: 0;

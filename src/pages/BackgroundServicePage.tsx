@@ -272,7 +272,7 @@ export default function BackgroundServicePage({
         </p>
       </section>
 
-      {/* Wootility v5 + OpenMAD Auto-Profile Switching & Zero-Flash-Wear Card (E2e / j2e, L88940-L89120) */}
+      {/* Auto-Profile Switching & Zero-Flash-Wear Card */}
       <section
         className="bs-connection"
         aria-label={tr('Auto-Profile Switching (Zero Flash Wear)')}

@@ -1,0 +1,33 @@
+<svg width="280" height="92" viewBox="0 0 280 92" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="key_lit" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#FF7A18"/>
+      <stop offset="1" stop-color="#FFC233"/>
+    </linearGradient>
+    <filter id="glow_w" x="90" y="4" width="60" height="60" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="4.5"/>
+    </filter>
+    <filter id="glow_a" x="46" y="48" width="60" height="60" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="4.5"/>
+    </filter>
+  </defs>
+  <g transform="translate(140 46) scale(0.84) translate(-120 -56)">
+<!-- Soft glow behind active keys -->
+  <rect x="100" y="14" width="40" height="40" rx="6" fill="#FFAA2B" fill-opacity="0.38" filter="url(#glow_w)"/>
+  <rect x="56" y="58" width="40" height="40" rx="6" fill="#FFAA2B" fill-opacity="0.38" filter="url(#glow_a)"/>
+  <!-- W key (centered above S, active) -->
+  <rect x="100" y="14" width="40" height="40" rx="6" fill="url(#key_lit)" stroke="#FFE082" stroke-width="1"/>
+  <text x="120" y="37" text-anchor="middle" fill="#FFFFFF" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="14" font-weight="600">W</text>
+  <rect x="108" y="46" width="24" height="2.5" rx="1.25" fill="#FFFFFF" fill-opacity="0.8"/>
+  <!-- A key (active partial) -->
+  <rect x="56" y="58" width="40" height="40" rx="6" fill="url(#key_lit)" stroke="#FFE082" stroke-width="1"/>
+  <text x="76" y="81" text-anchor="middle" fill="#FFFFFF" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="14" font-weight="600">A</text>
+  <rect x="64" y="90" width="16" height="2.5" rx="1.25" fill="#FFFFFF" fill-opacity="0.8"/>
+  <!-- S key (centered, idle) -->
+  <rect x="100" y="58" width="40" height="40" rx="6" fill="#26292E" stroke="#B6C4D2" stroke-opacity="0.16" stroke-width="1"/>
+  <text x="120" y="83" text-anchor="middle" fill="#D1D8E0" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="14" font-weight="500">S</text>
+  <!-- D key (idle) -->
+  <rect x="144" y="58" width="40" height="40" rx="6" fill="#26292E" stroke="#B6C4D2" stroke-opacity="0.16" stroke-width="1"/>
+  <text x="164" y="83" text-anchor="middle" fill="#D1D8E0" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="14" font-weight="500">D</text>
+  </g>
+</svg>

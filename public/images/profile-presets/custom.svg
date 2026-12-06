@@ -1,0 +1,40 @@
+<svg width="280" height="92" viewBox="0 0 280 92" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="glow_c" x="45" y="15" width="150" height="82" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="4"/>
+    </filter>
+  </defs>
+  <g transform="translate(140 46) scale(0.84) translate(-120 -56)">
+<!-- Subtle outer frame glow -->
+  <rect x="56" y="26" width="128" height="60" rx="7" stroke="#FFB830" stroke-opacity="0.45" stroke-width="2" filter="url(#glow_c)"/>
+  <!-- Keyboard outer shell -->
+  <rect x="56" y="26" width="128" height="60" rx="7" fill="#1E2025" fill-opacity="0.6" stroke="#FFD15C" stroke-opacity="0.75" stroke-width="1.25"/>
+  <!-- Faint minimalist 60% keycap grid inside -->
+  <g fill="#B6C4D2" fill-opacity="0.08" stroke="#B6C4D2" stroke-opacity="0.09" stroke-width="0.6">
+    <!-- Row 1 -->
+    <rect x="63" y="33" width="10" height="9" rx="1.5"/><rect x="75" y="33" width="10" height="9" rx="1.5"/>
+    <rect x="87" y="33" width="10" height="9" rx="1.5"/><rect x="99" y="33" width="10" height="9" rx="1.5"/>
+    <rect x="111" y="33" width="10" height="9" rx="1.5"/><rect x="123" y="33" width="10" height="9" rx="1.5"/>
+    <rect x="135" y="33" width="10" height="9" rx="1.5"/><rect x="147" y="33" width="10" height="9" rx="1.5"/>
+    <rect x="159" y="33" width="18" height="9" rx="1.5"/>
+    <!-- Row 2 -->
+    <rect x="63" y="45" width="14" height="9" rx="1.5"/><rect x="79" y="45" width="10" height="9" rx="1.5"/>
+    <rect x="91" y="45" width="10" height="9" rx="1.5"/><rect x="103" y="45" width="10" height="9" rx="1.5"/>
+    <rect x="115" y="45" width="10" height="9" rx="1.5"/><rect x="127" y="45" width="10" height="9" rx="1.5"/>
+    <rect x="139" y="45" width="10" height="9" rx="1.5"/><rect x="151" y="45" width="10" height="9" rx="1.5"/>
+    <rect x="163" y="45" width="14" height="9" rx="1.5"/>
+    <!-- Row 3 -->
+    <rect x="63" y="57" width="17" height="9" rx="1.5"/><rect x="82" y="57" width="10" height="9" rx="1.5"/>
+    <rect x="94" y="57" width="10" height="9" rx="1.5"/><rect x="106" y="57" width="10" height="9" rx="1.5"/>
+    <rect x="118" y="57" width="10" height="9" rx="1.5"/><rect x="130" y="57" width="10" height="9" rx="1.5"/>
+    <rect x="142" y="57" width="10" height="9" rx="1.5"/><rect x="154" y="57" width="23" height="9" rx="1.5"/>
+    <!-- Row 4 spacebar row -->
+    <rect x="63" y="69" width="13" height="9" rx="1.5"/><rect x="78" y="69" width="13" height="9" rx="1.5"/>
+    <rect x="93" y="69" width="54" height="9" rx="1.5"/>
+    <rect x="149" y="69" width="13" height="9" rx="1.5"/><rect x="164" y="69" width="13" height="9" rx="1.5"/>
+  </g>
+  <!-- Center glowing question mark -->
+  <text x="120" y="67" text-anchor="middle" fill="#FFB830" fill-opacity="0.55" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="32" font-weight="700" filter="url(#glow_c)">?</text>
+  <text x="120" y="67" text-anchor="middle" fill="#FFE082" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="32" font-weight="700">?</text>
+  </g>
+</svg>
