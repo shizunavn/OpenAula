@@ -1,7 +1,5 @@
 .wm {
-  height: 100dvh;
-  overflow: auto;
-  background: var(--bg-0);
+  min-width: 0;
   color: var(--text-1);
   accent-color: var(--brand);
   font-size: 15px;
@@ -9,7 +7,6 @@
 .wm-wrap {
   max-width: 1120px;
   margin: auto;
-  padding: 20px clamp(14px, 3vw, 40px) 56px;
 }
 .wm header,
 .wm-line,
@@ -170,15 +167,12 @@
   gap: 8px;
 }
 
-.wm-shell > .wm {
-  min-width: 0;
-  min-height: 0;
-}
-.wm-shell .sidebar-title {
-  color: var(--text-1);
-}
-.wm nav.wm-mobile {
+.wm nav.wm-mobile,
+.wm button.wm-mobile-save {
   display: none;
+}
+.wm-profile-switch {
+  margin-bottom: 12px;
 }
 .wm-board {
   margin-bottom: 18px;
@@ -226,25 +220,17 @@
 .wm-keys button:focus-visible {
   outline: 2px solid var(--brand);
 }
-@media (max-width: 980px) {
-  .app-shell.wm-shell {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .wm-shell > .rail,
-  .wm-shell > .sidebar {
-    display: none;
+@media (max-width: 760px) {
+  .wm button.wm-mobile-save {
+    display: block;
   }
   .wm nav.wm-mobile {
     display: flex;
-  }
-  .wm-wrap {
-    padding-inline: 12px;
   }
   .wm section {
     padding: 12px;
   }
 }
-
 .wm-tools .wm-stream {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

@@ -50,7 +50,15 @@ import { SidebarItem } from './SidebarItem';
 import { SwitchStemMenuIcon } from './SwitchStemMenuIcon';
 import { UndoRedoButtons } from './UndoRedoButtons';
 
+type LocalKeyboard = {
+  name: string;
+  profileLabel: string;
+  pages: ReadonlyArray<{ id: string; label: string; icon: ReactNode }>;
+  settingsLabel: string;
+};
+
 export type AppShellProps = {
+  localKeyboard?: LocalKeyboard;
   activeRail: 'keyboard' | 'settings' | 'help';
   onSelectRail: (rail: 'keyboard' | 'settings' | 'help') => void;
   activePage: string;
@@ -61,6 +69,7 @@ export type AppShellProps = {
   onToggleCompactSidebar: () => void;
   showAdvancedPages: boolean;
   devicePanel: ReactNode;
+  mobileModelPicker?: ReactNode;
   deviceModel?: HeroDeviceModelId;
   profileSlot: ProfileSlot;
   profileNames: Record<ProfileSlot, string>;
@@ -99,6 +108,7 @@ export type AppShellProps = {
 };
 
 export function AppShell({
+  localKeyboard,
   activeRail,
   onSelectRail,
   activePage,
@@ -109,6 +119,7 @@ export function AppShell({
   onToggleCompactSidebar,
   showAdvancedPages,
   devicePanel,
+  mobileModelPicker,
   deviceModel = 'hero68',
   profileSlot,
   profileNames,
@@ -190,19 +201,21 @@ export function AppShell({
     return [...onboardRecs, ...linkedProfiles, ...inactiveProfiles];
   }, [inactiveProfiles, linkedProfiles, maxOnboardSlots, resolvedOnboardMeta]);
 
+  const canSave = canSaveAll && (deviceConnected || Boolean(localKeyboard));
+
   // Global Ctrl+S / Cmd+S shortcut for Save
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
         event.preventDefault();
-        if (deviceConnected && !profileBusy && canSaveAll) {
+        if (canSave && !profileBusy) {
           onSaveAll();
         }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [canSaveAll, deviceConnected, onSaveAll, profileBusy]);
+  }, [canSave, onSaveAll, profileBusy]);
 
   const sidebarItems = useMemo(() => {
     const items = [
@@ -250,7 +263,7 @@ export function AppShell({
     ? 'is-saving'
     : saveState === 'sent'
       ? 'is-saved'
-      : canSaveAll && deviceConnected
+      : canSave
         ? 'is-can-save'
         : 'is-idle';
 
@@ -277,22 +290,26 @@ export function AppShell({
 
             {devicePanel}
 
-            <div className="sidebar-section-label">{tr('Profiles')}</div>
-            <SidebarItem
-              icon={<Zap size={18} />}
-              label={tr('Quick Settings')}
-              active={activePage === 'quick'}
-              onClick={() => onSelectPage('quick')}
-            />
-            <SidebarItem
-              icon={<Sparkles size={18} />}
-              label={tr('My Profile')}
-              active={activePage === 'profile'}
-              onClick={() => onSelectPage('profile')}
-            />
+            {!localKeyboard && (
+              <>
+                <div className="sidebar-section-label">{tr('Profiles')}</div>
+                <SidebarItem
+                  icon={<Zap size={18} />}
+                  label={tr('Quick Settings')}
+                  active={activePage === 'quick'}
+                  onClick={() => onSelectPage('quick')}
+                />
+                <SidebarItem
+                  icon={<Sparkles size={18} />}
+                  label={tr('My Profile')}
+                  active={activePage === 'profile'}
+                  onClick={() => onSelectPage('profile')}
+                />
+              </>
+            )}
 
             <div className="sidebar-section-label">{tr('Keyboard Configuration')}</div>
-            {sidebarItems.map(item => (
+            {(localKeyboard?.pages ?? sidebarItems).map(item => (
               <SidebarItem
                 key={item.id}
                 icon={item.icon}
@@ -324,7 +341,10 @@ export function AppShell({
             {devicePanel}
 
             <div className="sidebar-section-label">{tr('Keyboard settings')}</div>
-            {keyboardSettingsItems.map(item => (
+            {(localKeyboard
+              ? [{ id: 'general', label: localKeyboard.settingsLabel, icon: <KeyboardMenuIcon /> }]
+              : keyboardSettingsItems
+            ).map(item => (
               <SidebarItem
                 key={item.id}
                 icon={item.icon}
@@ -334,16 +354,20 @@ export function AppShell({
               />
             ))}
 
-            <div className="sidebar-section-label">{tr('Interface settings')}</div>
-            {uiSettingsItems.map(item => (
-              <SidebarItem
-                key={item.id}
-                icon={item.icon}
-                label={item.label}
-                active={activeSettingsPage === item.id}
-                onClick={() => onSelectSettingsPage(item.id)}
-              />
-            ))}
+            {!localKeyboard && (
+              <>
+                <div className="sidebar-section-label">{tr('Interface settings')}</div>
+                {uiSettingsItems.map(item => (
+                  <SidebarItem
+                    key={item.id}
+                    icon={item.icon}
+                    label={item.label}
+                    active={activeSettingsPage === item.id}
+                    onClick={() => onSelectSettingsPage(item.id)}
+                  />
+                ))}
+              </>
+            )}
 
             <div className="sidebar-version">
               {BRAND.displayName} <span>v{uiVersion} UI</span>
@@ -362,10 +386,19 @@ export function AppShell({
       </aside>
 
       <main className={`workspace ${activeRail === 'settings' ? 'workspace-settings' : ''}`}>
-        {activeRail !== 'settings' && (
+        {(activeRail !== 'settings' || localKeyboard) && (
           <header className="topbar">
             <div className="profile-control-wrap">
-              {showKeyboardArea && activePage === 'macros' ? (
+              {localKeyboard ? (
+                <div className="page-title-bar">
+                  <span className="profile-icon">
+                    <KeyboardMenuIcon />
+                  </span>
+                  <strong>
+                    {localKeyboard.name} · {localKeyboard.profileLabel}
+                  </strong>
+                </div>
+              ) : showKeyboardArea && activePage === 'macros' ? (
                 <div className="page-title-bar">
                   <span className="profile-icon">
                     <ListOrdered size={17} />
@@ -482,7 +515,7 @@ export function AppShell({
               {showKeyboardArea &&
               (activePage === 'gamepad' || (activePage === 'rgb' && activeRgbTab === 'rhythm')) ? (
                 <span className="profile-status">{tr('Changes apply automatically')}</span>
-              ) : showKeyboardArea && activePage === 'macros' ? (
+              ) : !localKeyboard && showKeyboardArea && activePage === 'macros' ? (
                 <span className="profile-status">{tr('Local + HERO68 macro library')}</span>
               ) : (
                 <>
@@ -500,7 +533,7 @@ export function AppShell({
                     type="button"
                     className={`woot-save-btn apply-button ${saveButtonState}`}
                     onClick={onSaveAll}
-                    disabled={!deviceConnected || profileBusy || !canSaveAll}
+                    disabled={!canSave || profileBusy}
                     title="Ctrl+S"
                   >
                     {profileBusy ? (
@@ -515,11 +548,13 @@ export function AppShell({
                       </>
                     ) : (
                       <>
-                        {canSaveAll && deviceConnected && <span className="woot-save-dot" />}
+                        {canSave && <span className="woot-save-dot" />}
                         <Save size={15} />
-                        {activeProfileNamespace === 'inactive'
-                          ? tr('Save profile')
-                          : tr('Save to keyboard')}
+                        {localKeyboard
+                          ? tr('Save locally')
+                          : activeProfileNamespace === 'inactive'
+                            ? tr('Save profile')
+                            : tr('Save to keyboard')}
                       </>
                     )}
                   </button>
@@ -529,6 +564,9 @@ export function AppShell({
           </header>
         )}
 
+        {mobileModelPicker && showKeyboardArea && (
+          <div className="mobile-model-picker">{mobileModelPicker}</div>
+        )}
         <div
           key={`${activeRail}:${activePage}:${activeSettingsPage}`}
           className="workspace-content"

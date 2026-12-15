@@ -299,7 +299,15 @@
   }
 }
 
+.mobile-model-picker {
+  display: none;
+}
+
 @media (max-width: 760px) {
+  .mobile-model-picker {
+    display: block;
+    padding: 12px var(--page-inline-pad) 0;
+  }
   body {
     overflow: auto;
   }

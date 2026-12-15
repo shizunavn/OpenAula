@@ -1,4 +1,4 @@
-import { lazy, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import AdvancedKeysPage from './components/AdvancedKeysPage';
 import KeyRemapPage from './components/KeyRemapPage';
@@ -15,9 +15,14 @@ import { useHero68Device, type Hero68ConnectionState } from './protocol/hero68/w
 import { useXsydDevice } from './protocol/xsyd/device';
 import type { PollingRate } from './protocol/hero68/types';
 import { loadOpenHeroState } from './state/persistence';
-import { I18nProvider } from './i18n';
+import { I18nProvider, type LanguagePreference } from './i18n';
+import type { OfflineBoard } from './keyboard/registry/models/witmod';
 import { AppShell } from './app/components/AppShell';
 import { DeviceConnectionPanel } from './app/components/DeviceConnectionPanel';
+import { KeyboardModelSelect } from './app/components/KeyboardModelSelect';
+import { Warning as WitmodWarning } from './app/witmod/Warning';
+import { offlineBoards } from './keyboard/registry/models/witmod';
+import { watchCandidates } from './protocol/witmod/discovery';
 import { DeviceFamilyContext, DeviceModelContext } from './app/DeviceModelContext';
 import { TachyonContext } from './app/TachyonContext';
 import { FACTORY_REMAP_LAYERS } from './app/helpers';
@@ -40,6 +45,9 @@ import { RapidPage } from './pages/RapidPage';
 import { RgbPage } from './pages/RgbPage';
 import { StreamPage } from './pages/StreamPage';
 import { SwitchSelectorPage } from './pages/SwitchSelectorPage';
+const WitmodWorkspace = lazy(() =>
+  import('./app/witmod/Workspace').then(m => ({ default: m.Workspace }))
+);
 const RgbSettingsPage = lazy(() => import('./components/RgbSettingsPage'));
 function resolveInitialModel(savedModel: string | undefined): HeroDeviceModelId {
   if (savedModel && isBoardModelId(savedModel)) {
@@ -47,13 +55,69 @@ function resolveInitialModel(savedModel: string | undefined): HeroDeviceModelId 
   }
   return 'hero68';
 }
-function App() {
+function App({
+  initialWitmod,
+  initialLanguage
+}: {
+  initialWitmod?: OfflineBoard;
+  initialLanguage?: LanguagePreference;
+}) {
+  const [board, setBoard] = useState(initialWitmod);
+  const [language, setLanguage] = useState(initialLanguage ?? 'en');
+  const [firstModel, setFirstModel] = useState<HeroDeviceModelId>();
+  function chooseBoard(next: OfflineBoard | undefined) {
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('offline')) {
+      url.searchParams.delete('offline');
+      url.searchParams.delete('lang');
+      window.history.replaceState(window.history.state, '', url);
+    }
+    setBoard(next);
+  }
+  if (board) {
+    return (
+      <I18nProvider language={language}>
+        <Suspense fallback={null}>
+          <WitmodWorkspace
+            key={board.id}
+            board={board}
+            requireConfirmation={
+              board === initialWitmod && new URLSearchParams(location.search).has('offline')
+            }
+            onSwitchWitmod={chooseBoard}
+            onSwitchStandard={model => {
+              setFirstModel(model);
+              chooseBoard(undefined);
+            }}
+          />
+        </Suspense>
+      </I18nProvider>
+    );
+  }
+  return (
+    <StandardKeyboardApp
+      firstModel={firstModel}
+      onSelectWitmod={(next, resolvedLanguage) => {
+        setLanguage(resolvedLanguage);
+        chooseBoard(next);
+      }}
+    />
+  );
+}
+
+function StandardKeyboardApp({
+  firstModel,
+  onSelectWitmod
+}: {
+  firstModel?: HeroDeviceModelId;
+  onSelectWitmod: (board: OfflineBoard, language: LanguagePreference) => void;
+}) {
   const persistedState = useMemo(() => loadOpenHeroState(), []);
   const hero68Device = useHero68Device();
   const xsydDevice = useXsydDevice();
   const hallStream = useHero68HallStream();
-  const [deviceModel, setDeviceModel] = useState<HeroDeviceModelId>(() =>
-    resolveInitialModel(persistedState?.deviceModel)
+  const [deviceModel, setDeviceModel] = useState<HeroDeviceModelId>(
+    () => firstModel ?? resolveInitialModel(persistedState?.deviceModel)
   );
   const activeDevice =
     xsydDevice.state === 'connected' ||
@@ -72,9 +136,10 @@ function App() {
   const [rgbStreamActive, setRgbStreamActive] = useState(false);
   const ui = useUiPreferences(persistedState);
   const tr = ui.tr;
+  const [witmodPreview, setWitmodPreview] = useState<OfflineBoard | 'unknown'>();
   const selection = useKeySelection({
     initialSelectedKeys: persistedState?.selectedKeys,
-    initialKeyIds: heroLayout(resolveInitialModel(persistedState?.deviceModel)).keyIds,
+    initialKeyIds: modelKeyIds,
     modelKeyIds,
     keyIdSet: selectedLayout.keyIdSet,
     onBeforeDiscardSelection: () => {
@@ -299,12 +364,22 @@ function App() {
       workspace.rgbPending > 0 ||
       customRgbPending ||
       workspace.advancedPending);
+  const canChangeModel =
+    !sync.checkingConnection &&
+    deviceConnectionState !== 'connected' &&
+    deviceConnectionState !== 'connecting';
+  useEffect(() => {
+    if (!canChangeModel) return;
+    return watchCandidates(() => setWitmodPreview(current => current ?? 'unknown'));
+  }, [canChangeModel]);
   const devicePanel = (
     <DeviceConnectionPanel
       deviceConnectionState={deviceConnectionState}
       deviceModel={deviceModel}
       selectedModel={selectedModel}
       onSelectDeviceModel={selectDeviceModel}
+      checkingConnection={sync.checkingConnection}
+      onSelectWitmod={() => setWitmodPreview(offlineBoards[0])}
       onConnectOrDisconnect={() => void sync.handleDeviceConnection()}
       profileSlot={workspace.profileSlot}
       onSelectProfileSlot={slot => void sync.selectOnboardProfile(slot)}
@@ -320,6 +395,16 @@ function App() {
   );
   return (
     <I18nProvider language={ui.resolvedLanguage}>
+      {witmodPreview && canChangeModel && (
+        <WitmodWarning
+          board={witmodPreview === 'unknown' ? undefined : witmodPreview}
+          onCancel={() => setWitmodPreview(undefined)}
+          onContinue={board => {
+            setWitmodPreview(undefined);
+            onSelectWitmod(board, ui.resolvedLanguage);
+          }}
+        />
+      )}
       <DeviceFamilyContext.Provider value={isWin68HeMaxModel(deviceModel) ? 'win68HeMax' : 'hero'}>
         <DeviceModelContext.Provider value={deviceModel}>
           <TachyonContext.Provider value={tachyon}>
@@ -334,6 +419,16 @@ function App() {
               onToggleCompactSidebar={() => ui.setCompactSidebar(prev => !prev)}
               showAdvancedPages={ui.showAdvancedPages}
               devicePanel={devicePanel}
+              mobileModelPicker={
+                <KeyboardModelSelect
+                  model={deviceModel}
+                  disabled={!canChangeModel}
+                  onSelect={next => {
+                    if (next === 'win68He') setWitmodPreview(offlineBoards[0]);
+                    else selectDeviceModel(next);
+                  }}
+                />
+              }
               deviceModel={deviceModel}
               profileSlot={workspace.profileSlot}
               profileNames={workspace.profileNames}

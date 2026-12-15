@@ -1,6 +1,6 @@
 # WIN 68 HE and WIN 68 HE KZ
 
-Open the keyboard selector while disconnected and choose the **Beta testing** entry. The app also accepts `?offline=win68He&lang=vi` and `?offline=win68HeKz&lang=en`. Returning to OpenAula opens the normal device workspace. Save before leaving.
+Open the keyboard selector while disconnected and choose **WIN 68 HE · Beta testing**. Its pages open inside the normal OpenAula shell. Choose another model in the same selector to switch back. The app also accepts `?offline=win68He&lang=vi` and `?offline=win68HeKz&lang=en`. Save before switching models.
 
 ## Beta testing
 
@@ -14,7 +14,7 @@ Each model has four local slots. Save validates the draft and stores it under Op
 
 ## Isolation
 
-The offline registry is separate from live BoardDescriptor entries. The normal board ID union is also used to restore service profiles and route writes. In particular, win68 still resolves to win68HeMax. The offline entry point loads the workspace instead of mounting App, so device synchronization, service restoration and auto-connect are absent. The offline driver exposes no transport, has separate disabled read, temporary-write and persistent-write permissions, and rejects sends. Never register it as a live driver without reviewing all three permissions.
+The offline registry is separate from live BoardDescriptor entries. The normal board ID union is also used to restore service profiles and route writes. In particular, win68 still resolves to win68HeMax. The main OpenAula app mounts the appropriate keyboard editor. While the WIN 68 HE editor is selected, the normal device synchronization and auto-connect controller is unmounted. Live Hall uses its own limited WebHID session. The offline driver exposes no transport, has separate disabled read, temporary-write and persistent-write permissions, and rejects sends. Never register it as a live driver without reviewing all three permissions.
 
 WIN68-72fb87649a63 is the P4 evidence batch. The fixture in tests/fixtures/witmod.json contains original outgoing bytes common to both layouts, identity reports including simulated KZ, and emulated SI2828HEARGB v3.14.30 read data. The outgoing cases are C00 through C61, indexed from zero. The six-byte sleep query, preset selection, reset, calibration and gamepad examples are regression vectors only. The KZ catalog entry has no matching firmware. Its editor uses the HE preview range. A VID/PID or name match cannot identify this model by itself.
 
@@ -31,7 +31,7 @@ Run `node --test tests/witmod.test.mjs` for fixture comparison and negative case
 
 ## Local Custom RGB and Sync Hall
 
-Open Custom RGB or Sync Hall in the beta workspace. Both share the same 68-key preview. Click keys to latch or release them, adjust simulated travel, or play the demo. The actuation marker uses the configured travel threshold only. Pressure blends the two colors by depth. Ripple starts at each threshold crossing. The Sync Hall switch adds depth modulation to solid, wave and breathing. Save locally stores the effect in the current profile. Playback state and files stay in memory and reset when switching tabs or profile slots.
+Select Custom RGB or Sync Hall in the main sidebar. Both share the same 68-key preview. Click keys to latch or release them, adjust simulated travel, or play the demo. The actuation marker uses the configured travel threshold only. Pressure blends the two colors by depth. Ripple starts at each threshold crossing. The Sync Hall switch adds depth modulation to solid, wave and breathing. Save locally stores the effect in the current profile. Playback state and files stay in memory and reset when switching tabs or profile slots.
 
 Sync Hall accepts a local JSON array like [the emulated fixture](../tests/fixtures/witmod-hall-emulated.json). Each queue string holds 65 hex-encoded bytes with prefix 02 01 and a 63-byte Hall payload. Optional at values are nondecreasing milliseconds from zero. Without timestamps the viewer spaces records by 120 ms. An optional kind must match the decoded channel. Limits are 4 MB, 20,000 samples and 600,000 ms. The viewer treats raw 0–340 as a simulated 0–3.40 mm range and defaults to both HE report kinds in file order. A key stays held until release or 300 ms past the last file event. A filtered channel expires each key after 300 ms because the other producer can carry its release. These display assumptions do not establish sensor units or USB frequency. Use the [mixed example](../tests/fixtures/witmod-hall-mixed.json) to check a 900 ms hold with a release from the other path.
 

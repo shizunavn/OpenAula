@@ -1,6 +1,7 @@
 import {
   useEffect,
   useRef,
+  useState,
   type Dispatch,
   type MutableRefObject,
   type SetStateAction
@@ -285,6 +286,7 @@ export function useDeviceSyncController({
   readDeviceGeneralSettings
 }: UseDeviceSyncControllerOptions) {
   const autoConnectStartedRef = useRef(false);
+  const [checkingConnection, setCheckingConnection] = useState(true);
   const profileSwitchAllowedAtRef = useRef(0);
   const isAnyDeviceConnected = () => isAnyProtocolConnected();
   const resolveActiveDriver = (model: HeroDeviceModelId = deviceModel) =>
@@ -507,6 +509,8 @@ export function useDeviceSyncController({
         }
       } catch (error) {
         setDeviceActionError(error instanceof Error ? error.message : String(error));
+      } finally {
+        setCheckingConnection(false);
       }
     })();
   }, []);
@@ -1012,6 +1016,7 @@ export function useDeviceSyncController({
   }
 
   return {
+    checkingConnection,
     handleDeviceConnection,
     handleReadFromDevice,
     selectOnboardProfile,

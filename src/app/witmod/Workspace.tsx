@@ -10,8 +10,11 @@ import {
   Settings,
   Zap
 } from 'lucide-react';
-import { AppRail } from '../components/AppRail';
-import { SidebarItem } from '../components/SidebarItem';
+import { AppShell } from '../components/AppShell';
+import { KeyboardModelSelect } from '../components/KeyboardModelSelect';
+import type { HeroDeviceModelId } from '../../keyboard/devices';
+import type { ProfileSlot } from '../../protocol/hero68/types';
+import { loadOpenHeroState } from '../../state/persistence';
 import { MacroSteps } from './MacroSteps';
 import { Warning } from './Warning';
 import { useState, useEffect } from 'react';
@@ -68,34 +71,31 @@ function loadSlot(board: OfflineBoard, slot: number) {
     return { draft: defaults(board), error: true };
   }
 }
-export function Workspace({ board }: { board: OfflineBoard }) {
-  const [confirmed, setConfirmed] = useState(() => {
-    try {
-      return sessionStorage.getItem('witmod-preview') === board.id;
-    } catch {
-      return false;
-    }
-  });
-  useEffect(() => {
-    try {
-      sessionStorage.removeItem('witmod-preview');
-    } catch {
-      /* Storage disabled. */
-    }
-  }, []);
+type WorkspaceProps = {
+  board: OfflineBoard;
+  requireConfirmation: boolean;
+  onSwitchWitmod: (board: OfflineBoard) => void;
+  onSwitchStandard: (model?: HeroDeviceModelId) => void;
+};
+
+export function Workspace(props: WorkspaceProps) {
+  const [confirmed, setConfirmed] = useState(!props.requireConfirmation);
   if (!confirmed)
     return (
       <Warning
-        board={board}
-        onCancel={() => window.location.replace('./')}
+        board={props.board}
+        onCancel={() => props.onSwitchStandard()}
         onContinue={() => setConfirmed(true)}
       />
     );
-  return <Editor board={board} />;
+  return <Editor {...props} />;
 }
 
-function Editor({ board }: { board: OfflineBoard }) {
-  const { tr, language } = useI18n();
+function Editor({ board, onSwitchStandard, onSwitchWitmod }: WorkspaceProps) {
+  const { tr } = useI18n();
+  const [compactSidebar, setCompactSidebar] = useState(
+    () => loadOpenHeroState()?.compactSidebar ?? false
+  );
   const legacy = board.id === 'win68HeKz';
   const legacyBoard = getOfflineBoard('win68HeKz');
   const [hasLegacy] = useState(() => {
@@ -245,55 +245,79 @@ function Editor({ board }: { board: OfflineBoard }) {
       </label>
     );
   }
+  const keyboardPages = tabs.slice(0, -2).map((id, index) => {
+    const Icon = icons[index];
+    return { id, label: tr(id), icon: <Icon size={18} /> };
+  });
+  const activeRail = tab === 'Device settings' ? 'settings' : tab === 'Help' ? 'help' : 'keyboard';
+  function canLeaveDraft() {
+    return !dirty || window.confirm(tr('Discard unsaved edits?'));
+  }
+  const modelPicker = (
+    <KeyboardModelSelect
+      model="win68He"
+      onSelect={model => {
+        if (model !== 'win68He' && canLeaveDraft()) onSwitchStandard(model);
+      }}
+    />
+  );
   return (
-    <div className="app-shell wm-shell">
-      <AppRail
-        activeRail={tab === 'Device settings' ? 'settings' : tab === 'Help' ? 'help' : 'keyboard'}
-        onSelectRail={rail =>
-          setTab(rail === 'keyboard' ? 'Hall' : rail === 'settings' ? 'Device settings' : 'Help')
-        }
-      />
-      <aside className="sidebar">
-        <div className="sidebar-title">
-          <strong>{offlineBoards[0].label}</strong>
+    <AppShell
+      localKeyboard={{
+        name: board.label,
+        profileLabel: tr('Local profile') + ' ' + slot,
+        pages: keyboardPages,
+        settingsLabel: tr('Device settings')
+      }}
+      activeRail={activeRail}
+      onSelectRail={rail => {
+        if (rail !== activeRail)
+          setTab(rail === 'keyboard' ? 'Hall' : rail === 'settings' ? 'Device settings' : 'Help');
+      }}
+      activePage={tab}
+      onSelectPage={page => {
+        const next = tabs.find(name => name === page);
+        if (next) setTab(next);
+      }}
+      activeSettingsPage="general"
+      onSelectSettingsPage={() => setTab('Device settings')}
+      compactSidebar={compactSidebar}
+      onToggleCompactSidebar={() => setCompactSidebar(value => !value)}
+      showAdvancedPages
+      devicePanel={
+        <div className="device-panel">
+          <div className="device-copy">
+            <small>{tr('Beta testing')}</small>
+            {modelPicker}
+          </div>
         </div>
-        <div className="sidebar-section-label">{tr('Keyboard Configuration')}</div>
-        {tabs.map((name, i) => {
-          const Icon = icons[i];
-          return (
-            <SidebarItem
-              key={name}
-              icon={<Icon size={18} />}
-              label={tr(name)}
-              active={tab === name}
-              onClick={() => setTab(name)}
-            />
-          );
-        })}
-        <div className="sidebar-section-label">{tr('Profiles')}</div>
-        {[1, 2, 3, 4].map(n => (
-          <SidebarItem
-            key={n}
-            icon={<Layers size={18} />}
-            label={tr('Local profile') + ' ' + n}
-            active={n === slot}
-            onClick={() => {
-              if (n !== slot) switchSlot(n);
-            }}
-          />
-        ))}
-      </aside>
-      <main className="wm">
+      }
+      mobileModelPicker={modelPicker}
+      profileSlot={(slot - 1) as ProfileSlot}
+      profileNames={{ 0: '', 1: '', 2: '', 3: '' }}
+      onSelectProfileSlot={index => switchSlot(index + 1)}
+      activeRgbTab="onboard"
+      deviceConnected={false}
+      profileBusy={false}
+      canSaveAll={dirty}
+      saveState={status === 'Saved in this browser' ? 'sent' : 'idle'}
+      onSaveAll={save}
+    >
+      <div className="page wm">
         <div className="wm-wrap">
-          <header>
-            <a href="./">← OpenAula</a>
-            {(legacy || hasLegacy) && (
-              <a href={'?offline=' + (legacy ? 'win68He' : 'win68HeKz') + '&lang=' + language}>
+          {(legacy || hasLegacy) && (
+            <div className="wm-line wm-profile-switch">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = legacy ? offlineBoards[0] : legacyBoard;
+                  if (next && canLeaveDraft()) onSwitchWitmod(next);
+                }}
+              >
                 {tr(legacy ? 'Main profiles' : 'Previous KZ profiles')}
-              </a>
-            )}
-            <strong>{tr('Beta testing')}</strong>
-          </header>
+              </button>
+            </div>
+          )}
           <div className="wm-line">
             <div>
               <h1>{tr(tab)}</h1>
@@ -307,7 +331,7 @@ function Editor({ board }: { board: OfflineBoard }) {
             >
               {tr('Reset draft')}
             </button>
-            <button className="wm-primary" onClick={save}>
+            <button className="wm-primary wm-mobile-save" onClick={save} disabled={!dirty}>
               {tr('Save locally')}
             </button>
           </div>
@@ -690,7 +714,6 @@ function Editor({ board }: { board: OfflineBoard }) {
                 <p>{tr('Profile changes are saved in this browser.')}</p>
                 <p>{tr('Calibration, factory reset and device writes are locked.')}</p>
                 <p>{tr('Live Custom RGB is in development. Colors are shown in the preview.')}</p>
-                <a href="./">← OpenAula</a>
               </>
             )}
             {tab === 'Device settings' && (
@@ -720,7 +743,7 @@ function Editor({ board }: { board: OfflineBoard }) {
             )}
           </section>
         </div>
-      </main>
-    </div>
+      </div>
+    </AppShell>
   );
 }
