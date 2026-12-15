@@ -165,6 +165,7 @@ export function decodeTable(name: keyof typeof tables, frames: Uint8Array[]) {
   const [op, selector, length, size] = tables[name];
   return assemble(frames, op, selector, length, size);
 }
+// Captured vendor C34 is exactly six payload bytes. Keep this fixture unpadded.
 export function sleepRequest() {
   return Uint8Array.of(20, 2, 0, 0, 0, 0);
 }
@@ -176,7 +177,7 @@ export function decodeSwitchList(p: Uint8Array) {
   return Array.from(p.subarray(7, 7 + count));
 }
 export function decodePolling(p: Uint8Array) {
-  if (p.length !== 63 || p[0] !== 33 || p[5] !== 9 || ![1, 2, 4, 8].includes(p[6]))
+  if (p.length !== 63 || p[0] !== 33 || p[4] !== 2 || p[5] !== 9 || ![1, 2, 4, 8].includes(p[6]))
     throw new Error('Unknown polling code');
   return p[6];
 }

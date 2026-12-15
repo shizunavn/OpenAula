@@ -16,7 +16,11 @@ import { MacroSteps } from './MacroSteps';
 import { Warning } from './Warning';
 import { useState, useEffect } from 'react';
 import { useI18n } from '../../i18n';
-import { offlineBoards, type OfflineBoard } from '../../keyboard/registry/models/witmod';
+import {
+  getOfflineBoard,
+  offlineBoards,
+  type OfflineBoard
+} from '../../keyboard/registry/models/witmod';
 import {
   defaults,
   restore,
@@ -31,6 +35,7 @@ import { LightEditor } from './LightEditor';
 import { Streams } from './Streams';
 import './workspace.css';
 
+const bindingLabels = { 1: 'DKS', 2: 'MT', 3: 'TGL', 4: 'RS', 5: 'RKRT' } as const;
 const tabs = [
   'Hall',
   'Remap',
@@ -92,10 +97,11 @@ export function Workspace({ board }: { board: OfflineBoard }) {
 function Editor({ board }: { board: OfflineBoard }) {
   const { tr, language } = useI18n();
   const legacy = board.id === 'win68HeKz';
+  const legacyBoard = getOfflineBoard('win68HeKz');
   const [hasLegacy] = useState(() => {
     try {
       return [1, 2, 3, 4].some(
-        slot => localStorage.getItem(storageKey(offlineBoards[1], slot)) !== null
+        slot => legacyBoard && localStorage.getItem(storageKey(legacyBoard, slot)) !== null
       );
     } catch {
       return false;
@@ -118,7 +124,7 @@ function Editor({ board }: { board: OfflineBoard }) {
   const [pair, setPair] = useState([1, 4, 7]);
   const index = selection[0],
     key = p.keys[index];
-  const selected = board.keys.find(k => k.index === index)!;
+  const selected = board.keys.find(k => k.index === index);
   const macroSlot = p.macros[macro] ?? { index: macro, type: 1, count: 1, steps: [] };
   const advanced: Advanced = p.advanced[binding] ?? {
     type: 1,
@@ -286,9 +292,7 @@ function Editor({ board }: { board: OfflineBoard }) {
                 {tr(legacy ? 'Main profiles' : 'Previous KZ profiles')}
               </a>
             )}
-            <strong>
-              {tr('Experimental')} · {tr('Offline only')}
-            </strong>
+            <strong>{tr(legacy ? 'Offline only' : 'Beta testing')}</strong>
           </header>
           <div className="wm-line">
             <div>
@@ -312,7 +316,7 @@ function Editor({ board }: { board: OfflineBoard }) {
               ? tr(status)
               : dirty
                 ? tr('Unsaved changes')
-                : tr('Demo settings stay in this browser. USB is disabled.')}
+                : tr('Profile changes are saved in this browser.')}
           </p>
           {tab !== 'Custom RGB' &&
             tab !== 'Sync Hall' &&
@@ -321,7 +325,8 @@ function Editor({ board }: { board: OfflineBoard }) {
               <section className="wm-board">
                 <div className="wm-line">
                   <b>
-                    {selected.label} · {tr('{count} selected', { count: selection.length })}
+                    {selected?.label ?? index} ·{' '}
+                    {tr('{count} selected', { count: selection.length })}
                   </b>
                   <label>
                     <input
@@ -378,7 +383,8 @@ function Editor({ board }: { board: OfflineBoard }) {
                                     ? (p.pairs.find(pair => pair.slice(1).includes(k.hid))?.[0] ??
                                       '–')
                                     : v.binding != null
-                                      ? ['DKS', 'MT', 'TGL'][p.advanced[v.binding].type - 1] +
+                                      ? (bindingLabels[p.advanced[v.binding]?.type] ??
+                                          tr('Binding slot')) +
                                         ' ' +
                                         (v.binding + 1)
                                       : v.macro != null
@@ -403,7 +409,7 @@ function Editor({ board }: { board: OfflineBoard }) {
           <section className="wm-tools">
             {(tab === 'Custom RGB' || tab === 'Sync Hall') && (
               <Streams
-                key={board.id + slot}
+                key={board.id + slot + tab}
                 board={board}
                 profile={p}
                 hall={tab === 'Sync Hall'}
@@ -432,7 +438,7 @@ function Editor({ board }: { board: OfflineBoard }) {
             {tab === 'Remap' && (
               <>
                 <p>
-                  {tr('Assigned keys')} · {selected.label} →{' '}
+                  {tr('Assigned keys')} · {selected?.label ?? index} →{' '}
                   {key.binding != null
                     ? tr('Binding slot') + ' ' + (key.binding + 1)
                     : key.macro != null
@@ -681,9 +687,9 @@ function Editor({ board }: { board: OfflineBoard }) {
             )}
             {tab === 'Help' && (
               <>
-                <p>{tr('Demo settings stay in this browser. USB is disabled.')}</p>
+                <p>{tr('Profile changes are saved in this browser.')}</p>
                 <p>{tr('Calibration, factory reset and device writes are locked.')}</p>
-                <p>{tr('Custom RGB and Sync Hall run locally. Gamepad is unavailable.')}</p>
+                <p>{tr('Live Custom RGB is in development. Colors are shown in the preview.')}</p>
                 <a href="./">← OpenAula</a>
               </>
             )}

@@ -59,6 +59,13 @@ test('isolated profiles reject corrupt and cross-board state',()=>{
  assert.throws(()=>profile.restore(kz,old));
  assert.throws(()=>profile.restore(board,'{}'));
  assert.deepEqual(profile.restore(board,old),p);
+ const corrupt=JSON.parse(old);
+ corrupt.keys[0]=corrupt.keys[46];
+ delete corrupt.keys[46];
+ assert.throws(()=>profile.restore(board,JSON.stringify(corrupt)),{message:'Invalid profile'});
+ corrupt.keys[46]={...corrupt.keys[0],hall:null};
+ delete corrupt.keys[0];
+ assert.throws(()=>profile.restore(board,JSON.stringify(corrupt)),{message:'Invalid profile'});
  assert.throws(()=>h.encodeTrigger([46,46],p.keys[46].hall));
  assert.throws(()=>m.encodeMacros([{steps:Array(63).fill({})}]));
  assert.throws(()=>l.encodePolling(3));
@@ -68,7 +75,12 @@ test('isolated profiles reject corrupt and cross-board state',()=>{
 test('firmware replay separates macro, switch, polling and lighting responses',()=>{
  assert.equal(m.decodeMacro(f.extra[16].map(bytes),0),null);
  assert.throws(()=>m.decodeMacro(f.extra[16].map(bytes),1));
- assert.throws(()=>d.decodePolling(bytes(f.extra[9][0])));
+ const poll=bytes(f.extra[9][0]);
+ assert.throws(()=>d.decodePolling(poll));
+ poll[6]=2;
+ assert.equal(d.decodePolling(poll),2);
+ poll[4]=1;
+ assert.throws(()=>d.decodePolling(poll));
  assert.deepEqual(d.decodeSwitchList(bytes(f.extra[54][0])),[1,2,3,5]);
  assert.equal(l.decodeLight(bytes(f.extra[20][0])).power,false);
  assert.equal(l.decodeLight(bytes(f.extra[21][0]),true).power,false);

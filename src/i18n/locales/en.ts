@@ -49,6 +49,30 @@ export const EN_PROFILES_AND_SERVICE: Readonly<Record<string, string>> = {
   'Release threshold': 'Release threshold',
   'Press threshold': 'Press threshold',
   'Fixed actuation': 'Fixed actuation',
+  'Beta testing': 'Beta testing',
+  'Open WIN 68 HE workspace': 'Open WIN 68 HE workspace',
+  'KZ profiles are available offline.': 'KZ profiles are available offline.',
+  'Profiles save in this browser. Live Hall Beta requires WIN 68 HE firmware 3.14.30. Live Custom RGB is in development.':
+    'Profiles save in this browser. Live Hall Beta requires WIN 68 HE firmware 3.14.30. Live Custom RGB is in development.',
+  'Profile changes are saved in this browser.': 'Profile changes are saved in this browser.',
+  'WebHID is unavailable in this browser.': 'WebHID is unavailable in this browser.',
+  'Waiting for WIN 68 HE': 'Waiting for WIN 68 HE',
+  'Live Hall connected': 'Live Hall connected',
+  'Live Hall requires WIN 68 HE firmware 3.14.30.':
+    'Live Hall requires WIN 68 HE firmware 3.14.30.',
+  'Could not start Live Hall.': 'Could not start Live Hall.',
+  'USB disconnected. Reconnect and start Live Hall again to clear the previous session.':
+    'USB disconnected. Reconnect and start Live Hall again to clear the previous session.',
+  'Hall stop was not confirmed. Unplug the keyboard fully or start Live Hall again.':
+    'Hall stop was not confirmed. Unplug the keyboard fully or start Live Hall again.',
+  'Live Hall Beta': 'Live Hall Beta',
+  'Stop Live Hall': 'Stop Live Hall',
+  'Start Live Hall Beta': 'Start Live Hall Beta',
+  'Live travel is estimated. Custom RGB colors are previewed on screen.':
+    'Live travel is estimated. Custom RGB colors are previewed on screen.',
+  'Live Custom RGB is in development. Colors are shown in the preview.':
+    'Live Custom RGB is in development. Colors are shown in the preview.',
+  'Reacts to Hall input': 'Reacts to Hall input',
   Experimental: 'Experimental',
   'Possible WIN 68 HE detected': 'Possible WIN 68 HE detected',
   'Several keyboards share this USB ID. Continue only if you have a WIN 68 HE.':

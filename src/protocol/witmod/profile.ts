@@ -113,14 +113,23 @@ export function defaults(board: OfflineBoard): Profile {
   };
 }
 export function preview(board: OfflineBoard, p: Profile) {
-  if (p.fx !== undefined) validateFx(p.fx);
   if (
+    !p ||
     board.product !== p.product ||
+    !p.keys ||
+    typeof p.keys !== 'object' ||
+    Array.isArray(p.keys) ||
+    !p.advanced ||
+    typeof p.advanced !== 'object' ||
+    Array.isArray(p.advanced) ||
+    !Array.isArray(p.macros) ||
+    !Array.isArray(p.pairs) ||
     Object.keys(p.keys).length !== board.keys.length ||
     p.macros.length !== 10 ||
     typeof p.enabled !== 'boolean'
   )
     throw new Error('Invalid profile');
+  if (p.fx !== undefined) validateFx(p.fx);
   const base = new Uint8Array(528),
     fn = new Uint8Array(528),
     bands = new Uint8Array(264),
@@ -129,8 +138,10 @@ export function preview(board: OfflineBoard, p: Profile) {
   const groups = new Map<string, { indices: number[]; hall: Hall }>();
   for (const k of board.keys) {
     const i = k.index,
-      v = p.keys[i],
-      h = v.hall;
+      v = p.keys[i];
+    if (!Object.hasOwn(p.keys, i) || !v?.hall || !Array.isArray(v.colors))
+      throw new Error('Invalid profile');
+    const h = v.hall;
     if (
       ![1, 2, 3, 5].includes(h.switchId) ||
       [h.top, h.bottom].some(x => x > 100) ||

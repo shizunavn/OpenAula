@@ -5,6 +5,7 @@ import { pixel, defaultFx, type Fx, type Pulse } from '../../protocol/witmod/eff
 import { hallMillimeters } from '../../protocol/witmod/hallStream';
 import { demoSamples, parseCapture, timeline, layout } from '../../protocol/witmod/playback';
 import { FxPanel } from './FxPanel';
+import { getHallHid, runLiveHall } from '../../protocol/witmod/liveHall';
 
 const demo = demoSamples();
 export function Streams({
@@ -23,6 +24,11 @@ export function Streams({
   const fx = profile.fx ?? defaultFx;
   const [source, setSource] = useState<'demo' | 'manual' | 'file'>('demo');
   const [file, setFile] = useState<{ name: string; records: typeof demo }>();
+  const [live, setLive] = useState(false);
+  const [liveStatus, setLiveStatus] = useState('');
+  const session = useRef<AbortController>(null);
+  const liveDepths = useRef(new Map<number, number>());
+  const livePulses = useRef<Pulse[]>([]);
   const [error, setError] = useState(false);
   const request = useRef(0);
   const [kind, setKind] = useState<0 | 1 | 2>(1);
@@ -47,6 +53,84 @@ export function Streams({
     () => timeline(board, profile.keys, records, kind),
     [board, profile.keys, records, kind]
   );
+  useEffect(() => {
+    function stopOnHide() {
+      if (document.hidden) session.current?.abort();
+    }
+    function stop() {
+      session.current?.abort();
+    }
+    document.addEventListener('visibilitychange', stopOnHide);
+    window.addEventListener('pagehide', stop);
+    return () => {
+      document.removeEventListener('visibilitychange', stopOnHide);
+      window.removeEventListener('pagehide', stop);
+      const previous = session.current;
+      session.current = null;
+      previous?.abort();
+    };
+  }, []);
+
+  async function startLive() {
+    if (session.current) return;
+    const hid = getHallHid();
+    if (!hid) {
+      setLiveStatus('WebHID is unavailable in this browser.');
+      return;
+    }
+    reset();
+    liveDepths.current.clear();
+    livePulses.current = [];
+    const control = new AbortController();
+    session.current = control;
+    setLive(true);
+    setLiveStatus('Waiting for WIN 68 HE');
+    run(true);
+    const labels = {
+      active: 'Live Hall connected',
+      unsupported: 'Live Hall requires WIN 68 HE firmware 3.14.30.',
+      failed: 'Could not start Live Hall.',
+      disconnected:
+        'USB disconnected. Reconnect and start Live Hall again to clear the previous session.',
+      'stop-unconfirmed':
+        'Hall stop was not confirmed. Unplug the keyboard fully or start Live Hall again.'
+    };
+    let message = '';
+    await runLiveHall(
+      hid,
+      board,
+      control.signal,
+      ({ index, raw }) => {
+        const threshold = profile.keys[index].hall.travel;
+        const previous = liveDepths.current.get(index) ?? 0;
+        if (raw) liveDepths.current.set(index, raw);
+        else liveDepths.current.delete(index);
+        if (raw >= threshold && previous < threshold) {
+          const position = positions.find(k => k.index === index);
+          if (position)
+            livePulses.current = [
+              ...livePulses.current.slice(-67),
+              { ...position, at: clock.current }
+            ];
+        }
+      },
+      status => {
+        if (session.current !== control) return;
+        message = labels[status];
+        setLiveStatus(message);
+      }
+    );
+    if (session.current === control) {
+      session.current = null;
+      setLive(false);
+      setSource('demo');
+      setKind(1);
+      setLiveStatus(message === labels.active ? '' : message);
+      reset();
+      run(false);
+    }
+  }
+
   function reset() {
     request.current++;
     setError(false);
@@ -65,9 +149,11 @@ export function Streams({
         clock.current += Math.min(now - last, 100);
         last = now;
         setFrame(
-          source === 'manual'
-            ? { at: clock.current, depths: new Map(), pulses: [] }
-            : read(clock.current)
+          live
+            ? { at: clock.current, depths: new Map(liveDepths.current), pulses: livePulses.current }
+            : source === 'manual'
+              ? { at: clock.current, depths: new Map(), pulses: [] }
+              : read(clock.current)
         );
       }
       id = requestAnimationFrame(tick);
@@ -81,9 +167,9 @@ export function Streams({
       cancelAnimationFrame(id);
       document.removeEventListener('visibilitychange', stop);
     };
-  }, [running, read, source]);
-  const depths = source === 'manual' ? manual : frame.depths;
-  const pulses = source === 'manual' ? rings : frame.pulses;
+  }, [running, read, source, live]);
+  const depths = !live && source === 'manual' ? manual : frame.depths;
+  const pulses = !live && source === 'manual' ? rings : frame.pulses;
   function press(index: number, raw: number) {
     request.current++;
     const fromManual = source === 'manual';
@@ -105,43 +191,59 @@ export function Streams({
   }
   const mm = (raw: number) =>
     hallMillimeters(raw, board.preview.unit, board.preview.max).toFixed(2);
+  const travelLabel = (raw: number) =>
+    live && raw > board.preview.max ? String(raw) : mm(raw) + ' mm';
   const active = positions.find(k => k.index === selected)!;
+  const activeDepth = depths.get(selected) ?? 0;
   return (
     <div className="wm-stream">
       <div className="wm-line">
-        <strong>{tr('Local preview')}</strong>
-        <button
-          aria-pressed={source === 'demo'}
-          onClick={() => {
-            reset();
-            setSource('demo');
-            setKind(1);
-            run(true);
-          }}
-        >
-          {tr('Play demo')}
-        </button>
-        <button
-          aria-pressed={source === 'manual'}
-          onClick={() => {
-            reset();
-            setSource('manual');
-          }}
-        >
-          {tr('Manual input')}
-        </button>
-        <button onClick={() => run(!running)}>
-          {tr(running ? 'Pause preview' : 'Resume preview')}
-        </button>
-        <button
-          onClick={() => {
-            reset();
-            run(false);
-          }}
-        >
-          {tr('Clear preview')}
-        </button>
+        <strong>{tr(live ? 'Live Hall Beta' : 'Local preview')}</strong>
+        {hall && board.firmware && (
+          <button
+            type="button"
+            onClick={() => (live ? session.current?.abort() : void startLive())}
+          >
+            {tr(live ? 'Stop Live Hall' : 'Start Live Hall Beta')}
+          </button>
+        )}
+        {!live && (
+          <>
+            <button
+              aria-pressed={source === 'demo'}
+              onClick={() => {
+                reset();
+                setSource('demo');
+                setKind(1);
+                run(true);
+              }}
+            >
+              {tr('Play demo')}
+            </button>
+            <button
+              aria-pressed={source === 'manual'}
+              onClick={() => {
+                reset();
+                setSource('manual');
+              }}
+            >
+              {tr('Manual input')}
+            </button>
+            <button onClick={() => run(!running)}>
+              {tr(running ? 'Pause preview' : 'Resume preview')}
+            </button>
+            <button
+              onClick={() => {
+                reset();
+                run(false);
+              }}
+            >
+              {tr('Clear preview')}
+            </button>
+          </>
+        )}
       </div>
+      {liveStatus && <p role="status">{tr(liveStatus)}</p>}
       <div className="wm-monitor">
         <div className="wm-keys">
           {board.rows.map((_, y) => (
@@ -157,14 +259,14 @@ export function Streams({
                       key={k.index}
                       data-index={k.index}
                       data-active={pressed}
-                      title={k.label + ' · ' + mm(raw) + ' mm · ' + color}
+                      title={k.label + ' · ' + travelLabel(raw) + ' · ' + color}
                       style={{
                         flexGrow: k.width + 3,
                         borderBottomColor: color,
                         backgroundImage: 'linear-gradient(transparent 5%, ' + color + '66)'
                       }}
                       onClick={() => {
-                        if (source === 'file') {
+                        if (live || source === 'file') {
                           select(k.index);
                           return;
                         }
@@ -173,7 +275,15 @@ export function Streams({
                       }}
                     >
                       {k.label}
-                      <small>{hall ? mm(raw) : pressed ? '●' : '·'}</small>
+                      <small>
+                        {hall
+                          ? live && raw > board.preview.max
+                            ? raw
+                            : mm(raw)
+                          : pressed
+                            ? '●'
+                            : '·'}
+                      </small>
                     </button>
                   );
                 })}
@@ -183,18 +293,19 @@ export function Streams({
       </div>
       <div className="wm-line">
         <b>
-          {source === 'file' && (
+          {!live && source === 'file' && (
             <>
               {kind === 0 ? tr('Both Hall channels') : tr('Hall channel') + ' ' + kind} ·{' '}
               {depths.get(selected) ?? 0} ≈{' '}
             </>
           )}
-          {active.label} · {mm(depths.get(selected) ?? 0)} mm
+          {active.label} · {live && activeDepth <= board.preview.max && <>{activeDepth} ≈ </>}
+          {travelLabel(activeDepth)}
         </b>
         <meter
           min={0}
           max={board.preview.max}
-          value={depths.get(selected) ?? 0}
+          value={Math.min(board.preview.max, activeDepth)}
           aria-label={active.label}
         />
         <span>
@@ -208,7 +319,7 @@ export function Streams({
           }
         </span>
       </div>
-      {source !== 'file' && (
+      {!live && source !== 'file' && (
         <label>
           {tr('Simulated depth')}
           <input
@@ -227,12 +338,14 @@ export function Streams({
       )}
       <small>
         {tr(
-          source === 'file'
-            ? 'Select a key to inspect replay data. Travel units are estimated.'
-            : 'Click keys to hold or release them. Adjust the slider for the last key.'
+          live
+            ? 'Live travel is estimated. Custom RGB colors are previewed on screen.'
+            : source === 'file'
+              ? 'Select a key to inspect replay data. Travel units are estimated.'
+              : 'Click keys to hold or release them. Adjust the slider for the last key.'
         )}
       </small>
-      {hall && (
+      {hall && !live && (
         <div className="wm-line">
           <label>
             {tr('Replay Hall JSON')}
@@ -297,7 +410,7 @@ export function Streams({
         </div>
       )}
       <FxPanel value={fx} onChange={change} tr={tr} />
-      <small>{tr('Custom RGB and Sync Hall run locally. Gamepad is unavailable.')}</small>
+      <small>{tr('Live Custom RGB is in development. Colors are shown in the preview.')}</small>
     </div>
   );
 }

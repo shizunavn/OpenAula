@@ -10,16 +10,25 @@ export function parseCapture(text: string, board: OfflineBoard): Sample[] {
   const records = JSON.parse(text);
   if (!Array.isArray(records) || !records.length || records.length > 20000) throw new RangeError();
   let last = 0;
-  return records.map(({ queue, at, kind }, i) => {
+  const indices = new Set(board.keys.map(key => key.index));
+  return records.map((row: unknown, i) => {
+    if (!row || typeof row !== 'object' || Array.isArray(row)) throw new RangeError();
+    const { queue, at, kind } = row as { queue?: unknown; at?: unknown; kind?: unknown };
     if (typeof queue !== 'string' || !/^0201[0-9a-f]{126}$/i.test(queue)) throw new RangeError();
     const t = at === undefined ? i * 120 : at;
-    if (!Number.isFinite(t) || t < last || t > 600000) throw new RangeError();
+    if (typeof t !== 'number' || !Number.isFinite(t) || t < last || t > 600000)
+      throw new RangeError();
     last = t;
     const sample = decodeHallSample(
       board.usb.reportId,
       Uint8Array.from(queue.slice(4).match(/../g)!, s => parseInt(s, 16))
     );
-    if (!sample || sample.raw > board.preview.max || (kind !== undefined && sample.kind !== kind))
+    if (
+      !sample ||
+      !indices.has(sample.index) ||
+      sample.raw > board.preview.max ||
+      (kind !== undefined && sample.kind !== kind)
+    )
       throw new RangeError();
     return { ...sample, at: t };
   });
@@ -54,7 +63,8 @@ export function timeline(
   kind: 0 | 1 | 2
 ) {
   const positions = new Map(layout(board).map(k => [k.index, k]));
-  const duration = records.at(-1)!.at + 1500;
+  const end = records.at(-1)?.at ?? 0;
+  const duration = end + 1500;
   // Both producers update 0x2000D870. A release may come from the other producer.
   // Isolated diagnostic channels can miss releases, so only those expire per key.
   const samples = kind === 0 ? records : records.filter(s => s.kind === kind);
@@ -74,12 +84,14 @@ export function timeline(
     while (cursor < samples.length && samples[cursor].at <= at) {
       const s = samples[cursor++];
       const previous = held.get(s.index);
-      const threshold = keys[s.index].hall.travel;
+      const threshold = keys[s.index]?.hall?.travel;
+      const position = positions.get(s.index);
+      if (!position || threshold === undefined) continue;
       if (
         s.raw >= threshold &&
         (!previous || (kind !== 0 && s.at - previous.at >= 300) || previous.raw < threshold)
       ) {
-        const { x, y } = positions.get(s.index)!;
+        const { x, y } = position;
         pulses.push({ x, y, at: s.at });
       }
       held.set(s.index, s);
@@ -87,7 +99,7 @@ export function timeline(
     pulses = pulses.slice(-68).filter(p => at - p.at < 1400);
     const depths = new Map<number, number>();
     for (const [index, s] of held)
-      if (at - (kind === 0 ? records.at(-1)!.at : s.at) < 300 && s.raw) depths.set(index, s.raw);
+      if (at - (kind === 0 ? end : s.at) < 300 && s.raw) depths.set(index, s.raw);
     return { depths, pulses: pulses.map(p => ({ ...p, at: p.at + origin })), at: ms };
   };
 }

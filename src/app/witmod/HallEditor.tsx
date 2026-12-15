@@ -38,7 +38,7 @@ function formatMm(raw: number): string {
 
 function parseMm(text: string): number | null {
   const normalized = text.trim().replace(',', '.');
-  if (normalized === '') return null;
+  if (!/^[-+]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized)) return null;
 
   const mm = Number(normalized);
   if (!Number.isFinite(mm)) return null;
@@ -75,11 +75,9 @@ function MmInput({ raw, label, onCommit }: MmInputProps) {
   return (
     <span className="wm-mm">
       <input
-        type="number"
+        type="text"
         inputMode="decimal"
-        min={RAW_MIN / RAW_UNITS_PER_MM}
-        max={RAW_MAX / RAW_UNITS_PER_MM}
-        step={0.01}
+        size={4}
         value={draft}
         aria-label={label}
         onChange={event => setDraft(event.currentTarget.value)}

@@ -30,7 +30,7 @@ export function Warning({
     >
       <div>
         <TriangleAlert size={18} aria-hidden />
-        {tr('Experimental')}
+        {tr('Beta testing')}
       </div>
       <h2 id="wm-title">{board ? offlineBoards[0].label : tr('Possible WIN 68 HE detected')}</h2>
       <section id="wm-details">
@@ -39,7 +39,9 @@ export function Warning({
         )}
         <p>
           {tr(
-            'Hardware support is unverified. Changes stay in this browser. OpenAula will not read or write keyboard settings.'
+            board?.id === 'win68HeKz'
+              ? 'KZ profiles are available offline.'
+              : 'Profiles save in this browser. Live Hall Beta requires WIN 68 HE firmware 3.14.30. Live Custom RGB is in development.'
           )}
         </p>
       </section>
@@ -48,7 +50,7 @@ export function Warning({
           {tr('Go back')}
         </button>
         <button type="button" onClick={() => onContinue(offlineBoards[0])}>
-          {tr('Open offline editor')}
+          {tr('Open WIN 68 HE workspace')}
         </button>
       </footer>
     </dialog>

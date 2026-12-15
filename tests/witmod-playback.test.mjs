@@ -70,3 +70,16 @@ test('HE BIN shared travel survives a long hold and release from the other produ
  const incomplete=play.timeline(board,draft.keys,events.slice(0,1),0);
  assert.equal(incomplete(300).depths.size,0);
 });
+
+test('capture and playback reject malformed rows or indices absent from the current layout', () => {
+  assert.throws(() => play.parseCapture('[null]', board), RangeError);
+  const smallerBoard = {
+    ...board,
+    keys: board.keys.filter(k => k.index !== 46),
+    rows: board.rows.map(row => row.filter(k => k.index !== 46))
+  };
+  assert.throws(() => play.parseCapture(fixture, smallerBoard), RangeError);
+  assert.equal(play.timeline(smallerBoard, draft.keys, samples, 0)(100).depths.size, 0);
+  assert.equal(play.timeline(board, {}, samples, 0)(100).depths.size, 0);
+  assert.equal(play.timeline(board, draft.keys, [], 0)(100).depths.size, 0);
+});

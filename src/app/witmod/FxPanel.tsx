@@ -96,7 +96,7 @@ export function FxPanel({ value, onChange, tr }: FxPanelProps) {
           disabled={syncDisabled}
           onChange={() => onChange({ ...value, sync: !value.sync })}
         />
-        {tr('Sync Hall')}
+        {tr(syncDisabled ? 'Reacts to Hall input' : 'Sync Hall')}
       </label>
     </div>
   );

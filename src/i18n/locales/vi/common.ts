@@ -38,6 +38,30 @@ export const VI_COMMON: Record<string, string> = {
   'Release threshold': 'Ngưỡng nhả',
   'Press threshold': 'Ngưỡng nhấn',
   'Fixed actuation': 'Điểm kích hoạt cố định',
+  'Beta testing': 'Đang thử nghiệm beta',
+  'Open WIN 68 HE workspace': 'Mở trình chỉnh sửa WIN 68 HE',
+  'KZ profiles are available offline.': 'Hồ sơ KZ dùng ngoại tuyến.',
+  'Profiles save in this browser. Live Hall Beta requires WIN 68 HE firmware 3.14.30. Live Custom RGB is in development.':
+    'Hồ sơ lưu trong trình duyệt. Live Hall Beta yêu cầu WIN 68 HE chạy firmware 3.14.30. Custom RGB trên bàn phím đang được phát triển.',
+  'Profile changes are saved in this browser.': 'Thay đổi hồ sơ được lưu trong trình duyệt này.',
+  'WebHID is unavailable in this browser.': 'Trình duyệt này không hỗ trợ WebHID.',
+  'Waiting for WIN 68 HE': 'Đang chờ WIN 68 HE',
+  'Live Hall connected': 'Đã kết nối Live Hall',
+  'Live Hall requires WIN 68 HE firmware 3.14.30.':
+    'Live Hall yêu cầu WIN 68 HE chạy firmware 3.14.30.',
+  'Could not start Live Hall.': 'Không thể bật Live Hall.',
+  'USB disconnected. Reconnect and start Live Hall again to clear the previous session.':
+    'USB đã ngắt. Hãy kết nối lại và bật Live Hall để xóa phiên trước.',
+  'Hall stop was not confirmed. Unplug the keyboard fully or start Live Hall again.':
+    'Bàn phím chưa xác nhận dừng Hall. Hãy ngắt nguồn bàn phím hoặc bật lại Live Hall.',
+  'Live Hall Beta': 'Live Hall Beta',
+  'Stop Live Hall': 'Dừng Live Hall',
+  'Start Live Hall Beta': 'Bật Live Hall Beta',
+  'Live travel is estimated. Custom RGB colors are previewed on screen.':
+    'Hành trình là giá trị ước tính. Màu Custom RGB được xem trước trên màn hình.',
+  'Live Custom RGB is in development. Colors are shown in the preview.':
+    'Custom RGB trên bàn phím đang được phát triển. Bạn có thể xem màu trong bản xem trước.',
+  'Reacts to Hall input': 'Phản ứng theo hành trình phím',
   Experimental: 'Thử nghiệm',
   'Possible WIN 68 HE detected': 'Thiết bị này có thể là WIN 68 HE',
   'Several keyboards share this USB ID. Continue only if you have a WIN 68 HE.':

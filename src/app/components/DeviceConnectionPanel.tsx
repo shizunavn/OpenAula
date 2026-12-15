@@ -95,7 +95,7 @@ export function DeviceConnectionPanel({
       })),
       {
         value: offlineBoards[0].id,
-        label: offlineBoards[0].label + ' · ' + tr('Offline only'),
+        label: offlineBoards[0].label + ' · ' + tr('Beta testing'),
         meta: '65%'
       }
     ],
