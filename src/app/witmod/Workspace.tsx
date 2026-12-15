@@ -292,7 +292,7 @@ function Editor({ board }: { board: OfflineBoard }) {
                 {tr(legacy ? 'Main profiles' : 'Previous KZ profiles')}
               </a>
             )}
-            <strong>{tr(legacy ? 'Offline only' : 'Beta testing')}</strong>
+            <strong>{tr('Beta testing')}</strong>
           </header>
           <div className="wm-line">
             <div>

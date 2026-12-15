@@ -39,9 +39,7 @@ export function Warning({
         )}
         <p>
           {tr(
-            board?.id === 'win68HeKz'
-              ? 'KZ profiles are available offline.'
-              : 'Profiles save in this browser. Live Hall Beta requires WIN 68 HE firmware 3.14.30. Live Custom RGB is in development.'
+            'Profiles save in this browser. Live Hall Beta supports WIN 68 HE 3.14.30 and WIN 68 HE KZ. Live Custom RGB is in development.'
           )}
         </p>
       </section>
@@ -49,7 +47,7 @@ export function Warning({
         <button type="button" onClick={onCancel}>
           {tr('Go back')}
         </button>
-        <button type="button" onClick={() => onContinue(offlineBoards[0])}>
+        <button type="button" onClick={() => onContinue(board ?? offlineBoards[0])}>
           {tr('Open WIN 68 HE workspace')}
         </button>
       </footer>

@@ -27,8 +27,8 @@ export async function runLiveHall(
   onStatus: (status: HallStatus) => void
 ) {
   if (signal.aborted) return;
-  if (!board.firmware || sessionRunning) {
-    onStatus(board.firmware ? 'failed' : 'unsupported');
+  if (sessionRunning) {
+    onStatus('failed');
     return;
   }
   sessionRunning = true;
@@ -109,9 +109,20 @@ export async function runLiveHall(
     await device.open();
     opened = true;
     device.addEventListener('inputreport', handleReport);
-    const identity = await exchange(device, sample('identity'), p => p[0] === 13, cancel.signal);
+    const identity = await exchange(
+      device,
+      sample('identity'),
+      p => p[0] === 13 && p[3] === 0,
+      cancel.signal
+    );
     const identified = identifyWitmod(board.usb, identity);
-    if (!identified?.known || identified.board.id !== board.id) {
+    // The OEM editor sends the same Hall test commands for both catalog products.
+    // HE has firmware evidence for 3.14.30. KZ uses the OEM commands and must ACK them.
+    if (
+      !identified ||
+      (board.id === 'win68HeKz' && identified.board.id !== board.id) ||
+      (identified.board.id === 'win68He' && !identified.known)
+    ) {
       onStatus('unsupported');
       return;
     }
@@ -120,7 +131,7 @@ export async function runLiveHall(
     await exchange(device, sample('stopTest'), isHallAck, cancel.signal);
     cancel.signal.throwIfAborted();
     startAttempted = acceptingSamples = true;
-    await exchange(device, hallRequests(board, 'test')[0], isHallAck, cancel.signal);
+    await exchange(device, hallRequests(identified.board, 'test')[0], isHallAck, cancel.signal);
     cancel.signal.throwIfAborted();
     onStatus('active');
     if (!cancel.signal.aborted)

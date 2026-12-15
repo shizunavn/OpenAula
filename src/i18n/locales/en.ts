@@ -51,15 +51,14 @@ export const EN_PROFILES_AND_SERVICE: Readonly<Record<string, string>> = {
   'Fixed actuation': 'Fixed actuation',
   'Beta testing': 'Beta testing',
   'Open WIN 68 HE workspace': 'Open WIN 68 HE workspace',
-  'KZ profiles are available offline.': 'KZ profiles are available offline.',
-  'Profiles save in this browser. Live Hall Beta requires WIN 68 HE firmware 3.14.30. Live Custom RGB is in development.':
-    'Profiles save in this browser. Live Hall Beta requires WIN 68 HE firmware 3.14.30. Live Custom RGB is in development.',
+  'Profiles save in this browser. Live Hall Beta supports WIN 68 HE 3.14.30 and WIN 68 HE KZ. Live Custom RGB is in development.':
+    'Profiles save in this browser. Live Hall Beta supports WIN 68 HE 3.14.30 and WIN 68 HE KZ. Live Custom RGB is in development.',
   'Profile changes are saved in this browser.': 'Profile changes are saved in this browser.',
   'WebHID is unavailable in this browser.': 'WebHID is unavailable in this browser.',
   'Waiting for WIN 68 HE': 'Waiting for WIN 68 HE',
   'Live Hall connected': 'Live Hall connected',
-  'Live Hall requires WIN 68 HE firmware 3.14.30.':
-    'Live Hall requires WIN 68 HE firmware 3.14.30.',
+  'This keyboard or firmware does not match the Live Hall Beta requirements.':
+    'This keyboard or firmware does not match the Live Hall Beta requirements.',
   'Could not start Live Hall.': 'Could not start Live Hall.',
   'USB disconnected. Reconnect and start Live Hall again to clear the previous session.':
     'USB disconnected. Reconnect and start Live Hall again to clear the previous session.',

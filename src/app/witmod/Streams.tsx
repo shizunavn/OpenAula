@@ -88,7 +88,7 @@ export function Streams({
     run(true);
     const labels = {
       active: 'Live Hall connected',
-      unsupported: 'Live Hall requires WIN 68 HE firmware 3.14.30.',
+      unsupported: 'This keyboard or firmware does not match the Live Hall Beta requirements.',
       failed: 'Could not start Live Hall.',
       disconnected:
         'USB disconnected. Reconnect and start Live Hall again to clear the previous session.',
@@ -199,7 +199,7 @@ export function Streams({
     <div className="wm-stream">
       <div className="wm-line">
         <strong>{tr(live ? 'Live Hall Beta' : 'Local preview')}</strong>
-        {hall && board.firmware && (
+        {hall && (
           <button
             type="button"
             onClick={() => (live ? session.current?.abort() : void startLive())}

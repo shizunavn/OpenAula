@@ -40,15 +40,14 @@ export const VI_COMMON: Record<string, string> = {
   'Fixed actuation': 'Điểm kích hoạt cố định',
   'Beta testing': 'Đang thử nghiệm beta',
   'Open WIN 68 HE workspace': 'Mở trình chỉnh sửa WIN 68 HE',
-  'KZ profiles are available offline.': 'Hồ sơ KZ dùng ngoại tuyến.',
-  'Profiles save in this browser. Live Hall Beta requires WIN 68 HE firmware 3.14.30. Live Custom RGB is in development.':
-    'Hồ sơ lưu trong trình duyệt. Live Hall Beta yêu cầu WIN 68 HE chạy firmware 3.14.30. Custom RGB trên bàn phím đang được phát triển.',
+  'Profiles save in this browser. Live Hall Beta supports WIN 68 HE 3.14.30 and WIN 68 HE KZ. Live Custom RGB is in development.':
+    'Hồ sơ lưu trong trình duyệt. Live Hall Beta hỗ trợ WIN 68 HE 3.14.30 và WIN 68 HE KZ. Custom RGB trên bàn phím đang được phát triển.',
   'Profile changes are saved in this browser.': 'Thay đổi hồ sơ được lưu trong trình duyệt này.',
   'WebHID is unavailable in this browser.': 'Trình duyệt này không hỗ trợ WebHID.',
   'Waiting for WIN 68 HE': 'Đang chờ WIN 68 HE',
   'Live Hall connected': 'Đã kết nối Live Hall',
-  'Live Hall requires WIN 68 HE firmware 3.14.30.':
-    'Live Hall yêu cầu WIN 68 HE chạy firmware 3.14.30.',
+  'This keyboard or firmware does not match the Live Hall Beta requirements.':
+    'Bàn phím hoặc firmware này không đáp ứng yêu cầu của Live Hall Beta.',
   'Could not start Live Hall.': 'Không thể bật Live Hall.',
   'USB disconnected. Reconnect and start Live Hall again to clear the previous session.':
     'USB đã ngắt. Hãy kết nối lại và bật Live Hall để xóa phiên trước.',

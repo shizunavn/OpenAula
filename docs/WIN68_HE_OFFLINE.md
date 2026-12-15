@@ -37,7 +37,7 @@ Sync Hall accepts a local JSON array like [the emulated fixture](../tests/fixtur
 
 ## Live Hall Beta
 
-Open Sync Hall and select **Start Live Hall Beta** in a WebHID browser. The picker filters for the Witmod interface. The beta reads the product and firmware identity and requires SI2828HEARGB 3.14.30 before sending the original Hall commands. It stops a previous session, waits for acknowledgement, then starts reporting. The viewer displays both report kinds and tracks release across them. Travel in millimeters is an estimate within the preview range. Values above that range are displayed as raw readings.
+Open Sync Hall and select **Start Live Hall Beta** in a WebHID browser. The picker filters for the Witmod interface. The shared WIN 68 HE entry accepts SI2828HEARGB 3.14.30 or SI2828KZHEARGB with a valid firmware version string. The previous KZ workspace accepts SI2828KZHEARGB and keeps its own profile slots. The manufacturer's web configurator sends identical Hall start and stop packets for both models. KZ firmware and physical behavior still need verification. It stops a previous session, waits for acknowledgement, then starts reporting. The viewer displays both report kinds and tracks release across them. Travel in millimeters is an estimate within the preview range. Values above that range are displayed as raw readings.
 
 Use **Stop Live Hall** when finished. Switching tabs, switching profiles, hiding the page and leaving the workspace also request a stop. After a USB interruption, reconnect and start the beta again to clear a stale Hall mask. A physical keyboard is still needed to validate timing, travel units and disconnect behavior.
 

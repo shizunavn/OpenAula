@@ -55,39 +55,49 @@ function transport(identity = normalIdentity, options = {}) {
   return { hid, device, sent, emit, disconnect };
 }
 
-test('live beta uses only identity, Hall stop, Hall start and cleanup stop', async () => {
-  const { hid, device, sent, emit } = transport();
-  const control = new AbortController();
-  const statuses = [];
-  const values = [];
-  await runLiveHall(hid, board, control.signal, input => values.push(input), status => {
-    statuses.push(status);
-    if (status !== 'active') return;
-    emit(mixed[0].queue.slice(4), 2);
-    for (const { queue } of mixed) emit(queue.slice(4));
-    control.abort();
-  });
-  assert.deepEqual(statuses, ['active']);
-  assert.deepEqual(values.map(({ index, kind, raw }) => [index, kind, raw]), [[46,2,340],[46,1,0]]);
-  assert.deepEqual(sent, [fixtures.identity[0][0].hex, ...fixtures.out[6], ...fixtures.out[5], ...fixtures.out[6]]);
-  assert.equal(device.opened, false);
+const kzIdentity = fixtures.identity[1][1].hex;
+
+test('HE and KZ use only identity, Hall stop, Hall start and cleanup stop', async () => {
+  for (const [workspace, identity] of [[board, normalIdentity], [board, kzIdentity], [kz, kzIdentity]]) {
+    const { hid, device, sent, emit } = transport(identity);
+    const control = new AbortController();
+    const statuses = [];
+    const values = [];
+    await runLiveHall(hid, workspace, control.signal, input => values.push(input), status => {
+      statuses.push(status);
+      if (status !== 'active') return;
+      emit(mixed[0].queue.slice(4), 2);
+      for (const { queue } of mixed) emit(queue.slice(4));
+      control.abort();
+    });
+    assert.deepEqual(statuses, ['active']);
+    assert.deepEqual(values.map(({ index, kind, raw }) => [index, kind, raw]), [[46,2,340],[46,1,0]]);
+    assert.deepEqual(sent, [fixtures.identity[0][0].hex, ...fixtures.out[6], ...fixtures.out[5], ...fixtures.out[6]]);
+    assert.equal(device.opened, false);
+  }
 });
 
-test('KZ and unknown versions cannot enter Hall mode', async () => {
+test('unlisted products, unverified HE firmware and HE in the KZ workspace cannot enter Hall mode', async () => {
   const altered = Buffer.from(normalIdentity, 'hex');
   const version = altered.indexOf('V3.14.30');
   altered.write('V3.14.31', version);
-  for (const identity of [altered.toString('hex'), fixtures.identity[1][1].hex]) {
+  for (const [workspace, identity] of [[board, altered.toString('hex')], [board, fixtures.identity[2][1].hex], [kz, normalIdentity]]) {
     const { hid, device, sent } = transport(identity);
     const statuses = [];
-    await runLiveHall(hid, board, new AbortController().signal, assert.fail, s => statuses.push(s));
+    await runLiveHall(hid, workspace, new AbortController().signal, assert.fail, s => statuses.push(s));
     assert.deepEqual(statuses, ['unsupported']);
     assert.deepEqual(sent, [fixtures.identity[0][0].hex]);
     assert.equal(device.opened, false);
   }
-  await runLiveHall({requestDevice: assert.fail}, kz, new AbortController().signal, assert.fail, status => {
-    assert.equal(status, 'unsupported');
-  });
+});
+
+test('KZ must acknowledge the initial stop before any start request', async () => {
+  const { hid, device, sent } = transport(kzIdentity, { silentAt: 2 });
+  const statuses = [];
+  await runLiveHall(hid, board, new AbortController().signal, assert.fail, s => statuses.push(s));
+  assert.deepEqual(statuses, ['failed']);
+  assert.deepEqual(sent, [fixtures.identity[0][0].hex, ...fixtures.out[6]]);
+  assert.equal(device.opened, false);
 });
 
 test('a USB disconnect ends the live session without a write to a disconnected interface', async () => {
