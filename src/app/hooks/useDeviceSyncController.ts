@@ -594,7 +594,7 @@ export function useDeviceSyncController({
             }
           }
         }
-        await hydrateConnectedDevice();
+        if (getActiveConnectedDriver()) await hydrateConnectedDevice();
       }
     } catch (error) {
       setDeviceActionError(error instanceof Error ? error.message : String(error));

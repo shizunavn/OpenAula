@@ -1,3 +1,4 @@
+import { offerPreview, witmodFilter } from '../witmod/discovery';
 import { useSyncExternalStore } from 'react';
 import {
   detectHeroDeviceFamily,
@@ -157,13 +158,20 @@ export class XsydDeviceManager implements Hero68Transport, XsydRequester {
       }
       if (devices.length === 0 && requestPermission) {
         const requested = await hid.requestDevice({
-          filters: MAX_HE_IDS.map(({ vendorId, productId }) => ({
-            vendorId,
-            productId,
-            usagePage: MAX_HE_USAGE_PAGE,
-            usage: MAX_HE_USAGE
-          }))
+          filters: [
+            witmodFilter,
+            ...MAX_HE_IDS.map(({ vendorId, productId }) => ({
+              vendorId,
+              productId,
+              usagePage: MAX_HE_USAGE_PAGE,
+              usage: MAX_HE_USAGE
+            }))
+          ]
         });
+        if (offerPreview(requested)) {
+          this.#setSnapshot({ state: 'disconnected', error: null });
+          return false;
+        }
         devices = requested.filter(isXsydControlDevice);
       }
       if (devices.length !== 1) {

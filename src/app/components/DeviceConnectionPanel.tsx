@@ -1,4 +1,6 @@
-import { useMemo } from 'react';
+import { Warning } from '../witmod/Warning';
+import { watchCandidates } from '../../protocol/witmod/discovery';
+import { useEffect, useMemo, useState } from 'react';
 import { Activity } from 'lucide-react';
 import hero68Thumb from '../../assets/hero68.png';
 import hero68XsThumb from '../../assets/hero68xs.png';
@@ -14,13 +16,13 @@ const BUILTIN_THUMBNAILS: Readonly<Record<string, string>> = {
   win68: win68Thumb
 };
 import { AppSelect } from './AppSelect';
-import { useT } from '../../i18n';
+import { useI18n } from '../../i18n';
 import {
   ALL_DEVICE_MODELS,
   type HeroDeviceModel,
   type HeroDeviceModelId
 } from '../../keyboard/devices';
-import { getBoard } from '../../keyboard/registry';
+import { getBoard, offlineBoards, type OfflineBoard } from '../../keyboard/registry';
 import type { Hero68ConnectionState } from '../../protocol/hero68/webhid';
 import type { ProfileSlot } from '../../protocol/hero68/types';
 
@@ -55,7 +57,9 @@ export function DeviceConnectionPanel({
   deviceError,
   isXs
 }: DeviceConnectionPanelProps) {
-  const tr = useT();
+  const { tr, language } = useI18n();
+  const [preview, setPreview] = useState<OfflineBoard | 'unknown' | null>(null);
+  useEffect(() => watchCandidates(() => setPreview(current => current ?? 'unknown')), []);
   const deviceConnected = deviceConnectionState === 'connected';
   const activeBoard = getBoard(deviceModel);
   const showHero68XsThumb =
@@ -83,13 +87,19 @@ export function DeviceConnectionPanel({
       : null);
 
   const deviceModelOptions = useMemo(
-    () =>
-      ALL_DEVICE_MODELS.map(option => ({
+    () => [
+      ...ALL_DEVICE_MODELS.map(option => ({
         value: option.id,
         label: option.label,
         meta: option.layout
       })),
-    []
+      {
+        value: offlineBoards[0].id,
+        label: offlineBoards[0].label + ' · ' + tr('Offline only'),
+        meta: '65%'
+      }
+    ],
+    [tr]
   );
   const onboardSlots = useMemo<readonly ProfileSlot[]>(
     () => activeBoard.profiles.slots,
@@ -101,6 +111,21 @@ export function DeviceConnectionPanel({
 
   return (
     <div className={`device-panel is-${deviceConnectionState}`}>
+      {preview && (
+        <Warning
+          board={preview === 'unknown' ? undefined : preview}
+          onCancel={() => setPreview(null)}
+          onContinue={b => {
+            try {
+              sessionStorage.setItem('witmod-preview', b.id);
+            } catch {
+              /* Confirm again if storage is disabled. */
+            }
+            setPreview(null);
+            window.location.assign('?offline=' + b.id + '&lang=' + language);
+          }}
+        />
+      )}
       <div className="device-card device-card-static">
         <span className="device-thumb">
           <img
@@ -114,11 +139,15 @@ export function DeviceConnectionPanel({
             <span className="device-status-dot" aria-hidden="true" />
             {deviceStatusLabel}
           </small>
-          <AppSelect<HeroDeviceModelId>
+          <AppSelect<HeroDeviceModelId | 'win68He'>
             className="device-model-select"
             label={tr('Keyboard model')}
             value={deviceModel === 'win68' ? 'win68HeMax' : deviceModel}
-            onChange={onSelectDeviceModel}
+            onChange={id => {
+              if (id === 'win68He') {
+                setPreview(offlineBoards[0]);
+              } else onSelectDeviceModel(id);
+            }}
             options={deviceModelOptions}
             disabled={modelLocked}
           />

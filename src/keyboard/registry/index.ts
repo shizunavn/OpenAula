@@ -223,3 +223,4 @@ export function detectBoardFromProductName(productName?: string | null): HeroDev
   }
   return null;
 }
+export { offlineBoards, getOfflineBoard, type OfflineBoard } from './models/witmod';
