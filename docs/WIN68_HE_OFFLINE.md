@@ -29,4 +29,18 @@ Run `node --test tests/witmod.test.mjs` for fixture comparison and negative case
 3. Before a reversible test, back up original settings and establish a recovery path. Compare one field, read it back, restore, then verify again.
 4. Test persistence across power loss separately. A queued acknowledgement precedes deferred work. Never treat it as a successful flash save. Exclude calibration and reset from routine testing.
 
-Live USB, sensor streams, firmware updates, application-triggered profiles, custom RGB streaming and Sync Hall remain disabled here. No claim of physical validation is made.
+## Local Custom RGB and Sync Hall
+
+Open Custom RGB or Sync Hall in the experimental workspace. Both share the same 68-key preview. Click keys to latch or release them, adjust simulated travel, or play the demo. The actuation marker uses the configured travel threshold only. Pressure blends the two colors by depth. Ripple starts at each threshold crossing. The Sync Hall switch adds depth modulation to solid, wave and breathing. Save locally stores the effect in the current profile. Playback state and files stay in memory.
+
+Sync Hall accepts a local JSON array like [the emulated fixture](../tests/fixtures/witmod-hall-emulated.json). Each queue string holds 65 hex-encoded bytes with prefix 02 01 and a 63-byte Hall payload. Optional at values are nondecreasing milliseconds from zero. Without timestamps the viewer spaces records by 120 ms. An optional kind must match the decoded channel. Limits are 4 MB, 20,000 samples and 600,000 ms. The viewer treats raw 0–340 as a simulated 0–3.40 mm range and defaults to both HE report kinds in file order. A key stays held until release or 300 ms past the last file event. A filtered channel expires each key after 300 ms because the other producer can carry its release. These display assumptions do not establish sensor units or USB frequency. Use the [mixed example](../tests/fixtures/witmod-hall-mixed.json) to check a 900 ms hold with a release from the other path.
+
+No live USB, sensor acquisition, firmware updates, application-triggered profiles or RGB device output. No hardware validation.
+
+## P5.5 and P6 handoff (untested)
+
+The offline route shares AppRail, SidebarItem and shell styling with the connected workspace. It still owns the sparse keyboard view, draft and local slots. Existing v1 profiles can omit the optional base-layer binding. Assigning a macro or advanced slot replaces the other assignment. Removing a slot clears references. Advanced bindings use the OEM base record from wmIndex 1342–1346. The editor also exposes millimeter controls, step ordering, native mode IDs and kHz labels. All HE settings shown on KZ remain estimates.
+
+See [RGB and Hall evidence](WIN68_HE_STREAMS.md). The research directory E:/win68_he_re/p6 contains extract.py, the two maps, capability JSON and fixtures. It is outside the repository. The tracked Hall fixture has synthetic sensor inputs. No streaming, native integration, calibration or release is enabled.
+
+Pending checks include both languages and viewport sizes, the Experimental gate, legacy profiles and slot changes, macro and advanced binding conflicts, USB isolation, all witmod tests and project frontend/service gates. No hardware validation has been performed.

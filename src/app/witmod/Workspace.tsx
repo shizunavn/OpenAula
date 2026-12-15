@@ -1,3 +1,18 @@
+import {
+  Rainbow,
+  Radio,
+  Activity,
+  ArrowRightLeft,
+  BookOpen,
+  Layers,
+  ListOrdered,
+  Palette,
+  Settings,
+  Zap
+} from 'lucide-react';
+import { AppRail } from '../components/AppRail';
+import { SidebarItem } from '../components/SidebarItem';
+import { MacroSteps } from './MacroSteps';
 import { Warning } from './Warning';
 import { useState, useEffect } from 'react';
 import { useI18n } from '../../i18n';
@@ -13,6 +28,7 @@ import {
 } from '../../protocol/witmod/profile';
 import { HallEditor } from './HallEditor';
 import { LightEditor } from './LightEditor';
+import { Streams } from './Streams';
 import './workspace.css';
 
 const tabs = [
@@ -22,8 +38,23 @@ const tabs = [
   'Advanced keys',
   'PRCS',
   'Lighting',
-  'Device settings'
+  'Custom RGB',
+  'Sync Hall',
+  'Device settings',
+  'Help'
 ] as const;
+const icons = [
+  Activity,
+  ArrowRightLeft,
+  ListOrdered,
+  Zap,
+  Layers,
+  Palette,
+  Rainbow,
+  Radio,
+  Settings,
+  BookOpen
+];
 type Tab = (typeof tabs)[number];
 function loadSlot(board: OfflineBoard, slot: number) {
   try {
@@ -89,7 +120,7 @@ function Editor({ board }: { board: OfflineBoard }) {
     key = p.keys[index];
   const selected = board.keys.find(k => k.index === index)!;
   const macroSlot = p.macros[macro] ?? { index: macro, type: 1, count: 1, steps: [] };
-  const advanced = p.advanced[binding] ?? {
+  const advanced: Advanced = p.advanced[binding] ?? {
     type: 1,
     keys: [46, 22, 23, 24],
     duration: 20,
@@ -209,343 +240,481 @@ function Editor({ board }: { board: OfflineBoard }) {
     );
   }
   return (
-    <main className="wm">
-      <div className="wm-wrap">
-        <header>
-          <a href="./">← OpenAula</a>
-          {(legacy || hasLegacy) && (
-            <a href={'?offline=' + (legacy ? 'win68He' : 'win68HeKz') + '&lang=' + language}>
-              {tr(legacy ? 'Main profiles' : 'Previous KZ profiles')}
-            </a>
-          )}
-          <strong>
-            {tr('Experimental')} · {tr('Offline only')}
-          </strong>
-        </header>
-        <div className="wm-line">
-          <div>
-            <h1>{offlineBoards[0].label}</h1>
-            <small>{tr(legacy ? 'Previous KZ profiles' : 'Main profiles')}</small>
-          </div>
-          {options('Local profile', slot, [1, 2, 3, 4], switchSlot)}
-          <button
-            onClick={() => {
-              if (window.confirm(tr('Reset this draft?'))) edit(defaults(board));
-            }}
-          >
-            {tr('Reset draft')}
-          </button>
-          <button className="wm-primary" onClick={save}>
-            {tr('Save locally')}
-          </button>
+    <div className="app-shell wm-shell">
+      <AppRail
+        activeRail={tab === 'Device settings' ? 'settings' : tab === 'Help' ? 'help' : 'keyboard'}
+        onSelectRail={rail =>
+          setTab(rail === 'keyboard' ? 'Hall' : rail === 'settings' ? 'Device settings' : 'Help')
+        }
+      />
+      <aside className="sidebar">
+        <div className="sidebar-title">
+          <strong>{offlineBoards[0].label}</strong>
         </div>
-        <p role="status">
-          {status
-            ? tr(status)
-            : dirty
-              ? tr('Unsaved changes')
-              : tr('Demo settings stay in this browser. USB is disabled.')}
-        </p>
-        <section className="wm-board">
+        <div className="sidebar-section-label">{tr('Keyboard Configuration')}</div>
+        {tabs.map((name, i) => {
+          const Icon = icons[i];
+          return (
+            <SidebarItem
+              key={name}
+              icon={<Icon size={18} />}
+              label={tr(name)}
+              active={tab === name}
+              onClick={() => setTab(name)}
+            />
+          );
+        })}
+        <div className="sidebar-section-label">{tr('Profiles')}</div>
+        {[1, 2, 3, 4].map(n => (
+          <SidebarItem
+            key={n}
+            icon={<Layers size={18} />}
+            label={tr('Local profile') + ' ' + n}
+            active={n === slot}
+            onClick={() => {
+              if (n !== slot) switchSlot(n);
+            }}
+          />
+        ))}
+      </aside>
+      <main className="wm">
+        <div className="wm-wrap">
+          <header>
+            <a href="./">← OpenAula</a>
+            {(legacy || hasLegacy) && (
+              <a href={'?offline=' + (legacy ? 'win68He' : 'win68HeKz') + '&lang=' + language}>
+                {tr(legacy ? 'Main profiles' : 'Previous KZ profiles')}
+              </a>
+            )}
+            <strong>
+              {tr('Experimental')} · {tr('Offline only')}
+            </strong>
+          </header>
           <div className="wm-line">
-            <b>
-              {selected.label} · {tr('{count} selected', { count: selection.length })}
-            </b>
-            <label>
-              <input
-                type="checkbox"
-                checked={multi}
-                onChange={e => {
-                  setMulti(e.target.checked);
-                  select([index]);
-                }}
-              />
-              {tr('Select multiple')}
-            </label>
+            <div>
+              <h1>{tr(tab)}</h1>
+              <small>WIN 68 HE · {tr(legacy ? 'Previous KZ profiles' : 'Main profiles')}</small>
+            </div>
+            {options('Local profile', slot, [1, 2, 3, 4], switchSlot)}
             <button
               onClick={() => {
-                setMulti(true);
-                select(board.keys.map(k => k.index));
+                if (window.confirm(tr('Reset this draft?'))) edit(defaults(board));
               }}
             >
-              {tr('Select all')}
+              {tr('Reset draft')}
+            </button>
+            <button className="wm-primary" onClick={save}>
+              {tr('Save locally')}
             </button>
           </div>
-          <div className="wm-keys">
-            {board.rows.map(row => (
-              <div key={row[0].y}>
-                {row.map(k => {
-                  const v = p.keys[k.index];
-                  return (
-                    <button
-                      key={k.index}
-                      style={{
-                        flexGrow: k.width + 3,
-                        borderBottomColor: tab === 'Lighting' ? v.colors[bank] : undefined
+          <p role="status">
+            {status
+              ? tr(status)
+              : dirty
+                ? tr('Unsaved changes')
+                : tr('Demo settings stay in this browser. USB is disabled.')}
+          </p>
+          {tab !== 'Custom RGB' &&
+            tab !== 'Sync Hall' &&
+            tab !== 'Device settings' &&
+            tab !== 'Help' && (
+              <section className="wm-board">
+                <div className="wm-line">
+                  <b>
+                    {selected.label} · {tr('{count} selected', { count: selection.length })}
+                  </b>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={multi}
+                      onChange={e => {
+                        setMulti(e.target.checked);
+                        select([index]);
                       }}
-                      aria-pressed={selection.includes(k.index)}
-                      onClick={() =>
-                        select(
-                          !multi
-                            ? [k.index]
-                            : selection.includes(k.index)
-                              ? selection.length === 1
-                                ? selection
-                                : selection.filter(i => i !== k.index)
-                              : [k.index, ...selection]
-                        )
-                      }
-                    >
-                      {k.label}
-                      <small>
-                        {tab === 'Remap'
-                          ? board.keys.find(x => x.hid === v.base)?.label
-                          : (v.hall.travel / 100).toFixed(2)}
-                      </small>
-                    </button>
-                  );
-                })}
-              </div>
-            ))}
-          </div>
-        </section>
-        <nav>
-          {tabs.map(t => (
-            <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
-              {tr(t)}
-            </button>
-          ))}
-        </nav>
-        <section className="wm-tools">
-          {tab === 'Hall' && (
-            <HallEditor
-              value={key.hall}
-              onChange={hall =>
-                changeKeys(v => ({
-                  ...v,
-                  hall: {
-                    ...v.hall,
-                    ...hall,
-                    ...(v.hall.mode === 12 && (hall.down !== undefined || hall.up !== undefined)
-                      ? { up: hall.down ?? hall.up!, down: hall.down ?? hall.up! }
-                      : {})
-                  }
-                }))
-              }
-              tr={tr}
-            />
-          )}
-          {tab === 'Remap' && (
-            <>
-              {pick('Base layer', key.base, base => changeKeys(v => ({ ...v, base, macro: null })))}
-              {pick('Fn layer', key.fn, fn => changeKeys(v => ({ ...v, fn })), false, true)}
-              <button
-                onClick={() => {
-                  const df = defaults(board);
-                  changeKeys((v, i) => ({ ...v, base: df.keys[i].base, fn: 0, macro: null }));
-                }}
-              >
-                {tr('Restore mapping')}
-              </button>
-            </>
-          )}
-          {tab === 'Macros' && (
-            <>
-              {options(
-                'Macro slot',
-                macro + 1,
-                Array.from({ length: 10 }, (_, i) => i + 1),
-                n => setMacro(n - 1)
-              )}
-              {numeric('Repeat count', macroSlot.count, 65535, count => updateMacro({ count }), 1)}
-              {pick('Key', stepKey, setStepKey)}
-              {numeric('Delay (ms)', delay, 65535, setDelay)}
-              {[1, 0].map(state => (
-                <button
-                  key={state}
-                  disabled={macroSlot.steps.length >= 62}
-                  onClick={() =>
-                    updateMacro({
-                      steps: [...macroSlot.steps, { state, hid: stepKey, type: 0, delay }]
-                    })
-                  }
-                >
-                  {tr(state ? 'Add press' : 'Add release')}
-                </button>
-              ))}
-              <button
-                disabled={!macroSlot.steps.length}
-                onClick={() => changeKeys(v => ({ ...v, macro }))}
-              >
-                {tr('Assign to selection')}
-              </button>
-              <button onClick={() => updateMacro({ steps: [] })}>{tr('Clear macro')}</button>
-              <p>
-                {tr('Assigned keys')} ·{' '}
-                {board.keys
-                  .filter(k => p.keys[k.index].macro === macro)
-                  .map(k => k.label)
-                  .join(', ') || '—'}
-              </p>
-              {macroSlot.steps.map((s, i) => (
-                <button
-                  key={i}
-                  onClick={() => updateMacro({ steps: macroSlot.steps.filter((_, j) => j !== i) })}
-                >
-                  {s.state ? '↓' : '↑'} {board.keys.find(k => k.hid === s.hid)?.label} ·{' '}
-                  {i ? s.delay : 0} ms ×
-                </button>
-              ))}
-            </>
-          )}
-          {tab === 'Advanced keys' && (
-            <>
-              {options(
-                'Binding slot',
-                binding + 1,
-                Array.from({ length: 40 }, (_, i) => i + 1),
-                n => setBinding(n - 1)
-              )}
-              <label>
-                {tr('Mode')}
-                <select
-                  value={p.advanced[binding]?.type ?? 0}
-                  onChange={e => {
-                    const type = Number(e.target.value) as Advanced['type'];
-                    if (type) setAdvanced({ type });
-                    else {
-                      const copy = { ...p.advanced };
-                      delete copy[binding];
-                      edit({ advanced: copy });
-                    }
-                  }}
-                >
-                  <option value={0}>{tr('Unassigned')}</option>
-                  {['DKS', 'MT', 'TGL'].map((v, i) => (
-                    <option key={v} value={i + 1}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {p.advanced[binding] &&
-                advanced.keys
-                  .slice(0, advanced.type === 1 ? 4 : advanced.type === 2 ? 2 : 1)
-                  .map((v, i) => (
-                    <div key={i}>
-                      {pick(
-                        'Key',
-                        v,
-                        n => setAdvanced({ keys: advanced.keys.map((x, j) => (i === j ? n : x)) }),
-                        true
-                      )}
-                      {advanced.type === 1 && (
-                        <>
-                          {numeric('Route', advanced.routes[i], 255, n =>
-                            setAdvanced({
-                              routes: advanced.routes.map((x, j) => (i === j ? n : x))
-                            })
-                          )}
-                          {advanced.steps.slice(i * 4, i * 4 + 4).map((s, j) => (
-                            <label key={j}>
-                              <input
-                                type="checkbox"
-                                checked={!!s}
-                                onChange={() =>
-                                  setAdvanced({
-                                    steps: advanced.steps.map((x, n) =>
-                                      n === 4 * i + j ? 1 - x : x
-                                    )
-                                  })
-                                }
-                              />
-                              {j + 1}
-                            </label>
-                          ))}
-                        </>
-                      )}
+                    />
+                    {tr('Select multiple')}
+                  </label>
+                  <button
+                    onClick={() => {
+                      setMulti(true);
+                      select(board.keys.map(k => k.index));
+                    }}
+                  >
+                    {tr('Select all')}
+                  </button>
+                </div>
+                <div className="wm-keys">
+                  {board.rows.map(row => (
+                    <div key={row[0].y}>
+                      {row.map(k => {
+                        const v = p.keys[k.index];
+                        return (
+                          <button
+                            key={k.index}
+                            style={{
+                              flexGrow: k.width + 3,
+                              borderBottomColor: tab === 'Lighting' ? v.colors[bank] : undefined
+                            }}
+                            aria-pressed={selection.includes(k.index)}
+                            onClick={() =>
+                              select(
+                                !multi
+                                  ? [k.index]
+                                  : selection.includes(k.index)
+                                    ? selection.length === 1
+                                      ? selection
+                                      : selection.filter(i => i !== k.index)
+                                    : [k.index, ...selection]
+                              )
+                            }
+                          >
+                            {k.label}
+                            <small>
+                              {tab === 'Hall'
+                                ? (v.hall.travel / 100).toFixed(2)
+                                : tab === 'Lighting'
+                                  ? '#' + (bank + 1)
+                                  : tab === 'PRCS'
+                                    ? (p.pairs.find(pair => pair.slice(1).includes(k.hid))?.[0] ??
+                                      '–')
+                                    : v.binding != null
+                                      ? ['DKS', 'MT', 'TGL'][p.advanced[v.binding].type - 1] +
+                                        ' ' +
+                                        (v.binding + 1)
+                                      : v.macro != null
+                                        ? 'M' + (v.macro + 1)
+                                        : (board.keys.find(x => x.hid === v.base)?.label ?? '–')}
+                            </small>
+                          </button>
+                        );
+                      })}
                     </div>
                   ))}
-              {advanced.type === 2 &&
-                numeric('Duration', advanced.duration, 255, duration => setAdvanced({ duration }))}
-            </>
-          )}
-          {tab === 'PRCS' && (
-            <>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={p.enabled}
-                  onChange={() => edit({ enabled: !p.enabled })}
-                />
-                {tr('Enable PRCS')}
-              </label>
-              {options('Mode', pair[0], [1, 2, 3, 4], n => setPair([n, pair[1], pair[2]]))}
-              {pick('First key', pair[1], n => setPair([pair[0], n, pair[2]]))}
-              {pick('Second key', pair[2], n => setPair([pair[0], pair[1], n]))}
-              <button
-                disabled={
-                  p.pairs.length >= 20 ||
-                  pair[1] === pair[2] ||
-                  p.pairs.some(v => v.slice(1).some(hid => pair.slice(1).includes(hid)))
-                }
-                onClick={() => edit({ pairs: [...p.pairs, pair] })}
-              >
-                {tr('Add pair')}
+                </div>
+              </section>
+            )}
+          <nav className="wm-mobile">
+            {tabs.map(t => (
+              <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
+                {tr(t)}
               </button>
-              {p.pairs.map(([mode, a, b], i) => (
-                <button key={i} onClick={() => edit({ pairs: p.pairs.filter((_, j) => i !== j) })}>
-                  {mode} · {board.keys.find(k => k.hid === a)?.label} +{' '}
-                  {board.keys.find(k => k.hid === b)?.label} ×
-                </button>
-              ))}
-            </>
-          )}
-          {tab === 'Lighting' && (
-            <>
-              <label>
-                <input type="checkbox" checked={side} onChange={() => setSide(!side)} />
-                {tr('Side lighting preview')}
-              </label>
-              <LightEditor
-                value={side ? p.side : p.light}
-                onChange={v => edit(side ? { side: v } : { light: v })}
+            ))}
+          </nav>
+          <section className="wm-tools">
+            {(tab === 'Custom RGB' || tab === 'Sync Hall') && (
+              <Streams
+                key={board.id + slot}
+                board={board}
+                profile={p}
+                hall={tab === 'Sync Hall'}
+                change={fx => edit({ fx })}
                 tr={tr}
               />
-              {options('Color bank', bank + 1, [1, 2], n => setBank(n === 1 ? 0 : 1))}
-              <label>
-                {tr('Key color')}
-                <input
-                  type="color"
-                  value={key.colors[bank]}
-                  onChange={e =>
-                    changeKeys(v => ({
+            )}
+            {tab === 'Hall' && (
+              <HallEditor
+                value={key.hall}
+                onChange={hall =>
+                  changeKeys(v => ({
+                    ...v,
+                    hall: {
+                      ...v.hall,
+                      ...hall,
+                      ...(v.hall.mode === 12 && (hall.down !== undefined || hall.up !== undefined)
+                        ? { up: hall.down ?? hall.up!, down: hall.down ?? hall.up! }
+                        : {})
+                    }
+                  }))
+                }
+                tr={tr}
+              />
+            )}
+            {tab === 'Remap' && (
+              <>
+                <p>
+                  {tr('Assigned keys')} · {selected.label} →{' '}
+                  {key.binding != null
+                    ? tr('Binding slot') + ' ' + (key.binding + 1)
+                    : key.macro != null
+                      ? tr('Macro slot') + ' ' + (key.macro + 1)
+                      : board.keys.find(k => k.hid === key.base)?.label}
+                </p>
+                {pick('Base layer', key.base, base =>
+                  changeKeys(v => ({ ...v, base, binding: null, macro: null }))
+                )}
+                {pick('Fn layer', key.fn, fn => changeKeys(v => ({ ...v, fn })), false, true)}
+                <button
+                  onClick={() => {
+                    const df = defaults(board);
+                    changeKeys((v, i) => ({
                       ...v,
-                      colors: bank ? [v.colors[0], e.target.value] : [e.target.value, v.colors[1]]
-                    }))
-                  }
+                      base: df.keys[i].base,
+                      fn: 0,
+                      binding: null,
+                      macro: null
+                    }));
+                  }}
+                >
+                  {tr('Restore mapping')}
+                </button>
+              </>
+            )}
+            {tab === 'Macros' && (
+              <>
+                {options(
+                  'Macro slot',
+                  macro + 1,
+                  Array.from({ length: 10 }, (_, i) => i + 1),
+                  n => setMacro(n - 1)
+                )}
+                {numeric(
+                  'Repeat count',
+                  macroSlot.count,
+                  65535,
+                  count => updateMacro({ count }),
+                  1
+                )}
+                {pick('Key', stepKey, setStepKey)}
+                {numeric('Delay (ms)', delay, 65535, setDelay)}
+                {[1, 0].map(state => (
+                  <button
+                    key={state}
+                    disabled={macroSlot.steps.length >= 62}
+                    onClick={() =>
+                      updateMacro({
+                        steps: [...macroSlot.steps, { state, hid: stepKey, type: 0, delay }]
+                      })
+                    }
+                  >
+                    {tr(state ? 'Add press' : 'Add release')}
+                  </button>
+                ))}
+                <button
+                  disabled={!macroSlot.steps.length}
+                  onClick={() => changeKeys(v => ({ ...v, binding: null, macro }))}
+                >
+                  {tr('Assign to selection')}
+                </button>
+                <button onClick={() => updateMacro({ steps: [] })}>{tr('Clear macro')}</button>
+                <p>
+                  {tr('Assigned keys')} ·{' '}
+                  {board.keys
+                    .filter(k => p.keys[k.index].macro === macro)
+                    .map(k => k.label)
+                    .join(', ') || '—'}
+                </p>
+                <button onClick={() => changeKeys(v => ({ ...v, macro: null }))}>
+                  {tr('Unbind macro')}
+                </button>
+                <MacroSteps
+                  steps={macroSlot.steps}
+                  keys={board.keys}
+                  tr={tr}
+                  onChange={steps => updateMacro({ steps })}
                 />
-              </label>
-            </>
-          )}
-          {tab === 'Device settings' && (
-            <>
-              {options('Polling code', p.rate, [1, 2, 4, 8], rate => edit({ rate }))}
-              {['Win', 'Shift + Tab', 'Alt + F4', 'Alt + Tab'].map((name, i) => (
-                <label key={name}>
+              </>
+            )}
+            {tab === 'Advanced keys' && (
+              <>
+                {options(
+                  'Binding slot',
+                  binding + 1,
+                  Array.from({ length: 40 }, (_, i) => i + 1),
+                  n => setBinding(n - 1)
+                )}
+                <label>
+                  {tr('Mode')}
+                  <select
+                    value={p.advanced[binding]?.type ?? 0}
+                    onChange={e => {
+                      const type = Number(e.target.value) as Advanced['type'];
+                      if (type) setAdvanced({ type });
+                      else {
+                        const copy = { ...p.advanced };
+                        delete copy[binding];
+                        const keys = { ...p.keys };
+                        for (const k of board.keys) {
+                          if (keys[k.index].binding === binding)
+                            keys[k.index] = { ...keys[k.index], binding: null };
+                        }
+                        edit({ advanced: copy, keys });
+                      }
+                    }}
+                  >
+                    <option value={0}>{tr('Unassigned')}</option>
+                    {['DKS', 'MT', 'TGL'].map((v, i) => (
+                      <option key={v} value={i + 1}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  disabled={!p.advanced[binding] || advanced.type > 3}
+                  onClick={() => changeKeys(v => ({ ...v, macro: null, binding }))}
+                >
+                  {tr('Assign to selection')}
+                </button>
+                <button onClick={() => changeKeys(v => ({ ...v, binding: null }))}>
+                  {tr('Unbind advanced key')}
+                </button>
+                <p>
+                  {tr('Assigned keys')} ·{' '}
+                  {board.keys
+                    .filter(k => p.keys[k.index].binding === binding)
+                    .map(k => k.label)
+                    .join(', ') || '—'}
+                </p>
+                {p.advanced[binding] &&
+                  advanced.keys
+                    .slice(0, advanced.type === 1 ? 4 : advanced.type === 2 ? 2 : 1)
+                    .map((v, i) => (
+                      <div key={i}>
+                        {pick(
+                          'Key',
+                          v,
+                          n =>
+                            setAdvanced({ keys: advanced.keys.map((x, j) => (i === j ? n : x)) }),
+                          true
+                        )}
+                        {advanced.type === 1 && (
+                          <>
+                            {numeric('Route', advanced.routes[i], 255, n =>
+                              setAdvanced({
+                                routes: advanced.routes.map((x, j) => (i === j ? n : x))
+                              })
+                            )}
+                            {advanced.steps.slice(i * 4, i * 4 + 4).map((s, j) => (
+                              <label key={j}>
+                                <input
+                                  type="checkbox"
+                                  checked={!!s}
+                                  onChange={() =>
+                                    setAdvanced({
+                                      steps: advanced.steps.map((x, n) =>
+                                        n === 4 * i + j ? 1 - x : x
+                                      )
+                                    })
+                                  }
+                                />
+                                {j + 1}
+                              </label>
+                            ))}
+                          </>
+                        )}
+                      </div>
+                    ))}
+                {advanced.type === 2 &&
+                  numeric('Duration', advanced.duration, 255, duration =>
+                    setAdvanced({ duration })
+                  )}
+              </>
+            )}
+            {tab === 'PRCS' && (
+              <>
+                <label>
                   <input
                     type="checkbox"
-                    checked={!!(p.locks & (1 << i))}
-                    onChange={() => edit({ locks: p.locks ^ (1 << i) })}
+                    checked={p.enabled}
+                    onChange={() => edit({ enabled: !p.enabled })}
                   />
-                  {tr('Block shortcut')} · {name}
+                  {tr('Enable PRCS')}
                 </label>
-              ))}
-              <p>{tr('Calibration, factory reset and device writes are locked.')}</p>
-            </>
-          )}
-        </section>
-      </div>
-    </main>
+                {options('Mode', pair[0], [1, 2, 3, 4], n => setPair([n, pair[1], pair[2]]))}
+                {pick('First key', pair[1], n => setPair([pair[0], n, pair[2]]))}
+                {pick('Second key', pair[2], n => setPair([pair[0], pair[1], n]))}
+                <button
+                  disabled={
+                    p.pairs.length >= 20 ||
+                    pair[1] === pair[2] ||
+                    p.pairs.some(v => v.slice(1).some(hid => pair.slice(1).includes(hid)))
+                  }
+                  onClick={() => edit({ pairs: [...p.pairs, pair] })}
+                >
+                  {tr('Add pair')}
+                </button>
+                {p.pairs.map(([mode, a, b], i) => (
+                  <button
+                    key={i}
+                    onClick={() => edit({ pairs: p.pairs.filter((_, j) => i !== j) })}
+                  >
+                    {mode} · {board.keys.find(k => k.hid === a)?.label} +{' '}
+                    {board.keys.find(k => k.hid === b)?.label} ×
+                  </button>
+                ))}
+              </>
+            )}
+            {tab === 'Lighting' && (
+              <>
+                <label>
+                  <input type="checkbox" checked={side} onChange={() => setSide(!side)} />
+                  {tr('Side lighting preview')}
+                </label>
+                {side && <p>{tr('Side lighting effects are unavailable. Preview only.')}</p>}
+                <LightEditor
+                  side={side}
+                  value={side ? p.side : p.light}
+                  onChange={v => edit(side ? { side: v } : { light: v })}
+                  tr={tr}
+                />
+                {!side && (
+                  <>
+                    {options('Color bank', bank + 1, [1, 2], n => setBank(n === 1 ? 0 : 1))}
+                    <label>
+                      {tr('Key color')}
+                      <input
+                        type="color"
+                        value={key.colors[bank]}
+                        onChange={e =>
+                          changeKeys(v => ({
+                            ...v,
+                            colors: bank
+                              ? [v.colors[0], e.target.value]
+                              : [e.target.value, v.colors[1]]
+                          }))
+                        }
+                      />
+                    </label>
+                  </>
+                )}
+              </>
+            )}
+            {tab === 'Help' && (
+              <>
+                <p>{tr('Demo settings stay in this browser. USB is disabled.')}</p>
+                <p>{tr('Calibration, factory reset and device writes are locked.')}</p>
+                <p>{tr('Custom RGB and Sync Hall run locally. Gamepad is unavailable.')}</p>
+                <a href="./">← OpenAula</a>
+              </>
+            )}
+            {tab === 'Device settings' && (
+              <>
+                <label>
+                  {tr('Polling rate')}
+                  <select value={p.rate} onChange={e => edit({ rate: Number(e.target.value) })}>
+                    {[1, 2, 4, 8].map(n => (
+                      <option key={n} value={n}>
+                        {n} kHz
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {['Win', 'Shift + Tab', 'Alt + F4', 'Alt + Tab'].map((name, i) => (
+                  <label key={name}>
+                    <input
+                      type="checkbox"
+                      checked={!!(p.locks & (1 << i))}
+                      onChange={() => edit({ locks: p.locks ^ (1 << i) })}
+                    />
+                    {tr('Block shortcut')} · {name}
+                  </label>
+                ))}
+                <p>{tr('Calibration, factory reset and device writes are locked.')}</p>
+              </>
+            )}
+          </section>
+        </div>
+      </main>
+    </div>
   );
 }

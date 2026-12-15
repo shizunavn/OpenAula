@@ -12,10 +12,12 @@ function parseBoundedInteger(raw: string, min: number, max: number): number | nu
 }
 
 export function LightEditor({
+  side,
   value,
   onChange,
   tr
 }: {
+  side: boolean;
   value: Light;
   onChange: (v: Light) => void;
   tr: (s: string) => string;
@@ -58,16 +60,22 @@ export function LightEditor({
     >
       <div>
         <label htmlFor={fieldId('mode')}>{tr('Mode')}</label>
-        <input
+        <select
           id={fieldId('mode')}
           name="mode"
-          type="number"
-          min={0}
-          max={255}
-          step={1}
           value={value.mode}
+          disabled={side}
           onChange={event => updateNumber('mode', event.target.value, 0, 255)}
-        />
+        >
+          {/* C18 returns fourteen modes. OEM app appends custom color mode 10. */}
+          {[...new Set([2, 1, 3, 9, 4, 0, 14, 15, 6, 7, 11, 12, 16, 8, 10, value.mode])].map(
+            mode => (
+              <option key={mode} value={mode}>
+                {mode === 10 ? tr('Custom colors') : tr('Effect') + ' ' + mode}
+              </option>
+            )
+          )}
+        </select>
       </div>
 
       <div>

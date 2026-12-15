@@ -1,3 +1,5 @@
+import { validateFx, type Fx } from './effects';
+import { ledOffset } from './ledMap';
 import { type OfflineBoard } from '../../keyboard/registry/models/witmod';
 import { encodeTrigger, encodeDeadband, encodeSwitches, type Trigger } from './hall';
 import { encodeLayer, encodeAdvanced, encodeMacros, encodePairs, type Macro } from './mapping';
@@ -61,8 +63,11 @@ export type KeyState = {
   fn: number;
   colors: [string, string];
   macro: number | null;
+  // Optional so existing v1 browser profiles stay readable.
+  binding?: number | null;
 };
 export type Profile = {
+  fx?: Fx;
   product: string;
   keys: Record<number, KeyState>;
   macros: (Macro | null)[];
@@ -108,6 +113,7 @@ export function defaults(board: OfflineBoard): Profile {
   };
 }
 export function preview(board: OfflineBoard, p: Profile) {
+  if (p.fx !== undefined) validateFx(p.fx);
   if (
     board.product !== p.product ||
     Object.keys(p.keys).length !== board.keys.length ||
@@ -139,6 +145,18 @@ export function preview(board: OfflineBoard, p: Profile) {
     bands.set([byte(h.top), byte(h.bottom)], i * 2);
     switches[i] = h.switchId;
     base.set([k.code === 'KeyFn' && v.base === k.hid ? 1 : 0, byte(v.base)], 4 * i);
+    if (v.binding != null) {
+      const slot = byte(v.binding);
+      if (
+        v.macro !== null ||
+        slot >= board.preview.advanced ||
+        !p.advanced[slot] ||
+        ![1, 2, 3].includes(p.advanced[slot].type)
+      )
+        throw new Error('Invalid advanced slot');
+      // OEM wmIndex 1342–1346, agreement 340–341. Base layer only.
+      base.set([23, slot, slot, 0], 4 * i);
+    }
     if (v.macro !== null) {
       if (!p.macros[byte(v.macro)]) throw new Error('Unassigned macro');
       base.set([16, k.hid, v.macro, 0], 4 * i);
@@ -147,7 +165,8 @@ export function preview(board: OfflineBoard, p: Profile) {
     colors.forEach((data, b) => {
       const c = v.colors[b];
       if (!/^#[0-9a-f]{6}$/i.test(c)) throw new Error('Color');
-      for (let j = 0; j < 3; j++) data[i * 3 + j] = parseInt(c.slice(1 + 2 * j, 3 + 2 * j), 16);
+      for (let j = 0; j < 3; j++)
+        data[ledOffset(i) + j] = parseInt(c.slice(1 + 2 * j, 3 + 2 * j), 16);
     });
   }
   return {

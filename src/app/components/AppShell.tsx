@@ -7,9 +7,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  CircleHelp,
   Gamepad2,
-  Keyboard,
   Lightbulb,
   Link2,
   ListOrdered,
@@ -21,7 +19,6 @@ import {
   Stethoscope,
   Zap
 } from 'lucide-react';
-import logo from '../../assets/openhero68-logo.png';
 import { BRAND } from '../../brand';
 import LegacyHostBanner from '../../components/LegacyHostBanner';
 import LocalServicePermissionGuide from '../../components/LocalServicePermissionGuide';
@@ -47,7 +44,7 @@ import {
 import { AdvancedKeysMenuIcon } from './AdvancedKeysMenuIcon';
 import { KeyRemapMenuIcon } from './KeyRemapMenuIcon';
 import { KeyboardMenuIcon } from './KeyboardMenuIcon';
-import { RailItem } from './RailItem';
+import { AppRail } from './AppRail';
 import { RapidTriggerMenuIcon } from './RapidTriggerMenuIcon';
 import { SidebarItem } from './SidebarItem';
 import { SwitchStemMenuIcon } from './SwitchStemMenuIcon';
@@ -261,32 +258,7 @@ export function AppShell({
     <div className={`app-shell ${compactSidebar ? 'is-sidebar-compact' : ''}`}>
       <LegacyHostBanner />
       <LocalServicePermissionGuide />
-      <aside className="rail">
-        <div className="brand-mark">
-          <img src={logo} alt={BRAND.displayName} />
-        </div>
-        <div className="rail-stack">
-          <RailItem
-            icon={<Keyboard size={22} />}
-            label={tr('Keyboard')}
-            active={activeRail === 'keyboard'}
-            onClick={() => onSelectRail('keyboard')}
-          />
-          <RailItem
-            icon={<Settings size={22} />}
-            label={tr('Settings')}
-            active={activeRail === 'settings'}
-            onClick={() => onSelectRail('settings')}
-          />
-          <RailItem
-            icon={<CircleHelp size={22} />}
-            label={tr('Help')}
-            active={activeRail === 'help'}
-            onClick={() => onSelectRail('help')}
-          />
-        </div>
-      </aside>
-
+      <AppRail activeRail={activeRail} onSelectRail={onSelectRail} />
       <aside className="sidebar">
         {showKeyboardArea ? (
           <>

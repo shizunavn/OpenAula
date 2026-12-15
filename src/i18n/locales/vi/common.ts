@@ -1,5 +1,38 @@
 // Navigation, sidebar, topbar, device connection status, and shared UI actions.
 export const VI_COMMON: Record<string, string> = {
+  Actuation: 'Điểm kích hoạt',
+  'RT down': 'RT khi nhấn',
+  'RT up': 'RT khi nhả',
+  'Unbind macro': 'Bỏ gán macro',
+  'Unbind advanced key': 'Bỏ gán phím nâng cao',
+  'Custom RGB': 'RGB tùy chỉnh',
+  'Sync Hall': 'Sync Hall',
+  Solid: 'Màu tĩnh',
+  Wave: 'Sóng màu',
+  Pressure: 'Độ nhấn',
+  'Primary color': 'Màu chính',
+  'Secondary color': 'Màu phụ',
+  'Play demo': 'Chạy mô phỏng',
+  'Manual input': 'Nhấn thủ công',
+  'Pause preview': 'Tạm dừng',
+  'Resume preview': 'Tiếp tục',
+  'Clear preview': 'Xóa trạng thái',
+  'Active keys': 'Phím kích hoạt',
+  'Simulated depth': 'Độ sâu mô phỏng',
+  'Select a key to inspect replay data. Travel units are estimated.':
+    'Chọn phím để xem dữ liệu phát lại. Hành trình chỉ là ước tính.',
+  'Click keys to hold or release them. Adjust the slider for the last key.':
+    'Bấm phím để giữ hoặc nhả. Kéo thanh trượt để chỉnh phím vừa chọn.',
+  'Replay Hall JSON': 'Phát lại file Hall JSON',
+  'Invalid Hall recording': 'File Hall không hợp lệ',
+  'Both Hall channels': 'Cả hai kênh Hall',
+  'Hall channel': 'Kênh Hall',
+  'Custom RGB and Sync Hall run locally. Gamepad is unavailable.':
+    'RGB tùy chỉnh và Sync Hall chạy trong trình duyệt. Chưa hỗ trợ tay cầm.',
+  'Custom colors': 'Màu tùy chỉnh',
+  Effect: 'Hiệu ứng',
+  'Side lighting effects are unavailable. Preview only.':
+    'Firmware chưa trả về hiệu ứng đèn cạnh. Chỉ xem trước.',
   'Lower deadband': 'Vùng chết dưới',
   'Upper deadband': 'Vùng chết trên',
   'Release threshold': 'Ngưỡng nhả',

@@ -96,3 +96,19 @@ test('discovery offers only a preview for the shared USB interface', async () =>
  for(const patch of [{productId:0},{vendorId:0},{collections:undefined},{collections:[{usagePage,usage:0},{usage,usagePage:0}]}])
    assert.equal(isWitmodCandidate({...candidate,...patch}),false);
 });
+
+test('offline base assignments persist and cannot reference missing or conflicting slots', () => {
+ for (const b of registry.offlineBoards) {
+  const p=profile.defaults(b);
+  assert.equal(profile.restore(b,JSON.stringify(p)).keys[46].binding,undefined);
+  p.keys[46].binding=3;
+  assert.throws(()=>profile.preview(b,p));
+  p.advanced[3]={type:3,keys:[46,22,23,24],steps:Array(16).fill(0),routes:[1,2,3,4],duration:20};
+  const restored=profile.restore(b,JSON.stringify(p));
+  const page=profile.preview(b,restored).base[3];
+  assert.deepEqual([...page.slice(21,25)],[23,3,3,0]);
+  p.keys[46].macro=0;
+  p.macros[0]={index:0,type:1,count:1,steps:[{hid:26,state:1,type:0,delay:0}]};
+  assert.throws(()=>profile.preview(b,p));
+ }
+});
