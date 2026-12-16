@@ -169,7 +169,7 @@ struct Device {
   }
 };
 
-std::unique_ptr<Device> openDevice() {
+std::unique_ptr<Device> openDevice(bool hpOnly = false) {
   GUID guid;
   HidD_GetHidGuid(&guid);
   auto list = SetupDiGetClassDevsW(
@@ -180,9 +180,11 @@ std::unique_ptr<Device> openDevice() {
   std::unique_ptr<Device> xsydResult;
   std::unique_ptr<Device> heroWiredResult;
   std::unique_ptr<Device> heroDongleResult;
+  std::unique_ptr<Device> hpResult;
   unsigned xsydMatches = 0;
   unsigned heroWiredMatches = 0;
   unsigned heroDongleMatches = 0;
+  unsigned hpMatches = 0;
   for (DWORD i = 0;; ++i) {
     SP_DEVICE_INTERFACE_DATA item{};
     item.cbSize = sizeof(item);
@@ -200,15 +202,17 @@ std::unique_ptr<Device> openDevice() {
     if (!SetupDiGetDeviceInterfaceDetailW(list, &item, detail, size, nullptr, nullptr)) {
       continue;
     }
+    std::wstring upperPath(detail->DevicePath);
+    for (auto& ch : upperPath) {
+      ch = std::towupper(ch);
+    }
+    if (hpOnly != hid_catalog::isHpInterfacePath(upperPath)) {
+      continue;
+    }
     auto d = std::make_unique<Device>();
-    d->h = CreateFileW(
-        detail->DevicePath,
-        GENERIC_READ | GENERIC_WRITE,
-        FILE_SHARE_READ | FILE_SHARE_WRITE,
-        nullptr,
-        OPEN_EXISTING,
-        FILE_FLAG_OVERLAPPED,
-        nullptr);
+    d->h = CreateFileW(detail->DevicePath, GENERIC_READ | GENERIC_WRITE,
+                       hpOnly ? 0 : FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
+                       FILE_FLAG_OVERLAPPED, nullptr);
     if (d->h == INVALID_HANDLE_VALUE) {
       continue;
     }
@@ -223,19 +227,19 @@ std::unique_ptr<Device> openDevice() {
         caps.InputReportByteLength >= 64 &&
         caps.OutputReportByteLength >= 64;
     const bool heroMatch =
-        hasAttrs &&
-        attrs.VendorID == 0x372e &&
+        hasAttrs && !hpOnly && attrs.VendorID == 0x372e &&
         (attrs.ProductID == 0x103e || attrs.ProductID == 0x1000 || attrs.ProductID == 0x106c) &&
-        caps.UsagePage == 0xff60 &&
-        caps.Usage == 0x61;
-    const bool xsydMatch =
-        hasAttrs &&
-        ((attrs.VendorID == 0x1ca2 && attrs.ProductID == 0x1901) ||
-         (attrs.VendorID == 0x1c4f && attrs.ProductID == 0xee88) ||
-         (attrs.VendorID == 0x3554 && attrs.ProductID == 0xfa09)) &&
-        caps.UsagePage == 0xffa0 &&
-        caps.Usage == 0x0001;
-    const bool match = heroMatch || xsydMatch;
+        caps.UsagePage == 0xff60 && caps.Usage == 0x61;
+    const bool xsydMatch = hasAttrs && !hpOnly &&
+                           ((attrs.VendorID == 0x1ca2 && attrs.ProductID == 0x1901) ||
+                            (attrs.VendorID == 0x1c4f && attrs.ProductID == 0xee88) ||
+                            (attrs.VendorID == 0x3554 && attrs.ProductID == 0xfa09)) &&
+                           caps.UsagePage == 0xffa0 && caps.Usage == 0x0001;
+    const bool hpMatch =
+        hasAttrs && hpOnly && hid_catalog::isHpVidPid(attrs.VendorID, attrs.ProductID) &&
+        caps.UsagePage == hid_catalog::HP_USAGE_PAGE && caps.Usage == hid_catalog::HP_USAGE &&
+        caps.InputReportByteLength == 65 && caps.OutputReportByteLength == 65;
+    const bool match = heroMatch || xsydMatch || hpMatch;
     d->xsyd = xsydMatch;
     if (prepared) {
       HidD_FreePreparsedData(prepared);
@@ -248,7 +252,10 @@ std::unique_ptr<Device> openDevice() {
       }
       d->input = caps.InputReportByteLength;
       d->output = caps.OutputReportByteLength;
-      if (xsydMatch) {
+      if (hpMatch) {
+        ++hpMatches;
+        hpResult = std::move(d);
+      } else if (xsydMatch) {
         ++xsydMatches;
         xsydResult = std::move(d);
       } else if (attrs.ProductID == 0x103e) {
@@ -262,7 +269,11 @@ std::unique_ptr<Device> openDevice() {
   }
   SetupDiDestroyDeviceInfoList(list);
   std::unique_ptr<Device> result;
-  if (xsydMatches == 1) {
+  if (hpOnly) {
+    if (hpMatches == 1) {
+      result = std::move(hpResult);
+    }
+  } else if (xsydMatches == 1) {
     result = std::move(xsydResult);
   } else if (xsydMatches == 0 && heroWiredMatches == 1) {
     result = std::move(heroWiredResult);
@@ -302,6 +313,31 @@ bool io(
   return !!okay;
 }
 
+bool hpExchange(Device& device, const hid_policy::HpReport& request, hid_policy::HpReport& reply) {
+  const size_t echo = hid_policy::hpExpectedEcho(request);
+  if (!echo) {
+    return false;
+  }
+  // Windows HID includes a report-ID byte even when reports are unnumbered.
+  std::vector<unsigned char> buffer(65, 0);
+  std::copy(request.begin(), request.end(), buffer.begin() + 1);
+  DWORD bytes = 0;
+  if (!io(device, buffer, true, 100, bytes) || bytes != buffer.size()) {
+    return false;
+  }
+  for (int attempt = 0; attempt < 3; ++attempt) {
+    if (!io(device, buffer, false, 100, bytes)) {
+      return false;
+    }
+    if (bytes == buffer.size() && buffer[0] == 0 &&
+        std::equal(request.begin(), request.begin() + echo, buffer.begin() + 1)) {
+      std::copy(buffer.begin() + 1, buffer.end(), reply.begin());
+      return true;
+    }
+  }
+  return false;
+}
+
 struct ProcessMetrics {
   double at = 0;
   double cpu = 0;
@@ -337,6 +373,7 @@ struct BridgeSession {
   ipc::Output& output;
   HANDLE timer = nullptr;
   std::unique_ptr<Device> device;
+  std::unique_ptr<Device> hpDevice;
   rhythm::Capture capture;
   rhythm::Engine engine;
   bool rhythmActive = false;
@@ -664,6 +701,9 @@ struct BridgeSession {
     }
     if (wasSuspended != powerSuspended.load()) {
       wasSuspended = powerSuspended.load();
+      if (wasSuspended) {
+        hpDevice.reset();
+      }
       for (auto& sample : hallScheduler.samples) {
         sample = {};
       }
@@ -1307,6 +1347,44 @@ struct BridgeSession {
   }
 
   void handleCommandLine(const std::string& line) {
+    if (line == "hp-open") {
+      hpDevice.reset();
+      if (powerSuspended.load()) {
+        emitLine("error:WIN60 SE is suspended");
+        return;
+      }
+      auto candidate = openDevice(true);
+      const hid_policy::HpReport sync{0, 1, 1};
+      hid_policy::HpReport reply{};
+      if (!candidate || !hpExchange(*candidate, sync, reply) ||
+          !hid_policy::hpVerifiedApplication(reply)) {
+        emitLine("error:WIN60 SE application interface is busy or unavailable");
+        return;
+      }
+      hpDevice = std::move(candidate);
+      emitReport(reply);
+      return;
+    }
+    if (line == "hp-close") {
+      hpDevice.reset();
+      emitLine("hp-closed");
+      return;
+    }
+    if (line.rfind("hp-request:", 0) == 0) {
+      hid_policy::HpReport request{}, reply{};
+      if (!hpDevice || !parseHexPacketBytes(line.substr(11), request) ||
+          !hid_policy::hpExpectedEcho(request)) {
+        emitLine("error:WIN60 SE request unavailable");
+        return;
+      }
+      if (!hpExchange(*hpDevice, request, reply)) {
+        hpDevice.reset();
+        emitLine("error:WIN60 SE connection ended");
+        return;
+      }
+      emitReport(reply);
+      return;
+    }
     if (line == "foreground-app") {
       emitLine("foreground-app:" + foreground::toJson(foreground::getForegroundApp()));
       return;

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useI18n } from '../i18n';
 import { translateHallError } from '../i18n/deviceErrors';
 import Hero68Preview from '../components/Hero68Preview';
@@ -12,6 +12,7 @@ const liveKeysPerGroup = 10;
 type HallStream = ReturnType<typeof useHero68HallStream>;
 type HallStreamSample = HallStream['samples'][string];
 export interface StreamPageProps {
+  backgroundControls?: ReactNode;
   model: HeroDeviceModelId;
   hallStream: HallStream;
   deviceConnected: boolean;
@@ -36,6 +37,7 @@ export interface StreamPageProps {
   hallStreamListKeyIds: string[];
 }
 function StreamPage({
+  backgroundControls,
   model,
   hallStream,
   deviceConnected,
@@ -112,6 +114,7 @@ function StreamPage({
           </button>
         </div>
       </div>
+      {backgroundControls}
 
       <section className="keyboard-stage stream-keyboard-stage">
         <Hero68Preview

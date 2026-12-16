@@ -19,10 +19,15 @@ import {
 } from './commands';
 import type { Hero68Requester } from './hero68Encoder';
 import type { ProfileSlot } from './types';
-export type RemapLayer = 0 | 1 | 2;
-export type RemapLayers = Record<RemapLayer, Record<string, number>>;
+export type RemapLayer = 0 | 1 | 2 | 3;
+export type RemapLayers = Record<0 | 1 | 2, Record<string, number>> & {
+  3?: Record<string, number>;
+};
 export const REMAP_LAYERS = [0, 1, 2] as const;
-export const REMAP_LAYER_NAMES = ['Main Layer', 'Fn Layer 1', 'Fn Layer 2'] as const;
+export const HP_REMAP_LAYERS = [0, 1, 2, 3] as const;
+export const REMAP_LAYER_NAMES = ['Main Layer', 'Fn Layer 1', 'Fn Layer 2', 'Fn Layer 3'] as const;
+export const remapLayersForModel = (model?: HeroDeviceModelId): readonly RemapLayer[] =>
+  model === 'win60Se' ? HP_REMAP_LAYERS : REMAP_LAYERS;
 export { HERO84_EXTRA_FACTORY_KEYCODES };
 export type MacroRemapMode = 'circle' | 'button' | 'repeat';
 export type MacroRemapBinding = {
@@ -134,7 +139,7 @@ export function remapDisplayLabel(
     return resolved;
   }
   if (layer !== 0) {
-    const fallbackValue = defaultRemapLayers(model ?? allRegisteredKeyIds())[layer][keyId];
+    const fallbackValue = defaultRemapLayers(model ?? allRegisteredKeyIds())[layer]?.[keyId];
     const fallback = fallbackValue !== undefined ? labels.get(fallbackValue) : undefined;
     if (fallback) {
       return fallback;
@@ -243,7 +248,8 @@ export function defaultRemapLayers(
         },
         2: {
           ...board.factoryRemapLayers[2]
-        }
+        },
+        ...(board.factoryRemapLayers[3] ? { 3: { ...board.factoryRemapLayers[3] } } : {})
       };
     }
     modelOrKeyIds = undefined;

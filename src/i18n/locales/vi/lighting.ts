@@ -279,5 +279,40 @@ export const VI_LIGHTING: Record<string, string> = {
   'Each key press launches a smooth cross-shaped row and column wave that cycles through the palette and blends additively.':
     'Mỗi lần nhấn phím phát ra sóng chữ thập dọc theo hàng và cột, xoay vòng bảng màu và hòa trộn cộng dồn mượt mà.',
   'Multi-directional color waves across all 9 directions. Add FX layers for key reactions.':
-    'Sóng màu đa hướng trên toàn bộ 9 hướng. Thêm các lớp FX để tạo phản hồi theo phím nhấn.'
+    'Sóng màu đa hướng trên toàn bộ 9 hướng. Thêm các lớp FX để tạo phản hồi theo phím nhấn.',
+  // WIN60 SE P4 onboard RGB effects (Scan and Dynamic Wave already exist above/common)
+  'Color preview': 'Xem trước màu',
+  'WIN60 SE · Custom RGB beta': 'WIN60 SE · Custom RGB beta',
+  'GIF lighting': 'Đèn GIF',
+  'Choose a GIF': 'Chọn ảnh GIF',
+  'GIF decoding is unavailable in this browser.': 'Trình duyệt này chưa hỗ trợ giải mã GIF.',
+  'Could not read this GIF.': 'Không đọc được ảnh GIF này.',
+  'Reading GIF…': 'Đang đọc ảnh GIF…',
+  'GIF keyboard preview': 'Xem trước ảnh GIF trên bàn phím',
+  'Stop GIF': 'Dừng GIF',
+  'Play GIF on keyboard': 'Phát GIF trên bàn phím',
+  'Onboard lighting returns automatically when the stream stops.':
+    'Đèn gốc sẽ tự khôi phục sau khi dừng phát.',
+  'WIN60 SE live beta requires firmware 0.1.0.1': 'WIN60 SE live beta yêu cầu firmware 0.1.0.1',
+  'Turn on onboard lighting before starting WIN60 SE Custom RGB':
+    'Bật đèn gốc trên WIN60 SE trước khi chạy Custom RGB',
+  'Preview shows approximate color and brightness.': 'Bản xem trước mô phỏng màu sắc và độ sáng.',
+  'Serene Eternity': 'Tĩnh lặng vĩnh cửu',
+  'Wind Over Wheat': 'Gió lùa đồng lúa',
+  'Spectrum Breathing': 'Nhịp thở quang phổ',
+  'Steady Spectrum': 'Quang phổ ổn định',
+  'Brook Flow': 'Dòng suối nhỏ',
+  'Rainbow Loop': 'Vòng lặp cầu vồng',
+  'Grain of Light': 'Hạt ánh sáng',
+  Downpour: 'Mưa trút',
+  Chaos: 'Hỗn mang',
+  'Dragonfly Touch': 'Chuồn chuồn chấm nước',
+  'Pinwheel Spin': 'Chong chóng xoay',
+  Tides: 'Thủy triều',
+  'Water Vortex': 'Xoáy nước',
+  'Double Vortex': 'Xoáy đôi',
+  'Color Block Slide': 'Khối màu trượt',
+  Spark: 'Tia lửa',
+  'Snow Trail': 'Dấu chân trên tuyết',
+  'Ripple Touch': 'Gợn sóng đầu ngón tay'
 };

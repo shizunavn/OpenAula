@@ -2,12 +2,12 @@ import type { PollingRate, ProfileSlot } from '../../protocol/hero68/types';
 import type { SwitchProfileId } from '../../protocol/hero68/switchProfiles';
 
 export type HeroDeviceModelId =
-  'hero68' | 'hero68Xs' | 'hero84' | 'win68HeMax' | 'win68' | 'win68He' | 'win68HeKz';
+  'hero68' | 'hero68Xs' | 'hero84' | 'win68HeMax' | 'win68' | 'win68He' | 'win68HeKz' | 'win60Se';
 
-export type ProtocolFamilyId = 'bytetech' | 'xsyd' | 'witmod';
+export type ProtocolFamilyId = 'bytetech' | 'xsyd' | 'witmod' | 'hp';
 export type AdvancedKeyModeId = 'dks' | 'mt' | 'tgl' | 'socd' | 'mpt' | 'end';
 export type RgbColorModel = 'rgb24' | 'palette7';
-export type RgbPreviewEngineId = 'bytetech-arm' | 'xsyd' | 'witmod';
+export type RgbPreviewEngineId = 'bytetech-arm' | 'xsyd' | 'witmod' | 'hp';
 export type TravelResolutionPolicy =
   /** Uses min(switch.travelMm, firmwareMaxTravelMm ?? Infinity); falls back to defaultMaxTravelMm */
   | 'switch-with-firmware-cap'
@@ -137,7 +137,7 @@ export type BoardRgbSpec = {
   maxBrightness: number;
   sideMaxBrightness?: number;
   maxSpeed: number;
-  perKeyModeId: number;
+  perKeyModeId: number | null;
   offModeId: number | null;
   keyModes: readonly BoardRgbModeSpec[];
   hasSideRgb: boolean;
@@ -180,7 +180,9 @@ export type BoardDeviceSettingsSpec = {
   supportsOsMode: boolean;
 };
 
-export type BoardRemapLayers = Record<0 | 1 | 2, Record<string, number>>;
+export type BoardRemapLayers = Record<0 | 1 | 2, Record<string, number>> & {
+  3?: Record<string, number>;
+};
 
 export type BoardDescriptor = {
   id: HeroDeviceModelId;

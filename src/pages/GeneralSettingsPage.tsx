@@ -15,6 +15,8 @@ import {
   writeWinLock
 } from '../protocol/hero68/commands';
 import type { PollingRate } from '../protocol/hero68/types';
+import { HP_SLEEP_OPTIONS } from '../protocol/hp/driver';
+import { HpCalibration } from '../components/HpCalibration';
 
 export type GeneralSettingsPageProps = {
   model: HeroDeviceModel | BoardDescriptor;
@@ -32,6 +34,11 @@ export type GeneralSettingsPageProps = {
   showAdvancedPages: boolean;
   readDeviceGeneralSettings: () => Promise<void>;
   handlePollingRateChange: (rate: PollingRate) => Promise<void>;
+  hp?: {
+    writable: boolean;
+    sleep: number | undefined;
+    onSleep: (minutes: number) => void;
+  };
   applyBooleanDeviceSetting: (
     label: string,
     value: boolean,
@@ -58,6 +65,7 @@ export function GeneralSettingsPage({
   showAdvancedPages,
   readDeviceGeneralSettings,
   handlePollingRateChange,
+  hp,
   applyBooleanDeviceSetting
 }: GeneralSettingsPageProps) {
   const tr = useT();
@@ -65,9 +73,9 @@ export function GeneralSettingsPage({
   const isWin68 = board.protocol === 'xsyd';
   const busyOrDisconnected =
     !deviceConnected || deviceSettingsState === 'reading' || deviceSettingsState === 'saving';
-  const osAndWinLockDisabled = busyOrDisconnected;
+  const osAndWinLockDisabled = busyOrDisconnected || hp?.writable === false;
   const controlsDisabled = busyOrDisconnected || isWin68;
-  const pollingDisabled = busyOrDisconnected || !board.deviceSettings.writablePollingRate;
+  const pollingDisabled = osAndWinLockDisabled || !board.deviceSettings.writablePollingRate;
 
   return (
     <div className="page settings-page general-device-settings page-enter">
@@ -96,9 +104,11 @@ export function GeneralSettingsPage({
             <div className="device-setting-copy">
               <h2>{tr('Polling Rate')}</h2>
               <p>
-                {tr(
-                  'A higher polling rate lets the keyboard report to the computer more often. Changing it makes firmware 0323 briefly reconnect over USB.'
-                )}
+                {hp
+                  ? tr('The keyboard may reconnect after a polling rate change.')
+                  : tr(
+                      'A higher polling rate lets the keyboard report to the computer more often. Changing it makes firmware 0323 briefly reconnect over USB.'
+                    )}
               </p>
               {!model.capabilities.writablePollingRate && (
                 <p className="device-setting-hint">
@@ -137,7 +147,13 @@ export function GeneralSettingsPage({
           <div className="device-setting-section">
             <div className="device-setting-copy">
               <h2>{tr('Operating System Mode')}</h2>
-              <p>{tr('Select the keyboard OS mode stored by the HERO68 firmware.')}</p>
+              <p>
+                {tr(
+                  hp
+                    ? 'Select the keyboard OS mode.'
+                    : 'Select the keyboard OS mode stored by the HERO68 firmware.'
+                )}
+              </p>
             </div>
             <div
               className="device-option-list"
@@ -209,33 +225,58 @@ export function GeneralSettingsPage({
             />
           </div>
 
-          <div className="device-setting-section toggle-setting-section">
-            <div className="device-setting-copy">
-              <h2>{tr('Hall Debounce')}</h2>
-              <p>
-                {tr(
-                  'Firmware Hall-switch debounce (feature zone 24). Leave it off for the most direct Hall response unless you specifically need filtering.'
-                )}
-              </p>
+          {hp && (
+            <div className="device-setting-section toggle-setting-section">
+              <div className="device-setting-copy">
+                <h2 id="win60-light-sleep">{tr('Lighting sleep timer')}</h2>
+              </div>
+              <select
+                aria-labelledby="win60-light-sleep"
+                value={HP_SLEEP_OPTIONS.some(minutes => minutes === hp.sleep) ? hp.sleep : ''}
+                disabled={osAndWinLockDisabled || hp.sleep === undefined}
+                onChange={event => hp.onSleep(Number(event.target.value))}
+              >
+                <option value="" disabled>
+                  —
+                </option>
+                {HP_SLEEP_OPTIONS.map(minutes => (
+                  <option key={minutes} value={minutes}>
+                    {minutes ? tr('{minutes} min', { minutes }) : tr('Never')}
+                  </option>
+                ))}
+              </select>
             </div>
-            <Toggle
-              checked={deviceHallDebounce}
-              onChange={enabled =>
-                void applyBooleanDeviceSetting(
-                  'Hall debounce',
-                  enabled,
-                  24,
-                  writeHallDebounce(enabled),
-                  readHallDebounce(),
-                  setDeviceHallDebounce
-                )
-              }
-              label={tr('Hall debounce')}
-              disabled={controlsDisabled}
-            />
-          </div>
+          )}
+          {hp && <HpCalibration writable={!osAndWinLockDisabled} />}
+          {!hp && (
+            <div className="device-setting-section toggle-setting-section">
+              <div className="device-setting-copy">
+                <h2>{tr('Hall Debounce')}</h2>
+                <p>
+                  {tr(
+                    'Firmware Hall-switch debounce (feature zone 24). Leave it off for the most direct Hall response unless you specifically need filtering.'
+                  )}
+                </p>
+              </div>
+              <Toggle
+                checked={deviceHallDebounce}
+                onChange={enabled =>
+                  void applyBooleanDeviceSetting(
+                    'Hall debounce',
+                    enabled,
+                    24,
+                    writeHallDebounce(enabled),
+                    readHallDebounce(),
+                    setDeviceHallDebounce
+                  )
+                }
+                label={tr('Hall debounce')}
+                disabled={controlsDisabled}
+              />
+            </div>
+          )}
 
-          {showAdvancedPages && (
+          {!hp && showAdvancedPages && (
             <div className="device-setting-section toggle-setting-section advanced-device-setting">
               <div className="device-setting-copy">
                 <h2>
@@ -268,9 +309,13 @@ export function GeneralSettingsPage({
 
         <div className={`device-settings-read-status is-${deviceSettingsState}`}>
           {!deviceConnected
-            ? tr('Connect HERO68 to read device settings.')
+            ? tr(
+                hp
+                  ? 'Connect WIN60 SE to read device settings.'
+                  : 'Connect HERO68 to read device settings.'
+              )
             : deviceSettingsState === 'reading'
-              ? tr('Reading settings from HERO68…')
+              ? tr(hp ? 'Reading keyboard settings…' : 'Reading settings from HERO68…')
               : deviceSettingsState === 'saving'
                 ? tr('Applying and verifying setting…')
                 : deviceSettingsState === 'error'

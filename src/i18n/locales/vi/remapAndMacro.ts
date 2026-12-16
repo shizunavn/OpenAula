@@ -146,6 +146,11 @@ export const VI_REMAP_AND_MACRO: Record<string, string> = {
   'Verified capture layout for WIN 68 HE MAX.':
     'Layout đã xác minh bằng capture trên WIN 68 HE MAX.',
   'Other SOCD modes (mode 1–3)': 'Các chế độ SOCD khác (mode 1–3)',
+  'Advanced key verified on keyboard': 'Đã xác nhận phím nâng cao trên bàn phím',
+  'SOCD mode': 'Chế độ SOCD',
+  'Mode {id}': 'Chế độ {id}',
+  'Tap at point {count}': 'Nhấn nhanh tại điểm {count}',
+  'Hold through segment {count}': 'Giữ qua đoạn {count}',
   'Unverified — no USB capture with non-zero type/mode/delay yet.':
     'Chưa xác minh — chưa có capture USB cho các giá trị khác 0.',
   'Rappy Snappy (RS)': 'Rappy Snappy (RS)',

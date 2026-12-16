@@ -34,7 +34,14 @@ export function RgbToolbarSlot({
 }
 type RgbWorkspaceProps = { children: ReactNode } & (
   | { localPreview: true }
-  | { localPreview?: false; tab: Tab; onTab: (tab: Tab) => void; disabled: boolean; output: Tab }
+  | {
+      localPreview?: false;
+      tab: Tab;
+      onTab: (tab: Tab) => void;
+      disabled: boolean;
+      output: Tab;
+      showRhythm?: boolean;
+    }
 );
 
 export function RgbWorkspace(props: RgbWorkspaceProps) {
@@ -81,17 +88,19 @@ export function RgbWorkspace(props: RgbWorkspaceProps) {
                   ['custom', 'Custom Effects'],
                   ['rhythm', 'Rhythm Sync']
                 ] as const
-              ).map(([id, name]) => (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={props.tab === id}
-                  disabled={props.disabled}
-                  onClick={() => props.onTab(id)}
-                >
-                  {tr(name)}
-                </button>
-              ))}
+              )
+                .filter(([id]) => id !== 'rhythm' || props.showRhythm !== false)
+                .map(([id, name]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={props.tab === id}
+                    disabled={props.disabled}
+                    onClick={() => props.onTab(id)}
+                  >
+                    {tr(name)}
+                  </button>
+                ))}
             </div>
           )}
           <div className="rgb-toolbar-output">

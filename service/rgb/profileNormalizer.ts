@@ -32,24 +32,24 @@ function normalizeZone(input: Partial<RgbZone> | undefined, fallback: RgbZone): 
   };
 }
 
-export function normalizeProfile(input: unknown): RgbProfile {
+export function normalizeProfile(input: unknown, keyIds: readonly string[] = HERO68_KEY_IDS): RgbProfile {
   if (!input || typeof input !== 'object') {
     throw Error('Expected RGB profile');
   }
   const value = input as RgbProfile;
-  const profile = defaultRgb();
+  const profile = defaultRgb(keyIds);
   if (value.custom?.version !== 1 || !value.custom.base || !Array.isArray(value.custom.layers)) {
     throw Error('Missing custom RGB configuration');
   }
   profile.keys = normalizeZone(value.keys, profile.keys);
-  for (const id of HERO68_KEY_IDS) {
+  for (const id of keyIds) {
     const color = value.colors?.[id];
     if (!Array.isArray(color) || color.length !== 3 || color.some(c => !Number.isInteger(c) || c < 0 || c > 255)) {
       throw Error(`Invalid color for ${id}`);
     }
     profile.colors[id] = [...color];
   }
-  profile.custom = restoreCustomRgb(value.custom, profile);
+  profile.custom = restoreCustomRgb(value.custom, profile, keyIds);
   // Side LEDs keep their onboard effect. CMD08 only addresses the main keys.
   profile.side.mode = 0;
   return profile;

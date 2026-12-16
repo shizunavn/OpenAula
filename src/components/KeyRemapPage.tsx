@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
+import { DeviceModelContext } from '../app/DeviceModelContext';
 import { Copy, Keyboard, ListOrdered, MoreVertical, RotateCcw } from 'lucide-react';
 import FeatureHelp from './FeatureHelp';
 import {
@@ -18,7 +19,7 @@ import {
   encodeMacroRemap,
   REMAP_CATEGORIES,
   REMAP_LAYER_NAMES,
-  REMAP_LAYERS,
+  remapLayersForModel,
   remapDisplayLabel,
   remapPreviewPresentation,
   type MacroRemapMode,
@@ -140,6 +141,8 @@ export default function KeyRemapPage({
   onCopyLayer
 }: Props) {
   const { tr } = useI18n();
+  const model = useContext(DeviceModelContext);
+  const supportedLayers = remapLayersForModel(model);
   const [layer, setLayer] = useState<RemapLayer>(0);
   const [keyId, setKeyId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -185,7 +188,7 @@ export default function KeyRemapPage({
   const presetHighlights = useMemo(
     () =>
       hoveredPreset
-        ? remapPresetDifferences(hoveredPreset, layer, layers[layer])
+        ? remapPresetDifferences(hoveredPreset, layer, layers[layer] ?? {})
         : new Set<string>(),
     [hoveredPreset, layer, layers]
   );
@@ -196,10 +199,11 @@ export default function KeyRemapPage({
             ...layers[layer],
             ...remapPreset(hoveredPreset, layer)
           }
-        : layers[layer],
+        : (layers[layer] ?? {}),
     [hoveredPreset, layer, layers]
   );
-  const selectedValue = keyId ? layers[layer][keyId] : undefined;
+  const selectedValue = keyId ? layers[layer]?.[keyId] : undefined;
+  const factoryValue = keyId ? factoryLayers[layer]?.[keyId] : undefined;
   const selectedMacro = decodeMacroRemap(selectedValue);
   function changeMacroMode(mode: MacroRemapMode) {
     setMacroMode(mode);
@@ -324,7 +328,7 @@ export default function KeyRemapPage({
     const applied = remapPreset(id, layer);
     setPresetUndo({
       layer,
-      keys: Object.fromEntries(Object.keys(applied).map(key => [key, layers[layer][key]])),
+      keys: Object.fromEntries(Object.keys(applied).map(key => [key, layers[layer]?.[key] ?? 0])),
       applied
     });
     for (const [key, value] of Object.entries(applied)) {
@@ -357,7 +361,7 @@ export default function KeyRemapPage({
             />
           </h2>
           <div role="group" aria-label={tr('Keyboard layer')}>
-            {REMAP_LAYERS.map(id => (
+            {supportedLayers.map(id => (
               <div className="remap-layer-row" key={id}>
                 <button
                   disabled={busy}
@@ -405,11 +409,14 @@ export default function KeyRemapPage({
                       disabled={busy}
                       onClick={() => {
                         setLayer(id);
-                        const applied = remapPreset('default', id);
+                        const applied =
+                          model === 'win60Se'
+                            ? (factoryLayers[id] ?? {})
+                            : remapPreset('default', id);
                         setPresetUndo({
                           layer: id,
                           keys: Object.fromEntries(
-                            Object.keys(applied).map(key => [key, layers[id][key]])
+                            Object.keys(applied).map(key => [key, layers[id]?.[key] ?? 0])
                           ),
                           applied
                         });
@@ -505,11 +512,11 @@ export default function KeyRemapPage({
             <button
               className="ghost-button"
               disabled={
-                !keyId ||
-                busy ||
-                (keyId !== null && layers[layer][keyId] === factoryLayers[layer][keyId])
+                !keyId || busy || factoryValue === undefined || selectedValue === factoryValue
               }
-              onClick={() => keyId && onAssign(layer, keyId, factoryLayers[layer][keyId])}
+              onClick={() =>
+                keyId && factoryValue !== undefined && onAssign(layer, keyId, factoryValue)
+              }
             >
               <RotateCcw size={14} />
               {tr('Restore key')}
@@ -550,7 +557,7 @@ export default function KeyRemapPage({
                         const label = action.label.replace(/\b[a-z]/g, letter =>
                           letter.toUpperCase()
                         );
-                        const className = `remap-function-button ${!keyId ? 'needs-key' : ''} ${keyId && layers[layer][keyId] === action.value ? 'is-active' : ''}`;
+                        const className = `remap-function-button ${!keyId ? 'needs-key' : ''} ${keyId && selectedValue === action.value ? 'is-active' : ''}`;
                         const assign = () => {
                           if (keyId) {
                             onAssign(layer, keyId, action.value);

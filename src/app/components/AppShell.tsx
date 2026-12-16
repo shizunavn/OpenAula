@@ -147,6 +147,7 @@ export function AppShell({
 }: AppShellProps) {
   const tr = useT();
   const supportsGamepad = getBoard(deviceModel).capabilities.maxGamepadBindings > 0;
+  const isHp = getBoard(deviceModel).protocol === 'hp';
   const { autoProfile, hasBgService, isServiceOutdated, requiredServiceVersion } = useBgService();
   const [profileOpen, setProfileOpen] = useState(false);
   const [editingProfile, setEditingProfile] = useState<WootProfileMetadata | null>(null);
@@ -239,11 +240,12 @@ export function AppShell({
   }, [showAdvancedPages, supportsGamepad, tr]);
 
   const keyboardSettingsItems = useMemo(
-    () => [
-      { id: 'general', label: tr('General Settings'), icon: <KeyboardMenuIcon /> },
-      { id: 'switches', label: tr('Switch Selector'), icon: <SwitchStemMenuIcon /> }
-    ],
-    [tr]
+    () =>
+      [
+        { id: 'general', label: tr('General Settings'), icon: <KeyboardMenuIcon /> },
+        { id: 'switches', label: tr('Switch Selector'), icon: <SwitchStemMenuIcon /> }
+      ].filter(item => !isHp || item.id !== 'switches'),
+    [isHp, tr]
   );
 
   const uiSettingsItems = useMemo(

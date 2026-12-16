@@ -5,6 +5,7 @@ import type { RhythmConfiguration } from '../keyboard/rhythm';
 import { serviceHealth } from './serviceHealth';
 import type { HeroDeviceModelId } from '../keyboard/registry/types';
 export type RgbServiceStatus = {
+  supportsWin60Se?: boolean;
   deviceModel?: HeroDeviceModelId;
   supportsFullUpdate?: boolean;
   coreVersion?: string;
@@ -79,7 +80,8 @@ export type RgbServiceHallRecord = {
   adc: number;
   pressed: boolean;
 };
-const endpoint = 'http://127.0.0.1:16868';
+export const RGB_SERVICE_ENDPOINT = 'http://127.0.0.1:16868';
+const endpoint = RGB_SERVICE_ENDPOINT;
 const availability = new Set<(online: boolean) => void>();
 let online: boolean | undefined;
 const health = serviceHealth();

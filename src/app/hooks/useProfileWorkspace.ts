@@ -485,7 +485,7 @@ export function useProfileWorkspace({ persistedState, modelKeyIds }: UseProfileW
   }
 
   function assignRemap(layer: RemapLayer, keyId: string, value: number) {
-    if (profileBusyRef.current || remapLayers[layer][keyId] === value) {
+    if (profileBusyRef.current || remapLayers[layer]?.[keyId] === value) {
       return;
     }
     setRemapLayers(previous => ({
@@ -497,7 +497,7 @@ export function useProfileWorkspace({ persistedState, modelKeyIds }: UseProfileW
     }));
     setDirtyRemaps(previous => {
       const next = new Set(previous);
-      if (remapBaselineRef.current[layer][keyId] === value) {
+      if (remapBaselineRef.current[layer]?.[keyId] === value) {
         next.delete(`${layer}:${keyId}`);
       } else {
         next.add(`${layer}:${keyId}`);
@@ -511,7 +511,7 @@ export function useProfileWorkspace({ persistedState, modelKeyIds }: UseProfileW
       return;
     }
     const keys = modelKeyIds.filter(
-      keyId => remapLayers[source][keyId] !== remapLayers[target][keyId]
+      keyId => remapLayers[source]?.[keyId] !== remapLayers[target]?.[keyId]
     );
     setRemapLayers(previous => ({
       ...previous,
@@ -522,7 +522,7 @@ export function useProfileWorkspace({ persistedState, modelKeyIds }: UseProfileW
     setDirtyRemaps(previous => {
       const next = new Set(previous);
       for (const keyId of keys) {
-        if (remapBaselineRef.current[target][keyId] === remapLayers[source][keyId]) {
+        if (remapBaselineRef.current[target]?.[keyId] === remapLayers[source]?.[keyId]) {
           next.delete(`${target}:${keyId}`);
         } else {
           next.add(`${target}:${keyId}`);

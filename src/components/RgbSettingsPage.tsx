@@ -7,6 +7,7 @@ import { RgbEffectLibraryPanel } from './rgb/RgbEffectLibraryPanel';
 import { RgbParametersCard } from './rgb/RgbParametersCard';
 import { RgbTachyonPausedView } from './rgb/RgbTachyonPausedView';
 import { WitmodRgbSettings } from './rgb/WitmodRgbSettings';
+import { HpRgbWorkspace } from './rgb/HpRgbWorkspace';
 import RgbKeyPaintTools from './RgbKeyPaintTools';
 import { RgbPreviewPanel, RgbToolbarSlot, RgbWorkspace } from './RgbWorkspace';
 import { UndoRedoButtons, useUndoRedoState } from '../app/components/UndoRedoButtons';
@@ -90,6 +91,9 @@ export default function RgbSettingsPage(props: RgbSettingsProps) {
   const board = getBoard(props.model ?? model);
   if (board.rgb.previewEngine === 'witmod') {
     return <WitmodOnboardPage key={`${board.id}:${props.slot ?? 0}`} board={board} {...props} />;
+  }
+  if (board.rgb.previewEngine === 'hp') {
+    return <HpRgbWorkspace key={`${board.id}:${props.slot ?? 0}`} {...props} />;
   }
   if (tachyon) {
     return <RgbTachyonPausedView />;

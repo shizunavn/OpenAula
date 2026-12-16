@@ -10,6 +10,7 @@ type CustomRgbToolbarProps = {
   demo: boolean;
   disabled: boolean;
   locked: boolean;
+  directWritable?: boolean;
   playback: ReturnType<typeof useCustomRgbPlayback>;
   previewError: string | null;
   canUndo: boolean;
@@ -28,6 +29,7 @@ export function CustomRgbToolbar({
   demo,
   disabled,
   locked,
+  directWritable,
   playback,
   previewError,
   canUndo,
@@ -79,7 +81,7 @@ export function CustomRgbToolbar({
         {!applied && (
           <button
             className="apply-button"
-            disabled={disabled || (!isWin68 && (checking || locked))}
+            disabled={disabled || directWritable === false || (!isWin68 && (checking || locked))}
             onClick={onStartCustom}
           >
             <Play size={15} />
@@ -90,7 +92,7 @@ export function CustomRgbToolbar({
                 : tr('Start Custom')}
           </button>
         )}
-        {(status?.enabled || (isWin68 && applied)) && (
+        {(status?.enabled || ((isWin68 || directWritable !== undefined) && applied)) && (
           <button
             className="secondary-button"
             title={tr('Return to onboard')}

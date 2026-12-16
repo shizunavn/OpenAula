@@ -9,6 +9,18 @@ constexpr USHORT BYTETECH_VENDOR_ID = 0x372E;
 constexpr USHORT BYTETECH_PRODUCT_IDS[] = {0x103E, 0x1000, 0x106C};
 constexpr USHORT BYTETECH_USAGE_PAGE = 0xFF60;
 constexpr USHORT BYTETECH_USAGE = 0x0061;
+constexpr USHORT HP_VENDOR_ID = 0x38A6;
+constexpr USHORT HP_PRODUCT_ID = 0x291A;
+constexpr USHORT HP_USAGE_PAGE = 0xFF00;
+constexpr USHORT HP_USAGE = 0x0001;
+
+inline bool isHpVidPid(USHORT vid, USHORT pid) {
+  return vid == HP_VENDOR_ID && pid == HP_PRODUCT_ID;
+}
+
+inline bool isHpInterfacePath(const std::wstring& upperName) {
+  return upperName.find(L"VID_38A6&PID_291A") != std::wstring::npos;
+}
 
 struct UsbVidPid {
   USHORT vid;

@@ -21,6 +21,7 @@ import {
 } from '../../protocol/driver';
 import { useSlotHistory } from './useSlotHistory';
 import { makeKeyDeviceSettings } from '../../protocol/deviceBridge';
+import { getHpBackgroundSnapshot, stopHpBackground } from '../../protocol/hp/backgroundClient';
 import { gamepadService } from '../../protocol/gamepadService';
 import { mergeAdvanced, type AdvancedBinding } from '../../protocol/hero68/advanced';
 import { hero68HallStream, type Hero68HallStreamState } from '../../protocol/hero68/hallStream';
@@ -28,7 +29,7 @@ import type { HydratedKeySettings } from '../../protocol/hero68/hero68Encoder';
 import {
   defaultRemapLayers,
   isMacroRemapValue,
-  REMAP_LAYERS,
+  remapLayersForModel,
   type RemapLayer,
   type RemapLayers
 } from '../../protocol/hero68/remap';
@@ -335,8 +336,8 @@ export function useDeviceSyncController({
     };
   }
 
-  function localDraftKey(slot: ProfileSlot) {
-    return deviceModel + ':' + slot;
+  function localDraftKey(slot: ProfileSlot, model = deviceModel) {
+    return model + ':' + slot;
   }
 
   function restoreProfileDraft(draft?: ProfileDraft, keyIds: readonly string[] = modelKeyIds) {
@@ -517,7 +518,7 @@ export function useDeviceSyncController({
           await hydrateConnectedDevice();
           return;
         }
-        const connectedDriver = await autoConnectAnyProtocol();
+        const connectedDriver = await autoConnectAnyProtocol(getBoard(deviceModel).protocol);
         if (connectedDriver) {
           await hydrateConnectedDevice();
         }
@@ -568,6 +569,18 @@ export function useDeviceSyncController({
       await handleReadFromDevice(activeSlot, undefined, targetModel);
       return;
     }
+    if (activeDriver.family === 'hp') {
+      const previous =
+        targetModel === deviceModel && activeSlot === profileSlot
+          ? currentProfileDraft()
+          : localDrafts.current.get(localDraftKey(activeSlot, targetModel));
+      const draft = previous ? { ...previous, dirtyKeys: [] } : undefined;
+      restoreProfileDraft(draft, heroLayout(targetModel).keyIds);
+      setProfileSlot(activeSlot);
+      await handleReadFromDevice(activeSlot, draft, targetModel);
+      await readDeviceGeneralSettings();
+      return;
+    }
     setProfileDrafts(previous => ({
       ...previous,
       [profileSlot]: currentProfileDraft()
@@ -608,7 +621,16 @@ export function useDeviceSyncController({
       } else {
         const preferredDriver = getProtocolDriver(getBoard(deviceModel).protocol);
         const xsydDriver = getProtocolDriver('xsyd');
-        if (preferredDriver.family === 'xsyd' || (await xsydDriver.hasAuthorizedDevice())) {
+        if (preferredDriver.family === 'hp') {
+          if (getHpBackgroundSnapshot().owner === 'service') {
+            if (!(await stopHpBackground())) {
+              throw new Error('WIN60 SE service could not release the device');
+            }
+            await preferredDriver.connect(false);
+          } else {
+            await preferredDriver.connect(true);
+          }
+        } else if (preferredDriver.family === 'xsyd' || (await xsydDriver.hasAuthorizedDevice())) {
           await xsydDriver.connect(true);
         } else {
           try {
@@ -644,9 +666,13 @@ export function useDeviceSyncController({
         draft ??
           (isLocalModel(targetModel)
             ? undefined
-            : slot === profileSlot
-              ? currentProfileDraft()
-              : profileDrafts[slot]),
+            : getBoard(targetModel).protocol === 'hp'
+              ? targetModel === deviceModel && slot === profileSlot
+                ? currentProfileDraft()
+                : localDrafts.current.get(localDraftKey(slot, targetModel))
+              : slot === profileSlot
+                ? currentProfileDraft()
+                : profileDrafts[slot]),
         targetModel
       );
     } finally {
@@ -681,6 +707,7 @@ export function useDeviceSyncController({
       selectDeviceModel(targetModel);
     }
     const activeKeyIds = heroLayout(targetModel).keyIds;
+    const hpSnapshot = activeDriver.family === 'hp' ? activeDriver.getSnapshot() : null;
     try {
       return await withHallStreamPaused(activeDriver, activeKeyIds, async () => {
         if (!activeDriver.pausesHallStreamDuringProfileIo) {
@@ -692,6 +719,22 @@ export function useDeviceSyncController({
           rgb: draft?.rgb,
           rgbDirty: draft?.rgbDirty
         });
+        const names: Partial<Record<ProfileSlot, string>> = {};
+        if (activeDriver.readProfileName) {
+          for (const nameSlot of getBoard(targetModel).profiles.slots) {
+            try {
+              names[nameSlot] =
+                (await activeDriver.readProfileName(nameSlot)) ?? `Onboard Profile ${nameSlot}`;
+            } catch {} /* performance/remap reads remain authoritative */
+          }
+        }
+        if (
+          hpSnapshot &&
+          (activeDriver.getSnapshot() !== hpSnapshot ||
+            (await activeDriver.readProfileSlot()) !== slot)
+        ) {
+          throw new Error('WIN60 SE profile or connection changed while reading');
+        }
         if (activeDriver.readAdvancedBindings) {
           setAdvancedHydratedSlot(null);
           try {
@@ -717,26 +760,18 @@ export function useDeviceSyncController({
         setRgbHydratedSlot(slot);
         remapBaselineRef.current = structuredClone(mappings);
         if (activeDriver.readProfileName) {
-          const names: Partial<Record<ProfileSlot, string>> = {};
-          for (const nameSlot of REMAP_LAYERS) {
-            try {
-              names[nameSlot] =
-                (await activeDriver.readProfileName(nameSlot)) ?? `Onboard Profile ${nameSlot}`;
-            } catch {} /* performance/remap reads remain authoritative */
-          }
           setProfileNames(previous => ({
             ...previous,
             ...names
           }));
         }
         applyHydratedPerformance(hydrated, draft);
-        for (const layer of REMAP_LAYERS) {
+        for (const layer of remapLayersForModel(targetModel)) {
+          const mapping = (mappings[layer] ??= {});
           for (const keyId of activeKeyIds) {
-            if (
-              draft?.dirtyRemaps?.includes(`${layer}:${keyId}`) &&
-              draft.remapLayers?.[layer][keyId] !== undefined
-            ) {
-              mappings[layer][keyId] = draft.remapLayers[layer][keyId];
+            const draftValue = draft?.remapLayers?.[layer]?.[keyId];
+            if (draft?.dirtyRemaps?.includes(`${layer}:${keyId}`) && draftValue !== undefined) {
+              mapping[keyId] = draftValue;
             }
           }
         }
@@ -787,6 +822,26 @@ export function useDeviceSyncController({
       return;
     }
     const activeDriver = getActiveConnectedDriver();
+    if (activeDriver?.family === 'hp') {
+      profileBusyRef.current = true;
+      setProfileBusy(true);
+      try {
+        await activeDriver.selectProfile(slot);
+      } catch (error) {
+        setDeviceActionError(error instanceof Error ? error.message : String(error));
+        return;
+      } finally {
+        profileBusyRef.current = false;
+        setProfileBusy(false);
+      }
+      localDrafts.current.set(localDraftKey(profileSlot), currentProfileDraft());
+      const savedDraft = localDrafts.current.get(localDraftKey(slot));
+      restoreProfileDraft(savedDraft);
+      setProfileSlot(slot);
+      setLoadedProfileSlot(null);
+      await handleReadFromDevice(slot, savedDraft ?? {}, deviceModel);
+      return;
+    }
     if (activeDriver?.viaService) {
       await gamepadService.profile(slot).catch(e => setDeviceActionError(String(e)));
     }
@@ -864,12 +919,13 @@ export function useDeviceSyncController({
     const previousDraft = structuredClone(currentProfileDraft());
     restorePerformanceFromDraft(undefined, modelKeyIds);
     setDirtyKeys(new Set(modelKeyIds));
-    const factoryRemap = defaultRemapLayers(modelKeyIds);
+    const factoryRemap = defaultRemapLayers(deviceModel);
     setRemapLayers(factoryRemap);
     const nextDirtyRemaps = new Set<string>();
-    for (const layer of REMAP_LAYERS) {
+    for (const layer of remapLayersForModel(deviceModel)) {
       for (const keyId of modelKeyIds) {
-        if (remapBaselineRef.current[layer]?.[keyId] !== factoryRemap[layer]?.[keyId]) {
+        const value = factoryRemap[layer]?.[keyId];
+        if (value !== undefined && remapBaselineRef.current[layer]?.[keyId] !== value) {
           nextDirtyRemaps.add(`${layer}:${keyId}`);
         }
       }
@@ -990,8 +1046,8 @@ export function useDeviceSyncController({
             const remapLayer = Number(layerText) as RemapLayer;
             return isMacroRemapValue(remapLayers[remapLayer]?.[keyId]);
           });
-          if (hasMacroRemap && activeDriver.syncMacroLibrary) {
-            const macroLibrary = loadMacroLibrary();
+          const macroLibrary = hasMacroRemap ? loadMacroLibrary() : undefined;
+          if (macroLibrary && activeDriver.syncMacroLibrary) {
             if (!macroLibrary.length) {
               throw new Error(
                 'This mapping references a macro, but the local macro library is empty.'
@@ -1004,7 +1060,8 @@ export function useDeviceSyncController({
             remapLayers,
             dirtyRemaps,
             modelKeyIds,
-            deviceModel
+            deviceModel,
+            macroLibrary
           );
         }
         if (advancedPending) {
@@ -1028,7 +1085,7 @@ export function useDeviceSyncController({
             model: deviceModel,
             onBaselineUpdate: setRgbBaseline
           });
-          if (activeDriver.family === 'xsyd') {
+          if (activeDriver.family === 'xsyd' || activeDriver.family === 'hp') {
             setRgb(savedRgb);
           }
         }

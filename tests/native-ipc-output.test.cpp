@@ -5,7 +5,28 @@
 #include <future>
 #include <iostream>
 
+#include "../service/native/hid_packet_policy.h"
+
 int main(){
+  using hid_policy::HpReport;
+  assert(hid_policy::hpExpectedEcho(HpReport{0, 1, 1}) == 3);
+  assert(hid_policy::hpExpectedEcho(HpReport{0, 4, 8, 4, 255, 0}) == 6);
+  assert(hid_policy::hpExpectedEcho(HpReport{0, 4, 8, 5, 255, 0}) == 0);
+  assert(hid_policy::hpExpectedEcho(HpReport{0, 4, 3, 0, 0, 1}) == 0);
+  assert(hid_policy::hpExpectedEcho(HpReport{0, 6, 2, 0, 1, 1}) == 0);
+  assert(hid_policy::hpExpectedEcho(HpReport{0, 1, 3, 0, 1}) == 0);
+  assert(hid_policy::hpExpectedEcho(HpReport{0, 2, 1}) == 0);
+  assert(hid_policy::hpExpectedEcho(HpReport{0, 6, 6, 0, 1, 4, 4, 255, 255, 255}) == 4);
+  assert(hid_policy::hpExpectedEcho(HpReport{0, 6, 6, 0, 1, 4, 5}) == 0);
+  auto identity = HpReport{0, 1, 1, 2, 4, 1, 4, 64};
+  identity[43] = 1;
+  identity[45] = 1;
+  identity[47] = 1;
+  identity[49] = 5;
+  identity[50] = 14;
+  assert(hid_policy::hpVerifiedApplication(identity));
+  identity[43] = 0;
+  assert(!hid_policy::hpVerifiedApplication(identity));
   ipc::OutputQueue queue;std::string value;
   queue.latest(ipc::Channel::CustomTick,"tick-old");queue.latest(ipc::Channel::CustomTick,"tick-new");
   queue.latest(ipc::Channel::Hall,"all-latest-key-samples");

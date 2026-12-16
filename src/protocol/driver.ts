@@ -54,6 +54,7 @@ import {
 } from './xsyd/rgb';
 import { xsydDeviceManager } from './xsyd/webhid';
 import { witmodLocalDriver } from './witmod/localDriver';
+import { hpDriver } from './hp/driver';
 
 export type SaveConfigurationOutcome = {
   mode: 'sent';
@@ -118,7 +119,8 @@ export interface KeyboardProtocolDriver {
     layers: RemapLayers,
     dirtyRemaps: ReadonlySet<string>,
     keyIds?: readonly string[],
-    model?: HeroDeviceModelId
+    model?: HeroDeviceModelId,
+    macros?: readonly MacroDefinition[]
   ): Promise<void>;
   readAdvancedBindings?(model?: HeroDeviceModelId): Promise<AdvancedBinding[]>;
   saveAdvancedBindings(
@@ -382,6 +384,7 @@ registerProtocolDriver(bytetechDriver);
 registerProtocolDriver(xsydDriver);
 // Local-only profile store: never connected, never auto-connected.
 registerProtocolDriver(witmodLocalDriver);
+registerProtocolDriver(hpDriver);
 
 export const PROTOCOL_REGISTRY: ReadonlyMap<ProtocolFamilyId, KeyboardProtocolDriver> = DRIVERS;
 
@@ -414,11 +417,27 @@ export async function disconnectAllProtocols(): Promise<void> {
   }
 }
 
-export async function autoConnectAnyProtocol(): Promise<KeyboardProtocolDriver | null> {
+export async function autoConnectAnyProtocol(
+  preferred?: ProtocolFamilyId
+): Promise<KeyboardProtocolDriver | null> {
+  if (
+    preferred === 'hp' &&
+    (await hpDriver.hasAuthorizedDevice()) &&
+    (await hpDriver.connect(false))
+  ) {
+    return hpDriver;
+  }
   if (await xsydDriver.hasAuthorizedDevice()) {
     if (await xsydDriver.connect(false)) {
       return xsydDriver;
     }
+  }
+  if (
+    preferred !== 'hp' &&
+    (await hpDriver.hasAuthorizedDevice()) &&
+    (await hpDriver.connect(false))
+  ) {
+    return hpDriver;
   }
   if (await bytetechDriver.connect(false)) {
     return bytetechDriver;

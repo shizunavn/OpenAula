@@ -171,7 +171,10 @@ export function assertBoardDescriptorValid(board: BoardDescriptor): void {
       `Board "${board.id}" rgb.sideLedCount disagrees with capabilities.sideLedCount`
     );
   }
-  if (!board.rgb.keyModes.some(mode => mode.id === board.rgb.perKeyModeId)) {
+  if (
+    board.rgb.perKeyModeId !== null &&
+    !board.rgb.keyModes.some(mode => mode.id === board.rgb.perKeyModeId)
+  ) {
     throw new Error(
       `Board "${board.id}" rgb.perKeyModeId (${board.rgb.perKeyModeId}) is not in rgb.keyModes`
     );

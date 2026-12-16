@@ -44,6 +44,7 @@ import {
 import type { useCustomRgbPlayback } from './useCustomRgbPlayback';
 import type { SavedRgbPresetItem } from './RgbSettingsPage';
 import { useI18n } from '../i18n';
+import { hpLiveStreams } from '../protocol/hp/live';
 const hex = (color: RgbColor) => '#' + color.map(c => c.toString(16).padStart(2, '0')).join('');
 const rgb = (value: string): RgbColor =>
   [1, 3, 5].map(i => parseInt(value.slice(i, i + 2), 16)) as RgbColor;
@@ -77,6 +78,7 @@ type Props = {
   onUndo?: () => void;
   onRedo?: () => void;
   enableUndoShortcuts?: boolean;
+  hpDirect?: { writable: boolean };
 };
 export default function CustomRgbEditor({
   value,
@@ -96,7 +98,8 @@ export default function CustomRgbEditor({
   canRedo = false,
   onUndo,
   onRedo,
-  enableUndoShortcuts = false
+  enableUndoShortcuts = false,
+  hpDirect
 }: Props) {
   const { tr } = useI18n();
   const model = useContext(DeviceModelContext);
@@ -129,7 +132,8 @@ export default function CustomRgbEditor({
     playback.demo(enabled);
     setDemo(enabled);
   }
-  const locked = !isWin68 && !demo && (checking || !status);
+  const locked = !hpDirect && !isWin68 && !demo && (checking || !status);
+  const direct = hpDirect !== undefined;
   const paused = !visible || locked;
   const live = applied && !demo;
   const disabled = busy || playback.busy;
@@ -445,6 +449,10 @@ export default function CustomRgbEditor({
     }
   }, [visible, live, sampleSignature]);
   useEffect(() => {
+    if (direct) {
+      setSynced(live);
+      return;
+    }
     if (isWin68) {
       setSynced(Boolean(live && xsydConnected));
       if (!live || !visible) {
@@ -494,9 +502,9 @@ export default function CustomRgbEditor({
       disposed = true;
       close();
     };
-  }, [live, session, visible, isWin68, xsydConnected]);
+  }, [live, session, visible, isWin68, xsydConnected, direct]);
   useEffect(() => {
-    if (paused || live) {
+    if (paused || (live && !direct)) {
       return;
     }
     const engine =
@@ -521,7 +529,7 @@ export default function CustomRgbEditor({
       id: string;
       at: number;
     }[] = [];
-    const baseSampleKeys = isWin68 ? modelKeyIds : HERO68_KEY_IDS;
+    const baseSampleKeys = isWin68 || direct ? modelKeyIds : HERO68_KEY_IDS;
     const sampleKeys = [
       ...new Set([
         ...baseSampleKeys.slice(17, 22),
@@ -553,11 +561,30 @@ export default function CustomRgbEditor({
         : [];
     const cycleStart = elapsed;
     const repeatSamples = samplePreview;
+    let hallFrame = 0;
     const render = () => {
       try {
+        if (direct && live) {
+          const hall = hpLiveStreams.getSnapshot().hall;
+          if (hall.frameCount !== hallFrame) {
+            hallFrame = hall.frameCount;
+            engine.setTravel(
+              Object.fromEntries(
+                Object.entries(hall.samples).map(([key, sample]) => [key, sample.distanceMm])
+              ),
+              Object.fromEntries(
+                Object.entries(hall.samples).map(([key, sample]) => [
+                  key,
+                  { sequence: hallFrame, timestampMs: sample.timestampMs }
+                ])
+              )
+            );
+          }
+        }
         engine.advance(elapsed);
         const nextFrame = engine.frame();
         setFrame(nextFrame);
+        if (direct && live) hpLiveStreams.offerRgbFrame(nextFrame.keys);
         if (Object.values(nextFrame.keys).some(c => c !== '#000000')) {
           publishLightingFrame(nextFrame.keys);
         }
@@ -566,7 +593,7 @@ export default function CustomRgbEditor({
       }
     };
     const tick = (now: number) => {
-      if (disposed || document.hidden || reduced.matches) {
+      if (disposed || document.hidden || (reduced.matches && !(direct && live))) {
         return;
       }
       elapsed += previous ? Math.min(now - previous, 100) : 0;
@@ -621,7 +648,8 @@ export default function CustomRgbEditor({
       previous = 0;
       if (document.hidden) {
         blur();
-      } else if (!reduced.matches) {
+        if (direct && live) hpLiveStreams.stopRgb();
+      } else if (!reduced.matches || (direct && live)) {
         handle = requestAnimationFrame(tick);
       } else {
         render();
@@ -669,7 +697,7 @@ export default function CustomRgbEditor({
       document.removeEventListener('visibilitychange', resume);
       reduced.removeEventListener('change', resume);
     };
-  }, [replay, paused, live, isWin68, model, modelKeyIds]);
+  }, [replay, paused, live, isWin68, model, modelKeyIds, direct]);
   function toggle(id: string) {
     if (locked || !selectable) {
       return;
@@ -694,6 +722,7 @@ export default function CustomRgbEditor({
         demo={demo}
         disabled={disabled}
         locked={locked}
+        directWritable={hpDirect?.writable}
         playback={playback}
         previewError={previewError}
         canUndo={canUndo}

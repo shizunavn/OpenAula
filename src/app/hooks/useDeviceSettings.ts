@@ -1,4 +1,11 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import {
+  hpDriver,
+  readHpGeneralSettings,
+  setHpBooleanSetting,
+  setHpLightingSleep
+} from '../../protocol/hp/driver';
+import { hpSession } from '../../protocol/hp/session';
 import type { PersistedOpenHeroState } from '../../state/persistence';
 import { hero68DeviceManager } from '../../protocol/hero68/webhid';
 import { hero68HallStream } from '../../protocol/hero68/hallStream';
@@ -107,6 +114,18 @@ export function useDeviceSettings({
     'idle'
   );
   const [deviceActionError, setDeviceActionError] = useState<string | null>(null);
+  const [hpLightingSleep, setHpLightingSleepState] = useState<number>();
+  async function applyHpLightingSleep(minutes: number) {
+    setDeviceSettingsState('saving');
+    setDeviceActionError(null);
+    try {
+      setHpLightingSleepState(await setHpLightingSleep(minutes));
+      setDeviceSettingsState('ready');
+    } catch (error) {
+      setDeviceSettingsState('error');
+      setDeviceActionError(error instanceof Error ? error.message : String(error));
+    }
+  }
   async function readCurrentPollingRate(): Promise<PollingRate> {
     if (xsydDeviceManager.connected) {
       return readXsydPollingRate(xsydDeviceManager);
@@ -120,11 +139,22 @@ export function useDeviceSettings({
     return rate;
   }
   async function readDeviceGeneralSettings() {
-    if (!hero68DeviceManager.connected && !xsydDeviceManager.connected) {
+    if (!hpSession.connected && !hero68DeviceManager.connected && !xsydDeviceManager.connected) {
       return;
     }
     setDeviceSettingsState('reading');
     try {
+      if (hpSession.connected) {
+        const { polling, osModeMac, winLock, sleep } = await readHpGeneralSettings();
+        setDevicePollingRateState(polling);
+        setDeviceOsModeMac(osModeMac);
+        setDeviceWinLock(winLock);
+        setHpLightingSleepState(sleep);
+        setDeviceHallDebounce(false);
+        setDeviceAutoCalibration(false);
+        setDeviceSettingsState('ready');
+        return;
+      }
       if (xsydDeviceManager.connected) {
         const polling = await readXsydPollingRate(xsydDeviceManager);
         const osModeMac = await readXsydOsModeMac(xsydDeviceManager);
@@ -158,6 +188,11 @@ export function useDeviceSettings({
     }
   }
   async function setDevicePollingRate(rate: PollingRate) {
+    if (hpSession.connected) {
+      await hpDriver.setPollingRate(rate);
+      setDevicePollingRateState(rate);
+      return;
+    }
     if (xsydDeviceManager.connected) {
       // Verified on 4k_to_2k_to_1k.pcapng: WIN 68 HE MAX replies 0x80 and then
       // immediately re-enumerates USB with the new bInterval before readback (50 07).
@@ -179,7 +214,7 @@ export function useDeviceSettings({
   }
   async function handlePollingRateChange(rate: PollingRate) {
     if (
-      (!hero68DeviceManager.connected && !xsydDeviceManager.connected) ||
+      (!hpSession.connected && !hero68DeviceManager.connected && !xsydDeviceManager.connected) ||
       deviceSettingsState === 'saving'
     ) {
       return;
@@ -196,7 +231,7 @@ export function useDeviceSettings({
         }
         setRgbStreamActive(false);
       }
-      if (tachyon && rate !== 8000) {
+      if (!hpSession.connected && tachyon && rate !== 8000) {
         if (hero68DeviceManager.connected) {
           await setTachyonLighting(false);
         }
@@ -221,7 +256,7 @@ export function useDeviceSettings({
     setter: (next: boolean) => void
   ) {
     if (
-      (!hero68DeviceManager.connected && !xsydDeviceManager.connected) ||
+      (!hpSession.connected && !hero68DeviceManager.connected && !xsydDeviceManager.connected) ||
       deviceSettingsState === 'saving'
     ) {
       return;
@@ -229,6 +264,12 @@ export function useDeviceSettings({
     setDeviceActionError(null);
     setDeviceSettingsState('saving');
     try {
+      if (hpSession.connected) {
+        if (zone !== 17 && zone !== 21) throw new Error(`${label} is unavailable on WIN60 SE`);
+        setter(await setHpBooleanSetting(zone === 17 ? 8 : 2, value));
+        setDeviceSettingsState('ready');
+        return;
+      }
       if (xsydDeviceManager.connected) {
         if (zone === 17) {
           const actual = await writeXsydOsModeMac(xsydDeviceManager, value);
@@ -326,6 +367,8 @@ export function useDeviceSettings({
     }
   }
   return {
+    hpLightingSleep,
+    applyHpLightingSleep,
     tachyonBusy,
     devicePollingRate,
     deviceOsModeMac,

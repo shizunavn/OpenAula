@@ -1,6 +1,7 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import AdvancedKeysPage from './components/AdvancedKeysPage';
+import { HpAdvancedKeysPage } from './components/HpAdvancedKeysPage';
 import KeyRemapPage from './components/KeyRemapPage';
 import MacroPage from './components/MacroPage';
 import MyProfilePage from './components/MyProfilePage';
@@ -9,10 +10,15 @@ import { GamepadToggleTracker } from './keyboard/gamepad';
 import { heroLayout } from './keyboard/layout';
 import { getBoard, isBoardModelId } from './keyboard/registry';
 import { gamepadService } from './protocol/gamepadService';
-import { defaultRemapLayers, REMAP_LAYERS } from './protocol/hero68/remap';
+import { defaultRemapLayers, remapLayersForModel } from './protocol/hero68/remap';
 import { hero68HallStream, useHero68HallStream } from './protocol/hero68/hallStream';
 import { useHero68Device, type Hero68ConnectionState } from './protocol/hero68/webhid';
 import { useXsydDevice } from './protocol/xsyd/device';
+import { hpSession } from './protocol/hp/session';
+import { supportsHpWrites } from './protocol/hp/driver';
+import { hpHallSamples, hpLiveStreams } from './protocol/hp/live';
+import { stopHpBackground, useHpBackground } from './protocol/hp/backgroundClient';
+import { HpBackgroundControls } from './components/HpBackgroundControls';
 import type { PollingRate } from './protocol/hero68/types';
 import { loadOpenHeroState } from './state/persistence';
 import { I18nProvider } from './i18n';
@@ -54,18 +60,25 @@ function App() {
   const persistedState = useMemo(() => loadOpenHeroState(), []);
   const hero68Device = useHero68Device();
   const xsydDevice = useXsydDevice();
+  const hpDevice = useSyncExternalStore(hpSession.subscribe, hpSession.getSnapshot);
   const [deviceModel, setDeviceModel] = useState<HeroDeviceModelId>(() =>
     resolveInitialModel(persistedState?.deviceModel)
   );
   const activeBoard = getBoard(deviceModel);
   const localMode = activeBoard.localOnly === true;
   const supportsGamepad = activeBoard.capabilities.maxGamepadBindings > 0;
+  const isHp = activeBoard.protocol === 'hp';
+  const hpBackground = useHpBackground(isHp);
   const activeDevice =
-    xsydDevice.state === 'connected' ||
-    xsydDevice.state === 'connecting' ||
-    (isWin68HeMaxModel(deviceModel) && hero68Device.state !== 'connected')
-      ? xsydDevice
-      : hero68Device;
+    hpDevice.state === 'connected' ||
+    hpDevice.state === 'connecting' ||
+    (isHp && xsydDevice.state !== 'connected' && hero68Device.state !== 'connected')
+      ? hpDevice
+      : xsydDevice.state === 'connected' ||
+          xsydDevice.state === 'connecting' ||
+          (isWin68HeMaxModel(deviceModel) && hero68Device.state !== 'connected')
+        ? xsydDevice
+        : hero68Device;
   const deviceConnectionState: Hero68ConnectionState = localMode
     ? 'disconnected'
     : activeDevice.state;
@@ -85,13 +98,40 @@ function App() {
   const activeRgbTab = localMode ? 'onboard' : ui.activeRgbTab;
   const localHall = useWitmodHallStream(localMode ? deviceModel : null);
   const hero68HallState = useHero68HallStream();
-  const hallStream = localMode ? localHall.state : hero68HallState;
+  const hpDirectHall = useSyncExternalStore(
+    hpLiveStreams.subscribe,
+    () => hpLiveStreams.getSnapshot().hall
+  );
+  const hpServiceOwnsDevice = hpBackground.status.owner === 'service';
+  const hpHall = useMemo(() => {
+    if (!hpServiceOwnsDevice) return hpDirectHall;
+    const samples = hpHallSamples(hpBackground.status.hall, performance.now());
+    return {
+      ...hpDirectHall,
+      active: true,
+      starting: false,
+      recovering: Object.keys(samples).length === 0,
+      error: hpBackground.status.error,
+      samples,
+      frameCount: hpBackground.status.frames,
+      sampleCount: hpBackground.status.frames * Object.keys(samples).length,
+      telemetryHz: null,
+      keyTelemetryHz: {}
+    };
+  }, [hpBackground.status, hpDirectHall, hpServiceOwnsDevice]);
+  const hallStream = isHp ? hpHall : localMode ? localHall.state : hero68HallState;
   const hallStreamController = useMemo(
     () =>
-      localMode
-        ? { start: localHall.start, stop: localHall.stop, filtersRequestedKeys: false }
-        : undefined,
-    [localMode, localHall.start, localHall.stop]
+      isHp
+        ? {
+            start: () => hpLiveStreams.startHall(),
+            stop: () => hpLiveStreams.stopHall(),
+            filtersRequestedKeys: false
+          }
+        : localMode
+          ? { start: localHall.start, stop: localHall.stop, filtersRequestedKeys: false }
+          : undefined,
+    [isHp, localMode, localHall.start, localHall.stop]
   );
   const [liveWrite, setLiveWrite] = useState<{
     busy: boolean;
@@ -109,7 +149,7 @@ function App() {
         activePage === 'actuation' &&
         (hallStream.active || hallStream.starting)
       ) {
-        void (localMode ? localHall.stop() : hero68HallStream.stop());
+        void (hallStreamController?.stop() ?? hero68HallStream.stop());
       }
     }
   });
@@ -340,6 +380,7 @@ function App() {
       JSON.stringify(workspace.rgbBaseline.custom ?? null);
   const canSaveAll =
     deviceConnected &&
+    (!isHp || supportsHpWrites(hpDevice.identity)) &&
     workspace.loadedProfileSlot === workspace.profileSlot &&
     (perf.dirtyKeys.size > 0 ||
       workspace.dirtyRemaps.size > 0 ||
@@ -411,6 +452,8 @@ function App() {
       deviceReadState={deviceSettings.deviceReadState}
       deviceActionError={deviceSettings.deviceActionError}
       deviceError={activeDevice.error}
+      win60Se={isHp}
+      firmwareVersion={hpDevice.identity?.firmwareVersion}
       isXs={Boolean(
         activeDevice.isXs || (activeDevice.deviceName && /xs/i.test(activeDevice.deviceName))
       )}
@@ -504,12 +547,13 @@ function App() {
                       Number(workspace.advancedPending)
                     }
                     rapidKeys={modelKeyIds.filter(keyId => perf.rapidTriggerByKey[keyId]).length}
-                    remappedKeys={REMAP_LAYERS.reduce<number>(
+                    remappedKeys={remapLayersForModel(deviceModel).reduce<number>(
                       (count, layer) =>
                         count +
                         modelKeyIds.filter(
                           keyId =>
-                            workspace.remapLayers[layer][keyId] !== factoryRemapLayers[layer][keyId]
+                            workspace.remapLayers[layer]?.[keyId] !==
+                            factoryRemapLayers[layer]?.[keyId]
                         ).length,
                       0
                     )}
@@ -557,7 +601,7 @@ function App() {
                 ) : activePage === 'remap' ? (
                   <KeyRemapPage
                     advancedBindings={workspace.advancedBindings}
-                    key={workspace.profileSlot}
+                    key={`${deviceModel}:${workspace.profileSlot}`}
                     layers={workspace.remapLayers}
                     factoryLayers={factoryRemapLayers}
                     busy={workspace.profileBusy}
@@ -570,34 +614,49 @@ function App() {
                     onCopyLayer={workspace.copyRemapLayer}
                   />
                 ) : activePage === 'advanced' ? (
-                  <>
-                    {workspace.advancedReadError && (
-                      <p className="ak-error" role="alert">
-                        {tr(
-                          'Advanced Keys could not be read: {error}. Read the profile again before saving these bindings.',
-                          {
-                            error: workspace.advancedReadError
-                          }
-                        )}
-                      </p>
-                    )}
-                    <AdvancedKeysPage
-                      key={workspace.profileSlot}
-                      bindings={workspace.advancedBindings}
-                      busy={workspace.profileBusy}
-                      pending={workspace.advancedPending}
+                  isHp ? (
+                    <HpAdvancedKeysPage
+                      key={`${workspace.profileSlot}:${hpDevice.identity?.firmwareVersion ?? 'offline'}`}
+                      slot={workspace.profileSlot}
                       connected={
                         deviceConnected && workspace.loadedProfileSlot === workspace.profileSlot
                       }
-                      onSave={() => void sync.handleSaveAll()}
-                      onChange={next => {
-                        if (!workspace.profileBusyRef.current) {
-                          workspace.setAdvancedBindings(next);
-                          workspace.setSaveState('idle');
-                        }
-                      }}
+                      writable={
+                        deviceConnected &&
+                        workspace.loadedProfileSlot === workspace.profileSlot &&
+                        supportsHpWrites(hpDevice.identity)
+                      }
                     />
-                  </>
+                  ) : (
+                    <>
+                      {workspace.advancedReadError && (
+                        <p className="ak-error" role="alert">
+                          {tr(
+                            'Advanced Keys could not be read: {error}. Read the profile again before saving these bindings.',
+                            {
+                              error: workspace.advancedReadError
+                            }
+                          )}
+                        </p>
+                      )}
+                      <AdvancedKeysPage
+                        key={workspace.profileSlot}
+                        bindings={workspace.advancedBindings}
+                        busy={workspace.profileBusy}
+                        pending={workspace.advancedPending}
+                        connected={
+                          deviceConnected && workspace.loadedProfileSlot === workspace.profileSlot
+                        }
+                        onSave={() => void sync.handleSaveAll()}
+                        onChange={next => {
+                          if (!workspace.profileBusyRef.current) {
+                            workspace.setAdvancedBindings(next);
+                            workspace.setSaveState('idle');
+                          }
+                        }}
+                      />
+                    </>
+                  )
                 ) : activePage === 'actuation' ? (
                   <ActuationPage
                     model={deviceModel}
@@ -741,8 +800,26 @@ function App() {
                   <StreamPage
                     model={deviceModel}
                     hallStream={hallStream}
-                    deviceConnected={deviceConnected}
-                    handleHallStreamToggle={hallVm.handleHallStreamToggle}
+                    deviceConnected={
+                      hpServiceOwnsDevice ||
+                      (deviceConnected && (!isHp || supportsHpWrites(hpDevice.identity)))
+                    }
+                    handleHallStreamToggle={
+                      hpServiceOwnsDevice
+                        ? async () => {
+                            await stopHpBackground();
+                          }
+                        : hallVm.handleHallStreamToggle
+                    }
+                    backgroundControls={
+                      isHp ? (
+                        <HpBackgroundControls
+                          connection={hpBackground}
+                          mode="hall"
+                          canStart={supportsHpWrites(hpDevice.identity)}
+                        />
+                      ) : undefined
+                    }
                     advancedBindings={workspace.advancedBindings}
                     hallStreamPreviewSelection={hallVm.hallStreamPreviewSelection}
                     toggleHallStreamPin={hallVm.toggleHallStreamPin}
@@ -795,7 +872,8 @@ function App() {
                   </div>
                 )
               ) : ui.activeRail === 'settings' ? (
-                ui.activeSettingsPage === 'general' ? (
+                ui.activeSettingsPage === 'general' ||
+                (isHp && ui.activeSettingsPage === 'switches') ? (
                   <GeneralSettingsPage
                     model={selectedModel}
                     deviceConnected={deviceConnectionState === 'connected'}
@@ -813,6 +891,15 @@ function App() {
                     readDeviceGeneralSettings={deviceSettings.readDeviceGeneralSettings}
                     handlePollingRateChange={deviceSettings.handlePollingRateChange}
                     applyBooleanDeviceSetting={deviceSettings.applyBooleanDeviceSetting}
+                    hp={
+                      isHp
+                        ? {
+                            writable: supportsHpWrites(hpDevice.identity),
+                            sleep: deviceSettings.hpLightingSleep,
+                            onSleep: minutes => void deviceSettings.applyHpLightingSleep(minutes)
+                          }
+                        : undefined
+                    }
                   />
                 ) : ui.activeSettingsPage === 'switches' ? (
                   <SwitchSelectorPage
@@ -848,27 +935,36 @@ function App() {
                     onRedo={sync.redoProfileChange}
                   />
                 ) : ui.activeSettingsPage === 'background-service' ? (
-                  <BackgroundServicePage
-                    onOpenCustom={() => {
-                      ui.setRgbCustomEntry(true);
-                      ui.setActivePage('rgb');
-                      ui.setActiveRail('keyboard');
-                    }}
-                    onOpenGamepad={
-                      supportsGamepad
-                        ? () => {
-                            ui.setActivePage('gamepad');
-                            ui.setActiveRail('keyboard');
-                          }
-                        : undefined
-                    }
-                    autoProfileEnabled={workspace.autoProfileEnabled}
-                    onToggleAutoProfile={workspace.setAutoProfileEnabled}
-                    revertToDefaultOnFocusLoss={workspace.revertToDefaultOnFocusLoss}
-                    onToggleRevertToDefault={workspace.setRevertToDefaultOnFocusLoss}
-                    notifyOnProfileSwitch={workspace.notifyOnProfileSwitch}
-                    onToggleNotifyOnSwitch={workspace.setNotifyOnProfileSwitch}
-                  />
+                  <>
+                    {isHp && (
+                      <HpBackgroundControls
+                        connection={hpBackground}
+                        mode="hall"
+                        canStart={supportsHpWrites(hpDevice.identity)}
+                      />
+                    )}
+                    <BackgroundServicePage
+                      onOpenCustom={() => {
+                        ui.setRgbCustomEntry(true);
+                        ui.setActivePage('rgb');
+                        ui.setActiveRail('keyboard');
+                      }}
+                      onOpenGamepad={
+                        supportsGamepad
+                          ? () => {
+                              ui.setActivePage('gamepad');
+                              ui.setActiveRail('keyboard');
+                            }
+                          : undefined
+                      }
+                      autoProfileEnabled={workspace.autoProfileEnabled}
+                      onToggleAutoProfile={workspace.setAutoProfileEnabled}
+                      revertToDefaultOnFocusLoss={workspace.revertToDefaultOnFocusLoss}
+                      onToggleRevertToDefault={workspace.setRevertToDefaultOnFocusLoss}
+                      notifyOnProfileSwitch={workspace.notifyOnProfileSwitch}
+                      onToggleNotifyOnSwitch={workspace.setNotifyOnProfileSwitch}
+                    />
+                  </>
                 ) : ui.activeSettingsPage === 'diagnostics' ? (
                   <DiagnosticsPage />
                 ) : ui.activeSettingsPage === 'interface' ? (

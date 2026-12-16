@@ -296,7 +296,7 @@ test('persistence loadOpenHeroState and saveOpenHeroState preserve v1 schema com
 test('ALL_DEVICE_MODELS lists every selectable board in UI dropdown order', () => {
   assert.deepEqual(
     ALL_DEVICE_MODELS.map((model) => model.id),
-    ['hero68', 'hero68Xs', 'hero84', 'win68HeMax', 'win68He', 'win68HeKz']
+    ['hero68', 'hero68Xs', 'hero84', 'win68HeMax', 'win68He', 'win68HeKz', 'win60Se']
   )
   assert.equal(HERO68_XS_DEVICE_MODEL.id, 'hero68Xs')
   assert.equal(HERO68_XS_DEVICE_MODEL.label, 'AULA HERO 68 XS')

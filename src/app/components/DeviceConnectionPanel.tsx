@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Activity } from 'lucide-react';
+import { Activity, Keyboard } from 'lucide-react';
 import hero68Thumb from '../../assets/hero68.png';
 import hero68XsThumb from '../../assets/hero68xs.png';
 import hero84Thumb from '../../assets/hero84.png';
@@ -48,6 +48,9 @@ export type DeviceConnectionPanelProps = {
   deviceActionError: string | null;
   deviceError: string | null;
   isXs?: boolean;
+  /** WIN60 SE (HP) is still in beta and gets firmware/HUB update guidance. */
+  win60Se?: boolean;
+  firmwareVersion?: string | null;
   liveWrite?: DeviceLiveWriteState;
 };
 
@@ -67,17 +70,21 @@ export function DeviceConnectionPanel({
   deviceActionError,
   deviceError,
   isXs,
+  win60Se = false,
+  firmwareVersion,
   liveWrite
 }: DeviceConnectionPanelProps) {
   const { tr } = useI18n();
   const deviceConnected = localMode || deviceConnectionState === 'connected';
   const activeBoard = getBoard(deviceModel);
   const showHero68XsThumb =
-    activeBoard.performance.distanceUnitMm <= 0.005 ||
+    activeBoard.id === 'hero68Xs' ||
     (deviceConnectionState === 'connected' && Boolean(isXs) && activeBoard.id === 'hero68');
   const activeThumbnail = showHero68XsThumb
     ? hero68XsThumb
     : (BUILTIN_THUMBNAILS[activeBoard.id] ?? activeBoard.thumbnail ?? selectedModel.thumbnail);
+  const hasThumbnail = Boolean(activeThumbnail?.trim());
+  const thumbnailAlt = showHero68XsThumb ? 'AULA HERO 68 XS' : selectedModel.label;
   const deviceConnecting = deviceConnectionState === 'connecting';
   const deviceStatusLabel = localMode
     ? tr('Local profile')
@@ -115,11 +122,15 @@ export function DeviceConnectionPanel({
     <div className={`device-panel is-${localMode ? 'local' : deviceConnectionState}`}>
       <div className="device-card device-card-static">
         <span className="device-thumb">
-          <img
-            key={`${deviceModel}-${showHero68XsThumb ? 'xs' : 'std'}`}
-            src={activeThumbnail}
-            alt={showHero68XsThumb ? 'AULA HERO 68 XS' : selectedModel.label}
-          />
+          {hasThumbnail ? (
+            <img
+              key={`${deviceModel}-${showHero68XsThumb ? 'xs' : 'std'}`}
+              src={activeThumbnail}
+              alt={thumbnailAlt}
+            />
+          ) : (
+            <Keyboard size={24} aria-hidden="true" />
+          )}
         </span>
         <span className="device-copy">
           <small>
@@ -135,14 +146,30 @@ export function DeviceConnectionPanel({
         <Activity size={17} className="device-state-icon" aria-hidden="true" />
       </div>
 
-      {localMode && (
+      {(localMode || win60Se) && (
         <div className="device-beta-note" role="note">
           <strong>{tr('Beta testing')}</strong>
-          <span>
-            {tr(
-              'Save keeps this profile in this browser only. Actuation and Rapid Trigger can be written to the keyboard; remap, macros and lighting stay in the browser.'
-            )}
-          </span>
+          {localMode && (
+            <span>
+              {tr(
+                'Save keeps this profile in this browser only. Actuation and Rapid Trigger can be written to the keyboard; remap, macros and lighting stay in the browser.'
+              )}
+            </span>
+          )}
+          {win60Se && (
+            <>
+              {deviceConnected && firmwareVersion && (
+                <span>
+                  {tr('Firmware')}: {firmwareVersion}
+                </span>
+              )}
+              <span>
+                <a href="https://hub.aulacn.com/" target="_blank" rel="noreferrer noopener">
+                  {tr('Open AULA HUB')}
+                </a>
+              </span>
+            </>
+          )}
         </div>
       )}
 

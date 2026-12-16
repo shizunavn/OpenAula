@@ -98,7 +98,8 @@ function normalizeLocalRgb(board: BoardDescriptor, value?: RgbProfile): RgbProfi
     ...value,
     keys: {
       ...defaults.keys,
-      mode: board.rgb.keyModes.find(mode => mode.id === keys?.mode)?.id ?? board.rgb.perKeyModeId,
+      mode:
+        board.rgb.keyModes.find(mode => mode.id === keys?.mode)?.id ?? board.rgb.perKeyModeId ?? 0,
       mix: keys?.mix === true,
       rgb: isRgbColor(keys?.rgb) ? keys.rgb : defaults.keys.rgb,
       brightness: Math.round(

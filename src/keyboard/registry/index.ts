@@ -2,6 +2,7 @@ import { HERO68_BOARD, HERO68_XS_BOARD } from './models/hero68.board';
 import { HERO84_BOARD } from './models/hero84.board';
 import { WIN68_HE_MAX_BOARD } from './models/win68HeMax.board';
 import { WIN68_HE_BOARD, WIN68_HE_KZ_BOARD } from './models/witmod.board';
+import { WIN60_SE_BOARD } from './models/win60Se.board';
 import { MAX_HE_NAME_PATTERN } from '../maxHe';
 import { assertBoardDescriptorValid } from './shared/bytetechCatalog';
 import type { BoardDescriptor, HeroDeviceModelId } from './types';
@@ -52,7 +53,8 @@ const BUILTIN_PROTECTED_IDS = new Set([
   'hero84',
   'win68HeMax',
   'win68He',
-  'win68HeKz'
+  'win68HeKz',
+  'win60Se'
 ]);
 
 export function isWin68HeMaxModel(modelId?: string | null): boolean {
@@ -116,6 +118,7 @@ registerBoard(WIN68_HE_MAX_BOARD);
 // Base product before the KZ variant so a shared identity string resolves to it first.
 registerBoard(WIN68_HE_BOARD);
 registerBoard(WIN68_HE_KZ_BOARD);
+registerBoard(WIN60_SE_BOARD);
 
 export const BOARD_REGISTRY: ReadonlyMap<string, BoardDescriptor> = REGISTRY;
 export const BOARD_ALIASES: ReadonlyMap<string, string> = ALIASES;
@@ -150,7 +153,7 @@ export function allRegisteredKeyIds(): string[] {
 export function allRegisteredKeyPositions(): Readonly<Record<string, number>> {
   const merged: Record<string, number> = {};
   for (const board of REGISTRY.values()) {
-    if (board.protocol === 'xsyd' || board.localOnly) {
+    if (board.protocol !== 'bytetech' || board.localOnly) {
       continue;
     }
     Object.assign(merged, board.keyIdToPos);
@@ -161,7 +164,7 @@ export function allRegisteredKeyPositions(): Readonly<Record<string, number>> {
 export function allRegisteredPosToKeyId(): ReadonlyMap<number, string> {
   const merged = new Map<number, string>();
   for (const board of REGISTRY.values()) {
-    if (board.protocol === 'xsyd' || board.localOnly) {
+    if (board.protocol !== 'bytetech' || board.localOnly) {
       continue;
     }
     for (const [pos, keyId] of board.posToKeyId.entries()) {
@@ -210,7 +213,7 @@ export function detectBoardFromUuid(data?: ArrayLike<number> | null): HeroDevice
       return 'hero68';
     }
     for (const board of REGISTRY.values()) {
-      if (!board.localOnly && data[5] === board.usb.modelByte) {
+      if (!board.localOnly && board.protocol !== 'hp' && data[5] === board.usb.modelByte) {
         return board.id;
       }
     }
@@ -224,7 +227,7 @@ export function detectBoardFromProductName(productName?: string | null): HeroDev
   }
   const normalized = productName.trim().toLowerCase();
   for (const board of REGISTRY.values()) {
-    if (board.protocol === 'xsyd' || board.localOnly) {
+    if (board.protocol !== 'bytetech' || board.localOnly) {
       continue;
     }
     if (board.usb.productNames.some(candidate => candidate.toLowerCase() === normalized)) {
@@ -241,7 +244,7 @@ export function detectBoardFromProductName(productName?: string | null): HeroDev
     return 'hero68';
   }
   for (const board of REGISTRY.values()) {
-    if (board.protocol === 'xsyd' || board.localOnly) {
+    if (board.protocol !== 'bytetech' || board.localOnly) {
       continue;
     }
     if (

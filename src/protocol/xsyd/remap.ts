@@ -1,12 +1,7 @@
 /**
  * Layer-0 remap read/write on the WIN 68 HE MAX via the XSYD `0x5C` `0x23` field bank.
  */
-import {
-  defaultRemapLayers,
-  REMAP_LAYERS,
-  type RemapLayer,
-  type RemapLayers
-} from '../hero68/remap';
+import { defaultRemapLayers, type RemapLayer, type RemapLayers } from '../hero68/remap';
 import type { ProfileSlot } from '../hero68/types';
 import {
   buildFieldWriteFrame,
@@ -63,7 +58,7 @@ export async function saveXsydRemapChanges(
   for (const entry of dirty) {
     const [layerText, keyId] = entry.split(':');
     const layer = Number(layerText) as RemapLayer;
-    if (!REMAP_LAYERS.includes(layer) || layer !== 0) {
+    if (layer !== 0) {
       continue;
     }
     const pos = requireXsydKeyValue(keyId);

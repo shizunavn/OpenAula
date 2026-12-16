@@ -101,7 +101,7 @@ test('the model dropdown separates selectable boards from USB-detected boards', 
   );
   assert.deepEqual(
     devices.ALL_DEVICE_MODELS.map(model => model.id),
-    ['hero68', 'hero68Xs', 'hero84', 'win68HeMax', 'win68He', 'win68HeKz']
+    ['hero68', 'hero68Xs', 'hero84', 'win68HeMax', 'win68He', 'win68HeKz', 'win60Se']
   );
   assert.equal(devices.heroDeviceModel('win68HeKz').label, 'AULA WIN 68 HE KZ');
 });

@@ -11,6 +11,7 @@ import { serviceControlPanel } from '../controlPanel';
 import { validateDeviceRequest } from '../deviceRequests';
 import type { GamepadController } from '../gamepad/gamepadController';
 import type { HallController } from '../hall/hallController';
+import { createHpBackground } from '../hpBackground';
 import { readUpdateStatus, terminal } from '../installState';
 import { isAllowedServiceRequest } from '../origins';
 import { scanInstalledLinkableApps } from '../profile/autoProfileSwitcher';
@@ -47,6 +48,7 @@ export function createServiceServer({
 }: ServiceRouterDeps) {
   const { exclusive, getPendingRequests } = deviceLock;
   const panel = serviceControlPanel;
+  const hp = createHpBackground(bridge, deviceLock);
 
   function status() {
     const now = performance.now();
@@ -130,6 +132,7 @@ export function createServiceServer({
       gamepad: gamepadController.gamepadStatus(),
       autoProfile: ctx.autoProfileSwitcher.getTelemetry(),
       sharedHall: true,
+      supportsWin60Se: true,
       cpuPercent: ctx.cpuPercent,
       rssMB: process.memoryUsage().rss / 1048576,
     };
@@ -314,6 +317,10 @@ export function createServiceServer({
         json(200, status());
         return;
       }
+      if (req.method === 'GET' && req.url === '/hp/status') {
+        json(200, hp.status());
+        return;
+      }
       if (req.method === 'GET' && req.url === '/apps/open-windows') {
         const windows = await exclusive(() => bridge.openWindows()).catch(() => []);
         json(200, { windows });
@@ -409,6 +416,8 @@ export function createServiceServer({
         '/updates/prepare',
         '/device/request',
         '/device/batch',
+        '/hp/start',
+        '/hp/stop',
       ];
       if (req.method !== 'POST' || !validPostRoutes.includes(req.url ?? '')) {
         json(404, {
@@ -442,6 +451,17 @@ export function createServiceServer({
         )
       ) {
         throw Error('App update in progress');
+      }
+      if (req.url === '/hp/start') {
+        if (ctx.mode !== 'onboard' || ctx.gamepadState.enabled) {
+          throw Error('Stop the active background keyboard mode before taking over WIN60 SE');
+        }
+        json(200, await hp.start(input.mode, input.profile));
+        return;
+      }
+      if (req.url === '/hp/stop') {
+        json(200, await hp.stop());
+        return;
       }
 
       if (req.url === '/profiles/sync') {

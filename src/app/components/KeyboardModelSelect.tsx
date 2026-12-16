@@ -21,9 +21,10 @@ export function KeyboardModelSelect({
       onChange={onSelect}
       options={ALL_DEVICE_MODELS.map(option => ({
         value: option.id,
-        label: getBoard(option.id).localOnly
-          ? `${option.label} · ${tr('Beta testing')}`
-          : option.label,
+        label:
+          getBoard(option.id).localOnly || option.id === 'win60Se'
+            ? `${option.label} · ${tr('Beta testing')}`
+            : option.label,
         meta: option.layout
       }))}
       disabled={disabled}
