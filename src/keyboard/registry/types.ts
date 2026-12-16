@@ -118,7 +118,7 @@ export type ResolvedTravelLimits = {
 
 /** Onboard RGB effect descriptor used by RgbSettingsPage to render controls */
 export type BoardRgbModeSpec = {
-  /** External Mode ID sent to firmware */
+  /** Mode ID used by the application and mapped by the protocol where needed. */
   id: number;
   /** Internal ROM ID if protocol maps external -> internal IDs (e.g. XSYD) */
   internalId?: number;

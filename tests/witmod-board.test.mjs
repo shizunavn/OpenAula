@@ -59,6 +59,21 @@ test('each row is flush at 16U and the Fn key keeps its matrix address', () => {
   assert.equal(HE.keyIdToPos.KeyFn, 121);
 });
 
+test('the 14 onboard effects preserve the existing local Off and Custom IDs', () => {
+  const nativeModes = [2, 1, 3, 9, 4, 0, 14, 15, 6, 7, 11, 12, 16, 8];
+  for (const board of [HE, KZ]) {
+    const modes = board.rgb.keyModes;
+    assert.deepEqual(modes.map(mode => mode.firmwareId), [null, ...nativeModes, 10]);
+    assert.deepEqual(modes.map(mode => mode.id), [0, ...nativeModes.map(mode => mode + 300), 1]);
+    assert.equal(board.rgb.offModeId, 0);
+    assert.equal(board.rgb.perKeyModeId, 1);
+    assert.equal(modes.find(mode => mode.firmwareId === 0).name, 'Static');
+    assert.equal(modes.find(mode => mode.firmwareId === 1).name, 'Breath');
+    assert.deepEqual(modes.find(mode => mode.name === 'Wave').directions, [0, 1, 2, 3, 4, 5]);
+    assert.equal(modes.find(mode => mode.name === 'Speed Respond').speed, false);
+  }
+});
+
 test('local boards never take part in device detection', () => {
   assert.equal(registry.isLocalOnlyModel('win68He'), true);
   assert.equal(registry.isLocalOnlyModel('win68HeKz'), true);

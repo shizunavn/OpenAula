@@ -3,10 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bundleWitmod } from './witmod-bundle.mjs';
 
-const [local, registry, witmod] = await Promise.all([
+const [local, registry, witmod, rgb] = await Promise.all([
   bundleWitmod('localDriver'),
   bundleWitmod('../../keyboard/registry/index'),
-  bundleWitmod('../../keyboard/registry/models/witmod')
+  bundleWitmod('../../keyboard/registry/models/witmod'),
+  bundleWitmod('../hero68/rgb')
 ]);
 
 const store = new Map();
@@ -24,6 +25,42 @@ const heBoard = registry.getBoard('win68He');
 const kzBoard = registry.getBoard('win68HeKz');
 const HE_PRODUCT = 'SI2828HEARGB';
 const KZ_PRODUCT = 'SI2828KZHEARGB';
+
+test('animated RGB parameters save per model and slot without replacing painted colors', async () => {
+  const slot = 0;
+  const model = 'win68HeKz';
+  const otherSlot = await local.witmodLocalDriver.readRgbProfile(1, undefined, model);
+  const otherModel = await local.witmodLocalDriver.readRgbProfile(slot, undefined, 'win68He');
+  const custom = local.emptySlotProfile(slot, model).rgb;
+  const set = { slot, model };
+  custom.colors.Escape = [10, 20, 30];
+  await local.witmodLocalDriver.saveRgb(custom, set);
+  const keys = {
+    ...custom.keys,
+    mode: 302,
+    brightness: 3,
+    speed: 4,
+    mix: true,
+    rgb: [12, 34, 56],
+    witmod: { background: [78, 90, 12], direction: 5 }
+  };
+  const initial = { ...custom, keys };
+  await local.witmodLocalDriver.saveRgb(initial, set);
+  const { baseline } = await local.witmodLocalDriver.readRgbProfile(slot, undefined, model);
+  assert.deepEqual(baseline.keys, keys);
+  const draft = structuredClone(baseline);
+  draft.keys.witmod.direction = 4;
+  assert.equal(rgb.rgbChanges(draft, baseline, kzBoard.keyIds, model).keys, true);
+  draft.keys.witmod.direction = baseline.keys.witmod.direction;
+  draft.keys.rgb = [21, 43, 65];
+  assert.equal(rgb.rgbChanges(draft, baseline, kzBoard.keyIds, model).keys, true);
+  const restoredCustom = await local.witmodLocalDriver.saveRgb({
+    ...baseline, keys: { ...baseline.keys, mode: 1 }
+  }, set);
+  assert.deepEqual(restoredCustom.colors.Escape, [10, 20, 30]);
+  assert.deepEqual(await local.witmodLocalDriver.readRgbProfile(1, undefined, model), otherSlot);
+  assert.deepEqual(await local.witmodLocalDriver.readRgbProfile(slot, undefined, 'win68He'), otherModel);
+});
 
 const snapshotKey = (keyId, overrides = {}) => ({
   keyId,

@@ -8,6 +8,9 @@ import { identifyWitmod, sample } from './driver';
 import { isWitmodCandidate, witmodFilter } from './discovery';
 import { decodeHallSample } from './hallStream';
 import { WITMOD_USB } from '../../keyboard/registry/models/witmod';
+import type { HeroDeviceModelId } from '../../keyboard/registry/types';
+import type { RgbZone } from '../hero68/rgb';
+import { applyWitmodRgb, hasVerifiedWitmodRgbMode } from './rgbApply';
 
 export type WitmodSample = NonNullable<ReturnType<typeof decodeHallSample>>;
 export type WitmodIdentity = NonNullable<ReturnType<typeof identifyWitmod>>;
@@ -22,8 +25,8 @@ type Pending = {
 };
 
 /**
- * Commands the app may send to a WIN 68 HE. Everything else (calibration, reset,
- * macros, lighting, polling, gamepad, sleep, factory) stays unreachable on purpose.
+ * Commands allowed by the generic request and send methods. RGB configuration
+ * has a separate transaction guarded by exact-model hardware evidence.
  */
 const ALLOWED_OPS = new Set([0x0d, 0x21]);
 
@@ -42,8 +45,8 @@ function toPayload(event: HIDInputReportEventLike): Uint8Array {
 }
 
 /**
- * One WebHID session shared by Live Hall and the Live AP/RT writer. Requests are
- * serialized so a Hall stream read cannot interleave with a trigger write.
+ * One WebHID session shared by Live Hall and device writes. RGB configuration
+ * holds the queue across the initial read, write and verification.
  */
 class WitmodDeviceManager {
   #device: HIDDeviceLike | undefined;
@@ -228,6 +231,46 @@ class WitmodDeviceManager {
         new Uint8Array(command) as Uint8Array<ArrayBuffer>
       );
     });
+  }
+
+  async applyRgb(model: HeroDeviceModelId, zone: RgbZone): Promise<'unchanged' | 'verified'> {
+    const target = structuredClone(zone);
+    if (!hasVerifiedWitmodRgbMode(model, target.mode)) {
+      throw new Error('RGB hardware verification is pending for this effect.');
+    }
+    if (!(await this.connect())) {
+      throw new Error('Connect the WIN 68 HE before applying an RGB effect.');
+    }
+    const device = this.#device;
+    const identity = this.#identity;
+    if (
+      !device ||
+      identity?.board.id !== model ||
+      !hasVerifiedWitmodRgbMode(model, target.mode, identity.version)
+    ) {
+      throw new Error('This keyboard or firmware is not verified for the selected RGB effect.');
+    }
+
+    const checkSession = () => {
+      if (this.#device !== device || this.#identity !== identity) {
+        throw new Error('WIN 68 HE disconnected');
+      }
+    };
+    return this.#enqueue(() =>
+      applyWitmodRgb(
+        {
+          request: (payload, match) => {
+            checkSession();
+            return this.#exchange(payload, match, DEFAULT_TIMEOUT_MS);
+          },
+          send: async payload => {
+            checkSession();
+            await device.sendReport(WITMOD_USB.reportId, new Uint8Array(payload));
+          }
+        },
+        target
+      )
+    );
   }
 
   #enqueue<T>(work: () => Promise<T>): Promise<T> {

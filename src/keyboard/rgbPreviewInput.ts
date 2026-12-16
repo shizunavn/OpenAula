@@ -1,8 +1,11 @@
 import { HERO68_KEY_IDS } from './hero68Layout';
 
 /** Typing after choosing an effect should still animate its local preview. */
-export function acceptsRgbPreviewKey(event: KeyboardEvent) {
-  if (event.repeat || !HERO68_KEY_IDS.includes(event.code)) {
+export function acceptsRgbPreviewKey(
+  event: KeyboardEvent,
+  keyIds: readonly string[] = HERO68_KEY_IDS
+) {
+  if (event.repeat || !keyIds.includes(event.code)) {
     return false;
   }
   const target = event.target as HTMLElement | null;

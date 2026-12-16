@@ -11,6 +11,13 @@ import {
   WITMOD_USB,
   type WitmodProductId
 } from './witmod';
+import {
+  WITMOD_RGB_CUSTOM,
+  WITMOD_RGB_MAX_BRIGHTNESS,
+  WITMOD_RGB_MAX_SPEED,
+  WITMOD_RGB_MODES,
+  WITMOD_RGB_OFF
+} from './witmodRgb';
 
 const keyIds = keyIdsOf(WITMOD_ROWS);
 
@@ -119,14 +126,11 @@ function buildBoard(id: WitmodProductId): BoardDescriptor {
     rgb: {
       previewEngine: 'witmod',
       colorModel: 'rgb24',
-      maxBrightness: 4,
-      maxSpeed: 4,
-      perKeyModeId: 1,
-      offModeId: 0,
-      keyModes: [
-        { id: 0, name: 'Off', reactive: false, color: false, speed: false },
-        { id: 1, name: 'Custom', reactive: false, color: true, speed: false, perKey: true }
-      ],
+      maxBrightness: WITMOD_RGB_MAX_BRIGHTNESS,
+      maxSpeed: WITMOD_RGB_MAX_SPEED,
+      perKeyModeId: WITMOD_RGB_CUSTOM,
+      offModeId: WITMOD_RGB_OFF,
+      keyModes: WITMOD_RGB_MODES,
       hasSideRgb: false,
       sideLedCount: 0,
       sideModes: [],

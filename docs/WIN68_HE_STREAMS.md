@@ -2,6 +2,14 @@
 
 Batch WIN68-72fb87649a63. The KZ firmware and physical LED order are unknown. All payload offsets exclude the WebHID report ID.
 
+## Onboard effects
+
+The main `0x0A` reply returns `02 01 03 09 04 00 0e 0f 06 07 0b 0c 10 08` followed by `a5 5a 04 04`. The last two bytes are maximum speed and brightness. The [AULA effect names](https://hed.aulacn.com/config/language.json) and the control flags in `wmIndex.js` map these IDs to the OpenAula catalog. The local profile reserves `0` for Off and `1` for Custom. Firmware uses `0` for Static and `1` for Breath, and represents Off with `power=0`. The browser renders simulations on the 68-key layout for both models.
+
+In the HE 3.14.30 emulator, 46 synthetic `0x07` configuration writes passed through the USB OUT callback and command dispatcher. A separate `0x07` read returned the requested colors, levels, direction and power in every case. Radar and Striation returned direction codes `6/7` for writes using `0/1`. The write sets the configuration and per-mode save flags. The deferred persistence task reached the mocked record writer with record `3` for the active configuration and `5 + mode` for the effect parameters. Restoring the initial active effect succeeded in the emulator. The harness mocks the USB PHY, RTOS queue and Flash writes. Physical LED output and persistence across power cycles require a hardware test.
+
+Before enabling **Apply to keyboard**, record the exact product and firmware, the advertised catalog, the tested modes and parameters, a visual check and readback after one explicit write, the observed state after unplugging and reconnecting, and readback after restoring the original effect. Applying an effect can change its saved parameter record, so preserve the test mode's earlier settings as well when testing on a configured board. HE and KZ require their own results. The browser gate currently authorizes no model/version for onboard RGB writes.
+
 ## Static custom colors
 
 agreement.deobf.js 1479–1506 builds RGB triples at 3 × sparse index. Opcode 09, selector 0 or 1, eight ordered pages of 54 × 7 + 18 bytes. Firmware 08011088 calls 080126CE. The latter uses 18 pixels per page, a 132-entry pointer table at 0801DB34, and a terminal condition of page >= 7. The 68 low RAM records correspond to the physical layout indices. See LED_MAP.json for logical offsets only.

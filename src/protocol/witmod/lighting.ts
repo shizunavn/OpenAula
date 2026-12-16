@@ -105,11 +105,12 @@ export function encodePolling(rate: number): Uint8Array {
 }
 
 export function decodeLight(p: Uint8Array, side = false): Light {
+  const maxDirection = !side && [4, 5, 15].includes(p[5]) ? 7 : 5;
   if (
     p.length !== 63 ||
     p[0] !== (side ? 8 : 7) ||
     p[4] !== 12 ||
-    p[14] > 5 ||
+    p[14] > maxDirection ||
     p[15] > 1 ||
     p[16] > 1
   )

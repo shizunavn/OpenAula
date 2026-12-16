@@ -16,6 +16,8 @@ export type RgbZone = {
   rgb: RgbColor;
   brightness: number;
   speed: number;
+  /** Witmod's second color and 0–5 direction code. */
+  witmod?: { background: RgbColor; direction: number };
   /** XSYD (`0x18`) reverse animation direction flag (`payload[37] = 0x03` vs `0x01`). */
   reverse?: boolean;
   /** XSYD (`0x18`) palette slot index (`payload[43]`: `0` = Multicolor, `1..7` = Palette slots 1..7). */
@@ -97,7 +99,9 @@ export function sameRgbZone(a: RgbZone, b: RgbZone) {
     reverseSame &&
     colorIdxSame &&
     paletteSame &&
-    (mix === 7 || same(a.rgb, b.rgb))
+    a.witmod?.direction === b.witmod?.direction &&
+    same(a.witmod?.background, b.witmod?.background) &&
+    ((mix === 7 && !a.witmod && !b.witmod) || same(a.rgb, b.rgb))
   );
 }
 export function rgbChanges(

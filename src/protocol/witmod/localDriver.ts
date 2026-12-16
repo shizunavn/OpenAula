@@ -99,10 +99,16 @@ function normalizeLocalRgb(board: BoardDescriptor, value?: RgbProfile): RgbProfi
     keys: {
       ...defaults.keys,
       mode: board.rgb.keyModes.find(mode => mode.id === keys?.mode)?.id ?? board.rgb.perKeyModeId,
+      mix: keys?.mix === true,
       rgb: isRgbColor(keys?.rgb) ? keys.rgb : defaults.keys.rgb,
       brightness: Math.round(
         pickNumber(keys?.brightness, board.rgb.maxBrightness, 0, board.rgb.maxBrightness)
-      )
+      ),
+      speed: Math.round(pickNumber(keys?.speed, defaults.keys.speed, 0, board.rgb.maxSpeed)),
+      witmod: {
+        background: isRgbColor(keys?.witmod?.background) ? keys.witmod.background : [0, 0, 0],
+        direction: Math.round(pickNumber(keys?.witmod?.direction, 0, 0, 5))
+      }
     },
     side: { ...defaults.side, mode: board.rgb.offModeId ?? defaults.side.mode },
     colors: Object.fromEntries(

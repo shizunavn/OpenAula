@@ -4,6 +4,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type KeyboardEventHandler,
   type ReactNode
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -123,17 +124,23 @@ export function RgbPreviewPanel({
   hint,
   actions,
   footer,
+  onKeyDown,
   children
 }: {
   source: string;
   hint?: string;
   actions?: ReactNode;
   footer?: ReactNode;
+  onKeyDown?: KeyboardEventHandler<HTMLElement>;
   children: ReactNode;
 }) {
   const { tr } = useI18n();
   return (
-    <section className="rgb-preview-panel" aria-label={tr('Lighting preview')}>
+    <section
+      className="rgb-preview-panel"
+      aria-label={tr('Lighting preview')}
+      onKeyDown={onKeyDown}
+    >
       <div className="rgb-preview-heading">
         <div>
           <span className="rgb-preview-source">{source}</span>

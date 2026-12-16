@@ -53,6 +53,9 @@ import { useI18n } from '../i18n';
 import { TachyonContext } from '../app/TachyonContext';
 import { DeviceModelContext } from '../app/DeviceModelContext';
 import { useRgbServiceState } from '../protocol/rgbServiceState';
+import { witmodDeviceManager } from '../protocol/witmod/manager';
+import { hasVerifiedWitmodRgbMode } from '../protocol/witmod/rgbApply';
+import type { BoardDescriptor } from '../keyboard/registry/types';
 const colorHex = (color: RgbColor) =>
   '#' + color.map(v => v.toString(16).padStart(2, '0')).join('');
 const hexColor = (hex: string): RgbColor =>
@@ -86,13 +89,51 @@ export default function RgbSettingsPage(props: RgbSettingsProps) {
   const model = useContext(DeviceModelContext);
   const board = getBoard(props.model ?? model);
   if (board.rgb.previewEngine === 'witmod') {
-    return <WitmodRgbSettings key={board.id} board={board} {...props} />;
+    return <WitmodOnboardPage key={`${board.id}:${props.slot ?? 0}`} board={board} {...props} />;
   }
   if (tachyon) {
     return <RgbTachyonPausedView />;
   }
   return <ActiveRgbSettingsPage {...props} />;
 }
+
+function WitmodOnboardPage({ board, ...props }: RgbSettingsProps & { board: BoardDescriptor }) {
+  const { tr } = useI18n();
+  const [applying, setApplying] = useState(false);
+  const [applyFeedback, setApplyFeedback] = useState<{ zone: RgbZone; text: string }>();
+  const zone = props.value.keys;
+  const applyEnabled = hasVerifiedWitmodRgbMode(board.id, zone.mode);
+
+  async function apply() {
+    setApplying(true);
+    setApplyFeedback(undefined);
+    try {
+      const result = await witmodDeviceManager.applyRgb(board.id, zone);
+      setApplyFeedback({
+        zone,
+        text: tr(
+          result === 'verified' ? 'RGB change verified on keyboard' : 'Keyboard RGB is already set'
+        )
+      });
+    } catch {
+      setApplyFeedback({ zone, text: tr('Could not verify the RGB change on the keyboard') });
+    } finally {
+      setApplying(false);
+    }
+  }
+
+  return (
+    <WitmodRgbSettings
+      {...props}
+      board={board}
+      busy={props.busy || applying}
+      applyEnabled={applyEnabled}
+      applyStatus={applyFeedback?.zone === zone ? applyFeedback.text : undefined}
+      onApply={applyEnabled ? () => void apply() : undefined}
+    />
+  );
+}
+
 function ActiveRgbSettingsPage({
   value,
   onChange,
