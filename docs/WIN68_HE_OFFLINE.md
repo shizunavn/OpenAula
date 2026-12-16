@@ -1,52 +1,107 @@
 # WIN 68 HE and WIN 68 HE KZ
 
-Open the keyboard selector while disconnected and choose **WIN 68 HE · Beta testing**. Its pages open inside the normal OpenAula shell. Choose another model in the same selector to switch back. The app also accepts `?offline=win68He&lang=vi` and `?offline=win68HeKz&lang=en`. Save before switching models.
+Both models live in the standard OpenAula workspace. Pick **AULA WIN 68 HE** or **AULA WIN
+68 HE KZ** (`· Beta testing`) in the keyboard selector and every page — Actuation, Rapid
+Trigger, Remap, Macros, Advanced Keys, PRCS, Lighting, Device settings — uses that board's
+68-key layout. There is no separate editor and no `?offline=` link.
 
-## Beta testing
+They are the first boards that are edited without a HID session. Selecting the model,
+switching profile slots, saving or reconnecting never opens the vendor interface, so the
+panel reports **Local profile** and the save button reads **Save locally**.
 
-Manual selection and direct links require confirmation before entering the editor. The normal app also offers the same WIN 68 HE editor when WebHID returns an authorized or newly selected device with VID/PID 2E3C:C365 and usage FF1B:0091. This includes reconnect events for devices the browser can see. These values are shared, so the dialog asks the user to confirm the model. Dismiss it with Escape to stay in the normal app. Discovery inspects descriptors only and never opens this interface.
+## Where the profile lives
 
-Both variants share one WIN 68 HE entry. The old KZ URL keeps its separate saved slots, accessible from the editor when previous KZ profiles exist. Firmware equivalence remains unverified.
+Each model has four slots stored in this browser under
+`OpenAula.witmod.v1.<product>.<slot>`, where `<product>` is the USB product string
+(`SI2828HEARGB`, `SI2828KZHEARGB`). Records keep the UI data model, not firmware packets, so
+a reload reads back exactly what Save persisted.
 
-## What works
+Remap layers, macros, advanced bindings, PRCS pairs, lighting and polling are part of that
+browser profile. The keyboard keeps its own factory values for all of them, and the app does
+not pretend otherwise. An older beta record (numeric matrix indices, Hall values in 0.01 mm
+units) is migrated onto key ids the first time it is read; out-of-range values are clamped to
+the board limits instead of failing the load.
 
-Each model has four local slots. Save validates the draft and stores it under OpenAula.witmod.v1.<product>.<slot>. The editor supports per-key Hall settings and switch IDs, normal and Fn mappings, keyboard macro steps, advanced slot data, PRCS pairs, native lighting parameters and two color banks, shortcut masks and polling codes. Numeric settings and effect IDs are for offline preview. Selecting several keys applies edits to the selected group. The preview does not simulate keypress timing, firmware persistence or physical LEDs.
+## RGB preview
 
-## Isolation
+RGB Settings offers Off and Custom. Custom paints individual keys in the 68-key layout and previews the profile brightness. **Save locally** stores the draft. **Reload browser profile** reads the saved slot again. Rhythm Sync and Gamepad are unavailable for these models.
 
-The offline registry is separate from live BoardDescriptor entries. The normal board ID union is also used to restore service profiles and route writes. In particular, win68 still resolves to win68HeMax. The main OpenAula app mounts the appropriate keyboard editor. While the WIN 68 HE editor is selected, the normal device synchronization and auto-connect controller is unmounted. Live Hall uses its own limited WebHID session. The offline driver exposes no transport, has separate disabled read, temporary-write and persistent-write permissions, and rejects sends. Never register it as a live driver without reviewing all three permissions.
+## Live Actuation and Rapid Trigger write
 
-WIN68-72fb87649a63 is the P4 evidence batch. The fixture in tests/fixtures/witmod.json contains original outgoing bytes common to both layouts, identity reports including simulated KZ, and emulated SI2828HEARGB v3.14.30 read data. The outgoing cases are C00 through C61, indexed from zero. The six-byte sleep query, preset selection, reset, calibration and gamepad examples are regression vectors only. The KZ catalog entry has no matching firmware. Its editor uses the HE preview range. A VID/PID or name match cannot identify this model by itself.
+`Write Actuation/RT to keyboard` in the device panel writes the values of the selected keys
+to the keyboard. The write action is limited to `SI2828HEARGB` firmware **3.14.30**, the only build with capture evidence for
+the trigger command (`0x21`, sub-command 24).
 
-## Reproduction
+The write runs as one batch:
 
-Run `node --test tests/witmod.test.mjs` for fixture comparison and negative cases. Full P4 analysis and mock replay remain in the local research workspace under E:\win68_he_re\spec. The browser test should open both offline pages with navigator.hid unavailable, change a Hall value, save, reload, and verify model and slot isolation.
+1. Live Hall is stopped first, so no stream interleaves with the write.
+2. The shared WebHID session is opened, or reused when Live Hall already opened it.
+3. The current trigger table of every selected key is read as a backup.
+4. Keys whose values already match are skipped; the rest are grouped and written.
+5. The firmware sends no trustworthy acknowledgement, so after a 30 ms settle each written
+   key is read back at its own row/column address.
+6. A mismatch stops the batch, restores the backup table, and reports that restore verified.
+
+Only a matching readback is reported as written. A write survives a power cycle only once the
+keyboard is replugged and read again.
+
+Rapid Trigger maps to mode `12` (single sensitivity) or `13` (split press/release), and
+disabled Rapid Trigger maps to mode `0`; distances are converted to 0.01 mm units clamped to
+0.08–3.40 mm.
+
+Refused on purpose:
+
+- **WIN 68 HE KZ** — no firmware evidence for the write path, so nothing is sent.
+- Any firmware other than 3.14.30, and a connected model that differs from the selected one.
+- Reset, calibration, factory reset, macros, advanced keys, PRCS, custom lighting, music,
+  polling, gamepad and sleep commands. They are not reachable from the UI and the transport
+  rejects any operation outside `0x0D` and `0x21`.
+
+## Live Hall
+
+Start Live Hall from the Hall test control in the standard pages. The picker filters for the
+vendor collection `2E3C:C365` / `FF1B:0091`; the selected board must match the reported
+product, and HE additionally requires the verified firmware string. The session sends the
+Hall stop command, waits for its acknowledgement, then starts a mask built from the board's
+own Hall positions.
+
+Stopping keeps the HID interface open so a following write reuses it. A USB disconnect ends
+the stream and asks for a replug, because the Hall mask survives inside the keyboard until a
+new stop command clears it. Travel in millimeters is an estimate inside the preview range;
+values above it are shown as raw readings.
+
+## Evidence and limits
+
+- Fixtures: `tests/fixtures/witmod.json` (identity, C00–C61 outbound frames, emulated reads),
+  `tests/fixtures/witmod-hall-emulated.json` and `tests/fixtures/witmod-hall-mixed.json`.
+- `src/protocol/witmod/capabilities.ts` reports `hardwareVerified: false` and a `null` Hall
+  frequency because neither has been measured on a device.
+- The KZ catalog entry has no matching firmware. Its editor uses the HE preview range.
+- VID/PID and product name are shared, so a match alone cannot identify the model.
+
+## Tests
+
+```powershell
+node --test tests/witmod.test.mjs             # fixture comparison and negative cases
+node --test tests/witmod-board.test.mjs       # local board descriptors and detection
+node --test tests/witmod-local-profile.test.mjs
+node --test tests/witmod-live-hall.test.mjs   # Hall lifecycle against a WebHID mock
+node --test tests/witmod-live-write.test.mjs  # backup, diff, readback and rollback
+node --test tests/witmod-playback.test.mjs
+```
+
+Full protocol evidence is in [WIN68_HE_STREAMS.md](WIN68_HE_STREAMS.md).
 
 ## Pending hardware checklist
 
-1. Record the revision, full interface descriptor, product and firmware version. Keep unrecognized identities locked. Compare an authorized read-only trace to the appropriate snapshot.
-2. Exercise all 68 Hall positions. Compare press, hold, release, chords and travel against a USB trace. Hall reports are change-driven and use explicit row and column addresses.
-3. Before a reversible test, back up original settings and establish a recovery path. Compare one field, read it back, restore, then verify again.
-4. Test persistence across power loss separately. A queued acknowledgement precedes deferred work. Never treat it as a successful flash save. Exclude calibration and reset from routine testing.
-
-## Local Custom RGB and Sync Hall
-
-Select Custom RGB or Sync Hall in the main sidebar. Both share the same 68-key preview. Click keys to latch or release them, adjust simulated travel, or play the demo. The actuation marker uses the configured travel threshold only. Pressure blends the two colors by depth. Ripple starts at each threshold crossing. The Sync Hall switch adds depth modulation to solid, wave and breathing. Save locally stores the effect in the current profile. Playback state and files stay in memory and reset when switching tabs or profile slots.
-
-Sync Hall accepts a local JSON array like [the emulated fixture](../tests/fixtures/witmod-hall-emulated.json). Each queue string holds 65 hex-encoded bytes with prefix 02 01 and a 63-byte Hall payload. Optional at values are nondecreasing milliseconds from zero. Without timestamps the viewer spaces records by 120 ms. An optional kind must match the decoded channel. Limits are 4 MB, 20,000 samples and 600,000 ms. The viewer treats raw 0–340 as a simulated 0–3.40 mm range and defaults to both HE report kinds in file order. A key stays held until release or 300 ms past the last file event. A filtered channel expires each key after 300 ms because the other producer can carry its release. These display assumptions do not establish sensor units or USB frequency. Use the [mixed example](../tests/fixtures/witmod-hall-mixed.json) to check a 900 ms hold with a release from the other path.
-
-## Live Hall Beta
-
-Open Sync Hall and select **Start Live Hall Beta** in a WebHID browser. The picker filters for the Witmod interface. The shared WIN 68 HE entry accepts SI2828HEARGB 3.14.30 or SI2828KZHEARGB with a valid firmware version string. The previous KZ workspace accepts SI2828KZHEARGB and keeps its own profile slots. The manufacturer's web configurator sends identical Hall start and stop packets for both models. KZ firmware and physical behavior still need verification. It stops a previous session, waits for acknowledgement, then starts reporting. The viewer displays both report kinds and tracks release across them. Travel in millimeters is an estimate within the preview range. Values above that range are displayed as raw readings.
-
-Use **Stop Live Hall** when finished. Switching tabs, switching profiles, hiding the page and leaving the workspace also request a stop. After a USB interruption, reconnect and start the beta again to clear a stale Hall mask. A physical keyboard is still needed to validate timing, travel units and disconnect behavior.
-
-Live Custom RGB remains in development. Firmware emulation covers normal RGB exit and reproduces retained mode flags after USB reset. Hardware validation must cover actual frame delivery, interrupted frames and restoration of the original lighting. The installer does not participate in either feature.
-
-## P5.5 and P6 handoff (untested)
-
-The offline route shares AppRail, SidebarItem and shell styling with the connected workspace. It still owns the sparse keyboard view, draft and local slots. Existing v1 profiles can omit the optional base-layer binding. Assigning a macro or advanced slot replaces the other assignment. Removing a slot clears references. Advanced bindings use the OEM base record from wmIndex 1342–1346. The editor also exposes millimeter controls, step ordering, native mode IDs and kHz labels. All HE settings shown on KZ remain estimates.
-
-See [RGB and Hall evidence](WIN68_HE_STREAMS.md). The research directory E:/win68_he_re/p6 contains extract.py, the two maps, capability JSON and fixtures. It is outside the repository. The tracked Hall fixture has synthetic sensor inputs. The profiles and hardware configuration remain local to the workspace.
-
-Run `node --test tests/witmod-live-hall.test.mjs` to exercise the beta lifecycle using the WebHID mock and firmware-derived reports.
+1. Record the revision, full interface descriptor, product and firmware version. Keep
+   unrecognized identities locked.
+2. Write Actuation on one key: mode `0`, then mode `12`, then mode `13`, comparing each
+   readback and the physical key before restoring the original value.
+3. Replug or power-cycle and read the key again before calling the write persistent, then
+   restore the factory value the same way.
+4. Exercise all 68 Hall positions with Live Hall and compare press, hold, release, chords and
+   travel against a USB trace. Hall reports are change-driven and use explicit row and column
+   addresses.
+5. Repeat the Hall start/stop sequence on a KZ unit before enabling anything beyond its
+   current read-only profile.

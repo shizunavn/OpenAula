@@ -8,8 +8,9 @@ export type RgbEffectOption = {
 
 type RgbEffectLibraryPanelProps = {
   isWin68: boolean;
-  zone: 'keys' | 'side';
-  onZoneChange: (zone: 'keys' | 'side') => void;
+  hasSideRgb?: boolean;
+  zone?: 'keys' | 'side';
+  onZoneChange?: (zone: 'keys' | 'side') => void;
   effects: readonly RgbEffectOption[];
   activeModeId: number;
   busy: boolean;
@@ -20,6 +21,7 @@ const EFFECT_ICONS = [Lightbulb, Waves, Sparkles, Palette] as const;
 
 export function RgbEffectLibraryPanel({
   isWin68,
+  hasSideRgb = !isWin68,
   zone,
   onZoneChange,
   effects,
@@ -30,7 +32,7 @@ export function RgbEffectLibraryPanel({
   const { tr } = useI18n();
   return (
     <aside className="settings-card rgb-effect-library">
-      {!isWin68 ? (
+      {hasSideRgb && onZoneChange && (
         <div className="rgb-zone-tabs" role="group" aria-label={tr('Lighting zone')}>
           {(['keys', 'side'] as const).map(id => (
             <button key={id} aria-pressed={zone === id} onClick={() => onZoneChange(id)}>
@@ -38,7 +40,8 @@ export function RgbEffectLibraryPanel({
             </button>
           ))}
         </div>
-      ) : (
+      )}
+      {isWin68 && (
         <div className="rgb-section-heading">
           <h2>{tr('WIN 68 HE MAX Effects')}</h2>
           <span>

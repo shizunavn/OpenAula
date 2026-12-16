@@ -1,6 +1,7 @@
 import { HERO68_BOARD, HERO68_XS_BOARD } from './models/hero68.board';
 import { HERO84_BOARD } from './models/hero84.board';
 import { WIN68_HE_MAX_BOARD } from './models/win68HeMax.board';
+import { WIN68_HE_BOARD, WIN68_HE_KZ_BOARD } from './models/witmod.board';
 import { MAX_HE_NAME_PATTERN } from '../maxHe';
 import { assertBoardDescriptorValid } from './shared/bytetechCatalog';
 import type { BoardDescriptor, HeroDeviceModelId } from './types';
@@ -33,11 +34,26 @@ export {
   WIN68_HE_MAX_KEY_POSITIONS,
   WIN68_HE_MAX_POS_TO_KEY_ID
 } from './models/win68HeMax.board';
+export { WIN68_HE_BOARD, WIN68_HE_KZ_BOARD, WITMOD_KEY_POSITIONS } from './models/witmod.board';
+export {
+  WITMOD_LIMITS,
+  WITMOD_PRODUCTS,
+  WITMOD_USB,
+  getWitmodProduct,
+  type WitmodProductId
+} from './models/witmod';
 
 const REGISTRY = new Map<string, BoardDescriptor>();
 const ALIASES = new Map<string, string>();
 
-const BUILTIN_PROTECTED_IDS = new Set(['hero68', 'hero68Xs', 'hero84', 'win68HeMax']);
+const BUILTIN_PROTECTED_IDS = new Set([
+  'hero68',
+  'hero68Xs',
+  'hero84',
+  'win68HeMax',
+  'win68He',
+  'win68HeKz'
+]);
 
 export function isWin68HeMaxModel(modelId?: string | null): boolean {
   if (!modelId) {
@@ -45,6 +61,14 @@ export function isWin68HeMaxModel(modelId?: string | null): boolean {
   }
   const canonical = ALIASES.get(modelId) ?? modelId;
   return canonical === 'win68HeMax';
+}
+
+/** Local-only boards are edited in the standard UI but never own a HID session. */
+export function isLocalOnlyModel(modelId?: string | null): boolean {
+  if (!modelId || !isBoardModelId(modelId)) {
+    return false;
+  }
+  return getBoard(modelId).localOnly === true;
 }
 
 export function resolveCanonicalBoardId(modelId: string): string {
@@ -89,6 +113,9 @@ registerBoard(HERO68_BOARD);
 registerBoard(HERO68_XS_BOARD);
 registerBoard(HERO84_BOARD);
 registerBoard(WIN68_HE_MAX_BOARD);
+// Base product before the KZ variant so a shared identity string resolves to it first.
+registerBoard(WIN68_HE_BOARD);
+registerBoard(WIN68_HE_KZ_BOARD);
 
 export const BOARD_REGISTRY: ReadonlyMap<string, BoardDescriptor> = REGISTRY;
 export const BOARD_ALIASES: ReadonlyMap<string, string> = ALIASES;
@@ -123,7 +150,7 @@ export function allRegisteredKeyIds(): string[] {
 export function allRegisteredKeyPositions(): Readonly<Record<string, number>> {
   const merged: Record<string, number> = {};
   for (const board of REGISTRY.values()) {
-    if (board.protocol === 'xsyd') {
+    if (board.protocol === 'xsyd' || board.localOnly) {
       continue;
     }
     Object.assign(merged, board.keyIdToPos);
@@ -134,7 +161,7 @@ export function allRegisteredKeyPositions(): Readonly<Record<string, number>> {
 export function allRegisteredPosToKeyId(): ReadonlyMap<number, string> {
   const merged = new Map<number, string>();
   for (const board of REGISTRY.values()) {
-    if (board.protocol === 'xsyd') {
+    if (board.protocol === 'xsyd' || board.localOnly) {
       continue;
     }
     for (const [pos, keyId] of board.posToKeyId.entries()) {
@@ -168,6 +195,9 @@ export function detectBoardFromUuid(data?: ArrayLike<number> | null): HeroDevice
         .padStart(2, '0')
   ).join('');
   for (const board of REGISTRY.values()) {
+    if (board.localOnly) {
+      continue;
+    }
     if (board.usb.deviceUuids.includes(hex)) {
       return board.id;
     }
@@ -180,7 +210,7 @@ export function detectBoardFromUuid(data?: ArrayLike<number> | null): HeroDevice
       return 'hero68';
     }
     for (const board of REGISTRY.values()) {
-      if (data[5] === board.usb.modelByte) {
+      if (!board.localOnly && data[5] === board.usb.modelByte) {
         return board.id;
       }
     }
@@ -194,7 +224,7 @@ export function detectBoardFromProductName(productName?: string | null): HeroDev
   }
   const normalized = productName.trim().toLowerCase();
   for (const board of REGISTRY.values()) {
-    if (board.protocol === 'xsyd') {
+    if (board.protocol === 'xsyd' || board.localOnly) {
       continue;
     }
     if (board.usb.productNames.some(candidate => candidate.toLowerCase() === normalized)) {
@@ -211,7 +241,7 @@ export function detectBoardFromProductName(productName?: string | null): HeroDev
     return 'hero68';
   }
   for (const board of REGISTRY.values()) {
-    if (board.protocol === 'xsyd') {
+    if (board.protocol === 'xsyd' || board.localOnly) {
       continue;
     }
     if (
@@ -223,4 +253,3 @@ export function detectBoardFromProductName(productName?: string | null): HeroDev
   }
   return null;
 }
-export { offlineBoards, getOfflineBoard, type OfflineBoard } from './models/witmod';

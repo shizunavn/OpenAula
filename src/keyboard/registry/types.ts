@@ -1,12 +1,13 @@
 import type { PollingRate, ProfileSlot } from '../../protocol/hero68/types';
 import type { SwitchProfileId } from '../../protocol/hero68/switchProfiles';
 
-export type HeroDeviceModelId = 'hero68' | 'hero68Xs' | 'hero84' | 'win68HeMax' | 'win68';
+export type HeroDeviceModelId =
+  'hero68' | 'hero68Xs' | 'hero84' | 'win68HeMax' | 'win68' | 'win68He' | 'win68HeKz';
 
-export type ProtocolFamilyId = 'bytetech' | 'xsyd';
+export type ProtocolFamilyId = 'bytetech' | 'xsyd' | 'witmod';
 export type AdvancedKeyModeId = 'dks' | 'mt' | 'tgl' | 'socd' | 'mpt' | 'end';
 export type RgbColorModel = 'rgb24' | 'palette7';
-export type RgbPreviewEngineId = 'bytetech-arm' | 'xsyd';
+export type RgbPreviewEngineId = 'bytetech-arm' | 'xsyd' | 'witmod';
 export type TravelResolutionPolicy =
   /** Uses min(switch.travelMm, firmwareMaxTravelMm ?? Infinity); falls back to defaultMaxTravelMm */
   | 'switch-with-firmware-cap'
@@ -186,6 +187,11 @@ export type BoardDescriptor = {
   /** Backward-compatibility aliases (e.g. ['win68'] for 'win68HeMax') */
   aliases?: readonly string[];
   protocol: ProtocolFamilyId;
+  /**
+   * Board is edited and stored locally only: it never auto-connects, is skipped by
+   * USB/UUID detection, and no configuration write is implied by Save.
+   */
+  localOnly?: boolean;
   name: string;
   label: string;
   layoutTag: '60%' | '65%' | '75%' | '80%' | '96%' | '100%';

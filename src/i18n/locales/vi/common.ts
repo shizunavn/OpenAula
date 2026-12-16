@@ -292,6 +292,8 @@ export const VI_COMMON: Record<string, string> = {
   'Refresh from keyboard': 'Làm mới từ bàn phím',
   Synced: 'Đã đồng bộ',
   'Local preview': 'Xem trước cục bộ',
+  'Lighting changes are saved in this browser.': 'Thay đổi đèn được lưu trong trình duyệt này.',
+  'Reload browser profile': 'Đọc lại hồ sơ trong trình duyệt',
   'Syncing…': 'Đang đồng bộ…',
   Custom: 'Tùy chỉnh',
   Onboard: 'Trên bàn phím',
@@ -320,6 +322,27 @@ export const VI_COMMON: Record<string, string> = {
   'WebHID unavailable': 'WebHID không khả dụng',
   'Connection error': 'Lỗi kết nối',
   'Not connected': 'Chưa kết nối',
+  'Write Actuation/RT to keyboard': 'Ghi Actuation/RT xuống bàn phím',
+  'Writing…': 'Đang ghi…',
+  'Select keys on the Actuation or Rapid Trigger page to write them.':
+    'Chọn phím ở trang Actuation hoặc Rapid Trigger để ghi xuống.',
+  'Wrote {count} keys and read them back from the keyboard.':
+    'Đã ghi {count} phím và đọc lại khớp từ bàn phím.',
+  'Nothing to write: the keyboard already has these values.':
+    'Không cần ghi: bàn phím đã có đúng các giá trị này.',
+  'Profile {slot} loaded from this browser.': 'Đã mở hồ sơ {slot} từ trình duyệt này.',
+  'Save keeps this profile in this browser only. Actuation and Rapid Trigger can be written to the keyboard; remap, macros and lighting stay in the browser.':
+    'Lưu chỉ giữ hồ sơ này trong trình duyệt. Actuation và Rapid Trigger có thể ghi xuống bàn phím; gán phím, macro và đèn vẫn chỉ ở trình duyệt.',
+  'Connect the WIN 68 HE before writing to it.': 'Kết nối WIN 68 HE trước khi ghi xuống.',
+  'WIN 68 HE KZ firmware has no verified Actuation write path. Nothing was sent.':
+    'Firmware WIN 68 HE KZ chưa có đường ghi Actuation đã xác minh. Không gửi gì cả.',
+  'No keys were selected for the keyboard write.': 'Chưa chọn phím nào để ghi xuống bàn phím.',
+  'This keyboard or firmware does not match the Live Hall requirements.':
+    'Bàn phím hoặc firmware này không đáp ứng yêu cầu Live Hall.',
+  'USB disconnected. Reconnect and start Live Hall again.':
+    'USB đã ngắt. Cắm lại và bật Live Hall lần nữa.',
+  'Hall stop was not confirmed. Replug the keyboard before writing Actuation.':
+    'Chưa xác nhận dừng Hall. Rút và cắm lại bàn phím trước khi ghi Actuation.',
   '{count} key selected.': 'Đã chọn {count} phím.',
   '{count} keys selected.': 'Đã chọn {count} phím.',
   MIXED: 'NHIỀU GIÁ TRỊ',

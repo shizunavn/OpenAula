@@ -16,6 +16,8 @@ Formerly **OpenHero68** — existing installations upgrade in place and preserve
 | **AULA HERO 68 XS**    | ByteTech    | 3 onboard slots, 0.005 mm (5 µm) precision, 8K receiver, full WebHID + Windows tray service                  |
 | **AULA HERO84**        | ByteTech    | 3 onboard slots, verified lighting, Rapid Trigger, Actuation Point, WebHID + Windows tray service            |
 | **AULA WIN 68 HE MAX** | XSYD `0x5C` | 4 onboard slots (`Fn + P1..P4`), Smart Slot 3 virtualization, 4-mode SOCD, 7-node DKS, WebHID + Auto-Profile |
+| **AULA WIN 68 HE**     | Witmod      | Beta: browser profile for every page, Live Hall, and AP/RT write-back on firmware 3.14.30 only               |
+| **AULA WIN 68 HE KZ**  | Witmod      | Beta: browser profile and Live Hall; firmware has no verified AP/RT write path                               |
 
 > [!IMPORTANT]
 > **Own another Hall-effect keyboard?** [Submit a keyboard request](https://github.com/shizunavn/OpenAula/issues/new?template=add-a-board.yml) (see [docs/SUBMIT\_A\_BOARD.md](docs/SUBMIT_A_BOARD.md)). No coding required — share your exact model, firmware version, USB IDs, and a layout photo.
@@ -62,6 +64,7 @@ To update later, click **Check for updates** in the tray or **Update app** in th
 
 - **Platform:** The tray service is **Windows x64 only**; the web app requires a WebHID-capable browser (Chrome or Edge).
 - **WIN 68 HE MAX:** Virtual Gamepad and service Custom RGB streaming currently target the HERO68 / HERO 68 XS family.
+- **WIN 68 HE / KZ (Beta):** Profiles stay in this browser. Only Actuation and Rapid Trigger are written to the keyboard, and only on WIN 68 HE firmware 3.14.30; remap, macros, advanced keys, lighting and polling are browser-only. The Windows tray service does not handle these boards.
 - **Gamepad v1:** Supports one HERO68 / HERO 68 XS and one virtual Xbox controller; starts disabled on service launch; remove Advanced Keys on assigned keys first; no input-suppression method guarantees anti-cheat approval.
 - **Rhythm side lights & Tachyon Mode:** Rhythm side-light modes are demo-only until HERO68 side-LED protocol details are verified. Enabling 8000 Hz Tachyon Mode pauses lighting and Hall polling and restores previous lighting when turned off.
 
@@ -103,11 +106,12 @@ src/
     macro/                 Macro workspace state helpers
   app/                     App-level contexts, UI primitives, and hooks (sync, workspace, selection)
   keyboard/                Board layouts, switch assets, RGB/rhythm engines, and firmware models
-    registry/              BoardRegistry (`models/` for HERO68, HERO 68 XS, HERO84, WIN 68 HE MAX)
+    registry/              BoardRegistry (`models/` for HERO68, HERO 68 XS, HERO84, WIN 68 HE MAX, WIN 68 HE / KZ)
   protocol/                WebHID transport, driver abstraction (`driver.ts`), and device bridge
     hero68/                Core ByteTech protocol implementation (codec, commands, encoder, RGB, Hall)
     bytetech/              Thin ByteTech re-export layer over `hero68/`
     xsyd/                  XSYD `0x5C` protocol stack (WIN 68 HE MAX)
+    witmod/                WIN 68 HE `0xFF1B:0x91` codecs, local profile driver, Hall stream, AP/RT write
   state/                   Persisted drafts, profile hydration/share codes, macros, remap presets
   i18n/                    English (`locales/en.ts`), Vietnamese (`locales/vi/`), and error messages
 service/
@@ -134,6 +138,7 @@ docs/                      Feature guides, protocol specs, `re-notes/`, `release
 - [Gamepad \& shared Hall](docs/GAMEPAD.md) · [Gamepad validation](docs/GAMEPAD_VALIDATION.md)
 - [Macros UI](docs/MACRO_UI.md) · [Advanced Keys UI](docs/ADVANCED_KEYS_UI.md)
 - [ByteTech protocol notes](src/protocol/README.md) · [WIN 68 HE MAX (XSYD 0x5C) protocol](docs/xsyd-protocol.md)
+- [WIN 68 HE and WIN 68 HE KZ](docs/WIN68_HE_OFFLINE.md)
 - [Windows setup \& releases](docs/SETUP_UPDATES.md) · [All docs \& RE notes](docs/README.md) · [Changelog](CHANGELOG.md)
 
 ## Contributing

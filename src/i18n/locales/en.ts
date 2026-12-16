@@ -38,6 +38,8 @@ export const EN_PROFILES_AND_SERVICE: Readonly<Record<string, string>> = {
   Breathing: 'Breathing',
   Ripple: 'Ripple',
   'Local preview': 'Local preview',
+  'Lighting changes are saved in this browser.': 'Lighting changes are saved in this browser.',
+  'Reload browser profile': 'Reload browser profile',
   'Polling rate': 'Polling rate',
   'Custom colors': 'Custom colors',
   Effect: 'Effect',
@@ -92,6 +94,23 @@ export const EN_PROFILES_AND_SERVICE: Readonly<Record<string, string>> = {
   'Reset this draft?': 'Reset this draft?',
   'Reset draft': 'Reset draft',
   'Save locally': 'Save locally',
+  'Write Actuation/RT to keyboard': 'Write Actuation/RT to keyboard',
+  'Writing…': 'Writing…',
+  'Select keys on the Actuation or Rapid Trigger page to write them.':
+    'Select keys on the Actuation or Rapid Trigger page to write them.',
+  'Wrote {count} keys and read them back from the keyboard.':
+    'Wrote {count} keys and read them back from the keyboard.',
+  'Nothing to write: the keyboard already has these values.':
+    'Nothing to write: the keyboard already has these values.',
+  'Profile {slot} loaded from this browser.': 'Profile {slot} loaded from this browser.',
+  'Save keeps this profile in this browser only. Actuation and Rapid Trigger can be written to the keyboard; remap, macros and lighting stay in the browser.':
+    'Save keeps this profile in this browser only. Actuation and Rapid Trigger can be written to the keyboard; remap, macros and lighting stay in the browser.',
+  'Connect the WIN 68 HE before writing to it.': 'Connect the WIN 68 HE before writing to it.',
+  'WIN 68 HE KZ firmware has no verified Actuation write path. Nothing was sent.':
+    'WIN 68 HE KZ firmware has no verified Actuation write path. Nothing was sent.',
+  'No keys were selected for the keyboard write.': 'No keys were selected for the keyboard write.',
+  'Hall stop was not confirmed. Replug the keyboard before writing Actuation.':
+    'Hall stop was not confirmed. Replug the keyboard before writing Actuation.',
   'Unsaved changes': 'Unsaved changes',
   'Demo settings stay in this browser. USB is disabled.':
     'Demo settings stay in this browser. USB is disabled.',

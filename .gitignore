@@ -34,3 +34,6 @@ hub-aulacn/
 
 # Wrangler build cache and Pages temp files
 .wrangler/
+
+# Local handoff notes, not part of the published docs
+docs/*HANDOFF*.md

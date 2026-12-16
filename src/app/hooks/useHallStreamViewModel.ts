@@ -2,10 +2,25 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   HERO68_HALL_VISUAL_MAX_MM,
   hero68HallStream,
+  type HallStreamSource,
   type Hero68HallStreamState
 } from '../../protocol/hero68/hallStream';
+/** Any transport that can stream Hall telemetry into `hallStream`. */
+export type HallStreamController = {
+  start(
+    keyIds: readonly string[],
+    source: HallStreamSource,
+    allKeyIds: readonly string[]
+  ): Promise<void>;
+  stop(): Promise<void>;
+  /** False when the transport always streams every key of the board. */
+  filtersRequestedKeys?: boolean;
+  getRequestedKeyIds?: () => readonly string[];
+};
 export type UseHallStreamViewModelOptions = {
   hallStream: Hero68HallStreamState;
+  /** Defaults to the HERO68/XSYD stream; local boards inject their own transport. */
+  hallStreamController?: HallStreamController;
   modelKeyIds: readonly string[];
   selectedKeys: Set<string>;
   actuation: number;
@@ -27,6 +42,7 @@ function blurActiveControl() {
 }
 export function useHallStreamViewModel({
   hallStream,
+  hallStreamController,
   modelKeyIds,
   selectedKeys,
   actuation,
@@ -37,6 +53,7 @@ export function useHallStreamViewModel({
   setActivePage,
   setDeviceActionError
 }: UseHallStreamViewModelOptions) {
+  const controls: HallStreamController = hallStreamController ?? hero68HallStream;
   const [hallStreamPinnedKeyId, setHallStreamPinnedKeyId] = useState<string | null>(null);
   const hallStreamPreviewByKey = useMemo(
     () =>
@@ -116,7 +133,7 @@ export function useHallStreamViewModel({
       (hallStream.active || hallStream.starting) &&
       (activeRail !== 'keyboard' || !['stream', 'actuation', 'gamepad'].includes(activePage))
     ) {
-      void hero68HallStream.stop();
+      void controls.stop();
     }
     if (
       (hallStream.active || hallStream.starting) &&
@@ -124,7 +141,7 @@ export function useHallStreamViewModel({
       activePage === 'actuation' &&
       selectedKeys.size === 0
     ) {
-      void hero68HallStream.stop();
+      void controls.stop();
     }
   }, [
     showAdvancedPages,
@@ -138,15 +155,15 @@ export function useHallStreamViewModel({
   function toggleHallStreamPin(keyId: string) {
     setHallStreamPinnedKeyId(previous => (previous === keyId ? null : keyId));
   }
-  async function toggleHallStream(preferredKeyIds: Iterable<string>) {
+  async function toggleHallStream(preferredKeyIds: readonly string[]) {
     blurActiveControl();
     setDeviceActionError(null);
     try {
       if (hallStream.active || hallStream.starting) {
-        await hero68HallStream.stop();
+        await controls.stop();
         setHallStreamPinnedKeyId(null);
       } else {
-        await hero68HallStream.start(preferredKeyIds, 'direct-poll', modelKeyIds);
+        await controls.start(preferredKeyIds, 'direct-poll', modelKeyIds);
       }
     } catch (error) {
       setDeviceActionError(error instanceof Error ? error.message : String(error));
@@ -156,7 +173,11 @@ export function useHallStreamViewModel({
     if (!hallStream.active || hallStream.starting || activeRail !== 'keyboard') {
       return;
     }
-    const requested = hero68HallStream.getRequestedKeyIds();
+    // A transport that always streams every key has nothing to re-subscribe.
+    if (controls.filtersRequestedKeys === false) {
+      return;
+    }
+    const requested = controls.getRequestedKeyIds?.() ?? [];
     const desired =
       activePage === 'stream' ? [] : activePage === 'actuation' ? Array.from(selectedKeys) : null;
     if (desired === null) {
@@ -171,9 +192,9 @@ export function useHallStreamViewModel({
     let cancelled = false;
     void (async () => {
       try {
-        await hero68HallStream.stop();
+        await controls.stop();
         if (!cancelled) {
-          await hero68HallStream.start(desired, 'direct-poll', modelKeyIds);
+          await controls.start(desired, 'direct-poll', modelKeyIds);
         }
       } catch (error) {
         if (!cancelled) {
@@ -197,7 +218,7 @@ export function useHallStreamViewModel({
     await toggleHallStream([]);
   }
   async function handleActuationHallStreamToggle() {
-    await toggleHallStream(selectedKeys);
+    await toggleHallStream(Array.from(selectedKeys));
   }
   return {
     hallStreamPinnedKeyId,

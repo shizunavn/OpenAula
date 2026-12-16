@@ -1,6 +1,8 @@
-// HE 3.14.30 offline evidence only. KZ uses the layout, not these firmware claims.
+// Browser evidence for HE firmware 3.14.30 only. KZ uses the layout, not these claims.
 export const witmodCapabilities = {
   rgb: { staticBanks: 2, flashBacked: true, stream: false, sideStream: false },
-  hall: { offlineDecode: true, live: false, frequencyHz: null },
+  // `live` marks the Hall test stream implemented in `liveHall.ts`; the cadence is
+  // not measured, so `frequencyHz` stays null.
+  hall: { offlineDecode: true, live: true, frequencyHz: null },
   hardwareVerified: false
 } as const;

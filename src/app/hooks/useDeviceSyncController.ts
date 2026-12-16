@@ -287,10 +287,15 @@ export function useDeviceSyncController({
 }: UseDeviceSyncControllerOptions) {
   const autoConnectStartedRef = useRef(false);
   const [checkingConnection, setCheckingConnection] = useState(true);
+  const localDrafts = useRef(new Map<string, ProfileDraft>());
   const profileSwitchAllowedAtRef = useRef(0);
-  const isAnyDeviceConnected = () => isAnyProtocolConnected();
+  const isLocalModel = (model: HeroDeviceModelId = deviceModel) =>
+    getBoard(model).localOnly === true;
   const resolveActiveDriver = (model: HeroDeviceModelId = deviceModel) =>
-    getActiveConnectedDriver() ?? getProtocolDriver(getBoard(model).protocol);
+    isLocalModel(model)
+      ? getProtocolDriver(getBoard(model).protocol)
+      : (getActiveConnectedDriver() ?? getProtocolDriver(getBoard(model).protocol));
+  const isAnyDeviceConnected = () => isLocalModel() || isAnyProtocolConnected();
 
   function currentProfileDraft(): ProfileDraft {
     return {
@@ -328,6 +333,10 @@ export function useDeviceSyncController({
         selectedSwitchId
       }
     };
+  }
+
+  function localDraftKey(slot: ProfileSlot) {
+    return deviceModel + ':' + slot;
   }
 
   function restoreProfileDraft(draft?: ProfileDraft, keyIds: readonly string[] = modelKeyIds) {
@@ -503,6 +512,11 @@ export function useDeviceSyncController({
     autoConnectStartedRef.current = true;
     void (async () => {
       try {
+        if (isLocalModel()) {
+          // Local boards have no HID session: the stored profile is the "device".
+          await hydrateConnectedDevice();
+          return;
+        }
         const connectedDriver = await autoConnectAnyProtocol();
         if (connectedDriver) {
           await hydrateConnectedDevice();
@@ -535,8 +549,9 @@ export function useDeviceSyncController({
     setDeviceActionError(null);
     setDeviceReadState('idle');
     setLoadedProfileSlot(null);
-    const activeDriver = getActiveConnectedDriver() ?? getProtocolDriver('bytetech');
-    const detectedModel = await activeDriver.detectModel().catch(() => null);
+    const activeDriver = resolveActiveDriver();
+    const local = isLocalModel();
+    const detectedModel = local ? deviceModel : await activeDriver.detectModel().catch(() => null);
     const unitMm = activeDriver.connected ? await activeDriver.syncPrecision() : 0.01;
     const targetModel = activeDriver.resolveConnectedModel(detectedModel, deviceModel, unitMm);
     setDeviceActionError(
@@ -548,6 +563,11 @@ export function useDeviceSyncController({
       selectDeviceModel(targetModel);
     }
     const activeSlot = await readCurrentProfileSlot().catch(() => profileSlot);
+    if (local) {
+      setProfileSlot(activeSlot);
+      await handleReadFromDevice(activeSlot, undefined, targetModel);
+      return;
+    }
     setProfileDrafts(previous => ({
       ...previous,
       [profileSlot]: currentProfileDraft()
@@ -569,6 +589,9 @@ export function useDeviceSyncController({
   async function handleDeviceConnection() {
     setDeviceActionError(null);
     setDeviceReadState('idle');
+    if (isLocalModel()) {
+      return;
+    }
     try {
       if (deviceConnectionState === 'connected') {
         if (hallStream.active || hallStream.starting) {
@@ -618,7 +641,12 @@ export function useDeviceSyncController({
     try {
       await readAndApplyProfile(
         slot,
-        draft ?? (slot === profileSlot ? currentProfileDraft() : profileDrafts[slot]),
+        draft ??
+          (isLocalModel(targetModel)
+            ? undefined
+            : slot === profileSlot
+              ? currentProfileDraft()
+              : profileDrafts[slot]),
         targetModel
       );
     } finally {
@@ -636,8 +664,10 @@ export function useDeviceSyncController({
     setDeviceActionError(null);
     setDeviceReadState('reading');
     setLoadedProfileSlot(null);
-    const activeDriver = getActiveConnectedDriver() ?? getProtocolDriver('bytetech');
-    const detectedModel = await activeDriver.detectModel().catch(() => null);
+    const activeDriver = resolveActiveDriver(targetModel);
+    const detectedModel = isLocalModel(targetModel)
+      ? targetModel
+      : await activeDriver.detectModel().catch(() => null);
     if (!detectedModel) {
       setDeviceReadState('error');
       setDeviceActionError(
@@ -750,6 +780,12 @@ export function useDeviceSyncController({
       return;
     }
     profileSwitchAllowedAtRef.current = now + 200;
+    if (isLocalModel()) {
+      localDrafts.current.set(localDraftKey(profileSlot), currentProfileDraft());
+      setProfileSlot(slot);
+      await handleReadFromDevice(slot, localDrafts.current.get(localDraftKey(slot)));
+      return;
+    }
     const activeDriver = getActiveConnectedDriver();
     if (activeDriver?.viaService) {
       await gamepadService.profile(slot).catch(e => setDeviceActionError(String(e)));
@@ -774,7 +810,7 @@ export function useDeviceSyncController({
     if (profileBusyRef.current) {
       return false;
     }
-    const activeDriver = getActiveConnectedDriver();
+    const activeDriver = resolveActiveDriver();
     if (!activeDriver?.saveProfileName) {
       setProfileNames(previous => ({
         ...previous,
@@ -882,9 +918,9 @@ export function useDeviceSyncController({
     if (profileBusyRef.current) {
       return;
     }
-    const activeDriver = getActiveConnectedDriver();
+    const activeDriver = resolveActiveDriver();
     if (!activeDriver) {
-      setDeviceActionError('Connect HERO68 before saving.');
+      setDeviceActionError('Connect the keyboard before saving.');
       return;
     }
     if (loadedProfileSlot !== profileSlot) {
@@ -980,7 +1016,7 @@ export function useDeviceSyncController({
           );
           setAdvancedBaseline(verified);
         }
-        if ((rgbPending || customRgbChanged) && !tachyon) {
+        if ((rgbPending || customRgbChanged) && (!tachyon || isLocalModel())) {
           if (activePage === 'rgb' && activeRgbTab === 'onboard' && activeDriver.viaService) {
             const result = await rgbService.mode('onboard');
             publishRgbServiceStatus(result);

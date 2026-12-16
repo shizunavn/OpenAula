@@ -4,6 +4,7 @@ import hero68Thumb from '../../assets/hero68.png';
 import hero68XsThumb from '../../assets/hero68xs.png';
 import hero84Thumb from '../../assets/hero84.png';
 import win68Thumb from '../../assets/win68HeMax.png';
+import win68HeThumb from '../../assets/win68He.webp';
 
 const BUILTIN_THUMBNAILS: Readonly<Record<string, string>> = {
   hero68: hero68Thumb,
@@ -11,7 +12,9 @@ const BUILTIN_THUMBNAILS: Readonly<Record<string, string>> = {
   hero68xs: hero68XsThumb,
   hero84: hero84Thumb,
   win68HeMax: win68Thumb,
-  win68: win68Thumb
+  win68: win68Thumb,
+  win68He: win68HeThumb,
+  win68HeKz: win68HeThumb
 };
 import { KeyboardModelSelect } from './KeyboardModelSelect';
 import { useI18n } from '../../i18n';
@@ -20,12 +23,21 @@ import { getBoard } from '../../keyboard/registry';
 import type { Hero68ConnectionState } from '../../protocol/hero68/webhid';
 import type { ProfileSlot } from '../../protocol/hero68/types';
 
+export type DeviceLiveWriteState = {
+  busy: boolean;
+  disabled: boolean;
+  message: string | null;
+  error: string | null;
+  onWrite: () => void;
+};
+
 export type DeviceConnectionPanelProps = {
   deviceConnectionState: Hero68ConnectionState;
+  /** Local board: the profile lives in this browser and only Actuation/RT reach the keyboard. */
+  localMode?: boolean;
   checkingConnection: boolean;
   deviceModel: HeroDeviceModelId;
   selectedModel: HeroDeviceModel;
-  onSelectWitmod: () => void;
   onSelectDeviceModel: (nextModel: HeroDeviceModelId) => void;
   onConnectOrDisconnect: () => void;
   profileSlot: ProfileSlot;
@@ -36,14 +48,15 @@ export type DeviceConnectionPanelProps = {
   deviceActionError: string | null;
   deviceError: string | null;
   isXs?: boolean;
+  liveWrite?: DeviceLiveWriteState;
 };
 
 export function DeviceConnectionPanel({
   deviceConnectionState,
+  localMode = false,
   checkingConnection,
   deviceModel,
   selectedModel,
-  onSelectWitmod,
   onSelectDeviceModel,
   onConnectOrDisconnect,
   profileSlot,
@@ -53,20 +66,22 @@ export function DeviceConnectionPanel({
   deviceReadState,
   deviceActionError,
   deviceError,
-  isXs
+  isXs,
+  liveWrite
 }: DeviceConnectionPanelProps) {
   const { tr } = useI18n();
-  const deviceConnected = deviceConnectionState === 'connected';
+  const deviceConnected = localMode || deviceConnectionState === 'connected';
   const activeBoard = getBoard(deviceModel);
   const showHero68XsThumb =
     activeBoard.performance.distanceUnitMm <= 0.005 ||
-    (deviceConnected && Boolean(isXs) && activeBoard.id === 'hero68');
+    (deviceConnectionState === 'connected' && Boolean(isXs) && activeBoard.id === 'hero68');
   const activeThumbnail = showHero68XsThumb
     ? hero68XsThumb
     : (BUILTIN_THUMBNAILS[activeBoard.id] ?? activeBoard.thumbnail ?? selectedModel.thumbnail);
   const deviceConnecting = deviceConnectionState === 'connecting';
-  const deviceStatusLabel =
-    deviceConnectionState === 'connected'
+  const deviceStatusLabel = localMode
+    ? tr('Local profile')
+    : deviceConnectionState === 'connected'
       ? tr('Connected')
       : deviceConnectionState === 'connecting'
         ? tr('Connecting…')
@@ -79,7 +94,12 @@ export function DeviceConnectionPanel({
   const deviceFeedback =
     (rawFeedback ? tr(rawFeedback) : null) ??
     (deviceReadState === 'success'
-      ? tr('Profile {slot} loaded from keyboard.', { slot: profileSlot })
+      ? tr(
+          localMode
+            ? 'Profile {slot} loaded from this browser.'
+            : 'Profile {slot} loaded from keyboard.',
+          { slot: profileSlot }
+        )
       : null);
 
   const onboardSlots = useMemo<readonly ProfileSlot[]>(
@@ -89,10 +109,10 @@ export function DeviceConnectionPanel({
   // A connected keyboard decides the model by its UUID or handshake. Letting the selector
   // switch it would write another model's key tables into this board.
   const modelLocked =
-    checkingConnection || deviceConnected || deviceConnectionState === 'connecting';
+    checkingConnection || deviceConnectionState === 'connected' || deviceConnecting;
 
   return (
-    <div className={`device-panel is-${deviceConnectionState}`}>
+    <div className={`device-panel is-${localMode ? 'local' : deviceConnectionState}`}>
       <div className="device-card device-card-static">
         <span className="device-thumb">
           <img
@@ -108,34 +128,55 @@ export function DeviceConnectionPanel({
           </small>
           <KeyboardModelSelect
             model={deviceModel}
-            onSelect={id => {
-              if (id === 'win68He') onSelectWitmod();
-              else onSelectDeviceModel(id);
-            }}
+            onSelect={onSelectDeviceModel}
             disabled={modelLocked}
           />
         </span>
         <Activity size={17} className="device-state-icon" aria-hidden="true" />
       </div>
 
+      {localMode && (
+        <div className="device-beta-note" role="note">
+          <strong>{tr('Beta testing')}</strong>
+          <span>
+            {tr(
+              'Save keeps this profile in this browser only. Actuation and Rapid Trigger can be written to the keyboard; remap, macros and lighting stay in the browser.'
+            )}
+          </span>
+        </div>
+      )}
+
       <div className="device-controls">
-        <button
-          type="button"
-          className={`device-connect-button ${deviceConnected ? 'is-connected' : ''}`}
-          onClick={onConnectOrDisconnect}
-          disabled={
-            checkingConnection ||
-            profileBusy ||
-            deviceConnecting ||
-            deviceConnectionState === 'unsupported'
-          }
-        >
-          {deviceConnecting
-            ? tr('Connecting…')
-            : deviceConnected
-              ? tr('Disconnect')
-              : tr('Connect')}
-        </button>
+        {localMode ? (
+          liveWrite ? (
+            <button
+              type="button"
+              className="device-connect-button"
+              onClick={liveWrite.onWrite}
+              disabled={liveWrite.busy || liveWrite.disabled}
+            >
+              {liveWrite.busy ? tr('Writing…') : tr('Write Actuation/RT to keyboard')}
+            </button>
+          ) : null
+        ) : (
+          <button
+            type="button"
+            className={`device-connect-button ${deviceConnectionState === 'connected' ? 'is-connected' : ''}`}
+            onClick={onConnectOrDisconnect}
+            disabled={
+              checkingConnection ||
+              profileBusy ||
+              deviceConnecting ||
+              deviceConnectionState === 'unsupported'
+            }
+          >
+            {deviceConnecting
+              ? tr('Connecting…')
+              : deviceConnectionState === 'connected'
+                ? tr('Disconnect')
+                : tr('Connect')}
+          </button>
+        )}
 
         <div className="profile-slot-row">
           <span>{tr('Profile slot')}</span>
@@ -161,10 +202,29 @@ export function DeviceConnectionPanel({
           onClick={onReadFromDevice}
           disabled={!deviceConnected || profileBusy}
         >
-          {deviceReadState === 'reading' ? tr('Reading…') : tr('Read from device')}
+          {tr(
+            deviceReadState === 'reading'
+              ? 'Reading…'
+              : localMode
+                ? 'Reload browser profile'
+                : 'Read from device'
+          )}
         </button>
       </div>
 
+      {liveWrite?.error && (
+        <div className="device-feedback is-error" role="alert">
+          {tr(liveWrite.error)}
+        </div>
+      )}
+      {liveWrite?.message && (
+        <div className="device-feedback is-success">{tr(liveWrite.message)}</div>
+      )}
+      {localMode && liveWrite?.disabled && !liveWrite.error && (
+        <div className="device-feedback">
+          {tr('Select keys on the Actuation or Rapid Trigger page to write them.')}
+        </div>
+      )}
       {deviceFeedback && (
         <div
           className={`device-feedback ${deviceActionError || deviceError ? 'is-error' : 'is-success'}`}

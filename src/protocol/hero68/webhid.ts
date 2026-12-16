@@ -1,4 +1,3 @@
-import { offerPreview, witmodFilter } from '../witmod/discovery';
 import { useSyncExternalStore } from 'react';
 import { registerHero68Protocol, type Hero68Transport } from '../deviceBridge';
 import { hexToBytes } from '../hex';
@@ -293,18 +292,11 @@ export class Hero68DeviceManager implements Hero68Transport {
         const requested = await hid.requestDevice({
           // Official AULA HUB asks by VID/PID (0x372e:0x103e wired + 0x372e:0x1000 / 0x106c wireless receivers),
           // and the WIN 68 HE MAX by 0x1c4f:0xee88 / 0x1ca2:0x1901.
-          filters: [
-            witmodFilter,
-            ...HERO_USB_FILTERS.map(filter => ({
-              vendorId: filter.vendorId,
-              productId: filter.productId
-            }))
-          ]
+          filters: HERO_USB_FILTERS.map(filter => ({
+            vendorId: filter.vendorId,
+            productId: filter.productId
+          }))
         });
-        if (offerPreview(requested)) {
-          this.#setSnapshot({ state: 'disconnected', error: null });
-          return false;
-        }
         devices = requested.filter(isHero68ControlDevice);
       }
       if (devices.length !== 1) {

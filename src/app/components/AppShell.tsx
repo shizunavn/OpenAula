@@ -50,15 +50,7 @@ import { SidebarItem } from './SidebarItem';
 import { SwitchStemMenuIcon } from './SwitchStemMenuIcon';
 import { UndoRedoButtons } from './UndoRedoButtons';
 
-type LocalKeyboard = {
-  name: string;
-  profileLabel: string;
-  pages: ReadonlyArray<{ id: string; label: string; icon: ReactNode }>;
-  settingsLabel: string;
-};
-
 export type AppShellProps = {
-  localKeyboard?: LocalKeyboard;
   activeRail: 'keyboard' | 'settings' | 'help';
   onSelectRail: (rail: 'keyboard' | 'settings' | 'help') => void;
   activePage: string;
@@ -76,6 +68,8 @@ export type AppShellProps = {
   onSelectProfileSlot: (slot: ProfileSlot) => void;
   activeRgbTab: RgbTab;
   deviceConnected: boolean;
+  /** Local board: Save writes to this browser instead of the keyboard. */
+  localMode?: boolean;
   profileBusy: boolean;
   canSaveAll: boolean;
   saveState: 'idle' | 'sent';
@@ -108,7 +102,6 @@ export type AppShellProps = {
 };
 
 export function AppShell({
-  localKeyboard,
   activeRail,
   onSelectRail,
   activePage,
@@ -126,6 +119,7 @@ export function AppShell({
   onSelectProfileSlot,
   activeRgbTab,
   deviceConnected,
+  localMode = false,
   profileBusy,
   canSaveAll,
   saveState,
@@ -152,6 +146,7 @@ export function AppShell({
   children
 }: AppShellProps) {
   const tr = useT();
+  const supportsGamepad = getBoard(deviceModel).capabilities.maxGamepadBindings > 0;
   const { autoProfile, hasBgService, isServiceOutdated, requiredServiceVersion } = useBgService();
   const [profileOpen, setProfileOpen] = useState(false);
   const [editingProfile, setEditingProfile] = useState<WootProfileMetadata | null>(null);
@@ -201,7 +196,7 @@ export function AppShell({
     return [...onboardRecs, ...linkedProfiles, ...inactiveProfiles];
   }, [inactiveProfiles, linkedProfiles, maxOnboardSlots, resolvedOnboardMeta]);
 
-  const canSave = canSaveAll && (deviceConnected || Boolean(localKeyboard));
+  const canSave = canSaveAll && deviceConnected;
 
   // Global Ctrl+S / Cmd+S shortcut for Save
   useEffect(() => {
@@ -238,8 +233,10 @@ export function AppShell({
       { id: 'macros', label: tr('Macros'), icon: <ListOrdered size={18} />, advanced: false },
       { id: 'gamepad', label: tr('Gamepad'), icon: <Gamepad2 size={18} />, advanced: true }
     ];
-    return items.filter(item => showAdvancedPages || !item.advanced);
-  }, [showAdvancedPages, tr]);
+    return items.filter(
+      item => (showAdvancedPages || !item.advanced) && (item.id !== 'gamepad' || supportsGamepad)
+    );
+  }, [showAdvancedPages, supportsGamepad, tr]);
 
   const keyboardSettingsItems = useMemo(
     () => [
@@ -290,26 +287,22 @@ export function AppShell({
 
             {devicePanel}
 
-            {!localKeyboard && (
-              <>
-                <div className="sidebar-section-label">{tr('Profiles')}</div>
-                <SidebarItem
-                  icon={<Zap size={18} />}
-                  label={tr('Quick Settings')}
-                  active={activePage === 'quick'}
-                  onClick={() => onSelectPage('quick')}
-                />
-                <SidebarItem
-                  icon={<Sparkles size={18} />}
-                  label={tr('My Profile')}
-                  active={activePage === 'profile'}
-                  onClick={() => onSelectPage('profile')}
-                />
-              </>
-            )}
+            <div className="sidebar-section-label">{tr('Profiles')}</div>
+            <SidebarItem
+              icon={<Zap size={18} />}
+              label={tr('Quick Settings')}
+              active={activePage === 'quick'}
+              onClick={() => onSelectPage('quick')}
+            />
+            <SidebarItem
+              icon={<Sparkles size={18} />}
+              label={tr('My Profile')}
+              active={activePage === 'profile'}
+              onClick={() => onSelectPage('profile')}
+            />
 
             <div className="sidebar-section-label">{tr('Keyboard Configuration')}</div>
-            {(localKeyboard?.pages ?? sidebarItems).map(item => (
+            {sidebarItems.map(item => (
               <SidebarItem
                 key={item.id}
                 icon={item.icon}
@@ -341,10 +334,7 @@ export function AppShell({
             {devicePanel}
 
             <div className="sidebar-section-label">{tr('Keyboard settings')}</div>
-            {(localKeyboard
-              ? [{ id: 'general', label: localKeyboard.settingsLabel, icon: <KeyboardMenuIcon /> }]
-              : keyboardSettingsItems
-            ).map(item => (
+            {keyboardSettingsItems.map(item => (
               <SidebarItem
                 key={item.id}
                 icon={item.icon}
@@ -354,20 +344,16 @@ export function AppShell({
               />
             ))}
 
-            {!localKeyboard && (
-              <>
-                <div className="sidebar-section-label">{tr('Interface settings')}</div>
-                {uiSettingsItems.map(item => (
-                  <SidebarItem
-                    key={item.id}
-                    icon={item.icon}
-                    label={item.label}
-                    active={activeSettingsPage === item.id}
-                    onClick={() => onSelectSettingsPage(item.id)}
-                  />
-                ))}
-              </>
-            )}
+            <div className="sidebar-section-label">{tr('Interface settings')}</div>
+            {uiSettingsItems.map(item => (
+              <SidebarItem
+                key={item.id}
+                icon={item.icon}
+                label={item.label}
+                active={activeSettingsPage === item.id}
+                onClick={() => onSelectSettingsPage(item.id)}
+              />
+            ))}
 
             <div className="sidebar-version">
               {BRAND.displayName} <span>v{uiVersion} UI</span>
@@ -386,19 +372,10 @@ export function AppShell({
       </aside>
 
       <main className={`workspace ${activeRail === 'settings' ? 'workspace-settings' : ''}`}>
-        {(activeRail !== 'settings' || localKeyboard) && (
+        {activeRail !== 'settings' && (
           <header className="topbar">
             <div className="profile-control-wrap">
-              {localKeyboard ? (
-                <div className="page-title-bar">
-                  <span className="profile-icon">
-                    <KeyboardMenuIcon />
-                  </span>
-                  <strong>
-                    {localKeyboard.name} · {localKeyboard.profileLabel}
-                  </strong>
-                </div>
-              ) : showKeyboardArea && activePage === 'macros' ? (
+              {showKeyboardArea && activePage === 'macros' ? (
                 <div className="page-title-bar">
                   <span className="profile-icon">
                     <ListOrdered size={17} />
@@ -515,7 +492,7 @@ export function AppShell({
               {showKeyboardArea &&
               (activePage === 'gamepad' || (activePage === 'rgb' && activeRgbTab === 'rhythm')) ? (
                 <span className="profile-status">{tr('Changes apply automatically')}</span>
-              ) : !localKeyboard && showKeyboardArea && activePage === 'macros' ? (
+              ) : showKeyboardArea && activePage === 'macros' ? (
                 <span className="profile-status">{tr('Local + HERO68 macro library')}</span>
               ) : (
                 <>
@@ -550,7 +527,7 @@ export function AppShell({
                       <>
                         {canSave && <span className="woot-save-dot" />}
                         <Save size={15} />
-                        {localKeyboard
+                        {localMode
                           ? tr('Save locally')
                           : activeProfileNamespace === 'inactive'
                             ? tr('Save profile')

@@ -31,19 +31,14 @@ export function RgbToolbarSlot({
   const host = notice ? hosts.notices : hosts.actions;
   return visible && host ? createPortal(children, host) : null;
 }
-export function RgbWorkspace({
-  tab,
-  onTab,
-  disabled,
-  output,
-  children
-}: {
-  tab: Tab;
-  onTab: (tab: Tab) => void;
-  disabled: boolean;
-  output: Tab;
-  children: ReactNode;
-}) {
+type RgbWorkspaceProps = { children: ReactNode } & (
+  | { localPreview: true }
+  | { localPreview?: false; tab: Tab; onTab: (tab: Tab) => void; disabled: boolean; output: Tab }
+);
+
+export function RgbWorkspace(props: RgbWorkspaceProps) {
+  const { children, localPreview } = props;
+  const output = localPreview ? 'onboard' : props.output;
   const { tr } = useI18n();
   const root = useRef<HTMLDivElement>(null);
   const [actions, setActions] = useState<HTMLDivElement | null>(null);
@@ -77,25 +72,27 @@ export function RgbWorkspace({
           <h1>RGB</h1>
         </header>
         <div className="rgb-workspace-toolbar">
-          <div className="rgb-editor-tabs" role="group" aria-label={tr('RGB mode')}>
-            {(
-              [
-                ['onboard', 'Onboard Effects'],
-                ['custom', 'Custom Effects'],
-                ['rhythm', 'Rhythm Sync']
-              ] as const
-            ).map(([id, name]) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={tab === id}
-                disabled={disabled}
-                onClick={() => onTab(id)}
-              >
-                {tr(name)}
-              </button>
-            ))}
-          </div>
+          {!localPreview && (
+            <div className="rgb-editor-tabs" role="group" aria-label={tr('RGB mode')}>
+              {(
+                [
+                  ['onboard', 'Onboard Effects'],
+                  ['custom', 'Custom Effects'],
+                  ['rhythm', 'Rhythm Sync']
+                ] as const
+              ).map(([id, name]) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={props.tab === id}
+                  disabled={props.disabled}
+                  onClick={() => props.onTab(id)}
+                >
+                  {tr(name)}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="rgb-toolbar-output">
             <span
               className={`rgb-output-state ${output !== 'onboard' ? 'is-running' : ''}`}
@@ -103,11 +100,13 @@ export function RgbWorkspace({
             >
               <i aria-hidden="true" />
               {tr(
-                output === 'custom'
-                  ? 'Output: Custom'
-                  : output === 'rhythm'
-                    ? 'Output: Rhythm'
-                    : 'Using onboard lighting'
+                localPreview
+                  ? 'Local preview'
+                  : output === 'custom'
+                    ? 'Output: Custom'
+                    : output === 'rhythm'
+                      ? 'Output: Rhythm'
+                      : 'Using onboard lighting'
               )}
             </span>
             <div className="rgb-toolbar-actions" ref={setActions} />

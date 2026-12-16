@@ -53,6 +53,7 @@ import {
   saveXsydSavedRgb
 } from './xsyd/rgb';
 import { xsydDeviceManager } from './xsyd/webhid';
+import { witmodLocalDriver } from './witmod/localDriver';
 
 export type SaveConfigurationOutcome = {
   mode: 'sent';
@@ -379,6 +380,8 @@ export function registerProtocolDriver(driver: KeyboardProtocolDriver): Keyboard
 
 registerProtocolDriver(bytetechDriver);
 registerProtocolDriver(xsydDriver);
+// Local-only profile store: never connected, never auto-connected.
+registerProtocolDriver(witmodLocalDriver);
 
 export const PROTOCOL_REGISTRY: ReadonlyMap<ProtocolFamilyId, KeyboardProtocolDriver> = DRIVERS;
 

@@ -111,6 +111,20 @@ function switchOptionsForModel(model?: HeroDeviceModelId): SwitchOption[] {
     if (board.protocol === 'xsyd') {
       return WIN68_SWITCH_OPTIONS;
     }
+    if (board.protocol === 'witmod') {
+      // The WIN 68 HE accepts three firmware switch IDs; the shared HERO68 catalog
+      // describes different switches under the same IDs.
+      return board.switches.switches.map(sw => ({
+        id: sw.id,
+        name: sw.name,
+        fullName: `${sw.name} Switch`,
+        brand: `${board.label} (firmware ID ${sw.firmwareId})`,
+        accent: sw.color,
+        note: `ID ${sw.firmwareId} · ${sw.travelMm.toFixed(1)} mm`,
+        travelMm: sw.travelMm,
+        ...SWITCH_IMAGES[sw.id]
+      }));
+    }
     const allowedIds = new Set(board.switches.switches.map(sw => sw.id));
     const filtered = SWITCH_OPTIONS.filter(opt => allowedIds.has(opt.id));
     if (filtered.length) {

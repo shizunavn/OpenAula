@@ -35,6 +35,8 @@ import { useI18n } from '../i18n';
 type Props = {
   advancedBindings: AdvancedBinding[];
   layers: RemapLayers;
+  /** Factory layer used by "Restore key". Defaults to the shared HERO68 tables. */
+  factoryLayers?: RemapLayers;
   busy: boolean;
   dirtyCount: number;
   canSave: boolean;
@@ -129,6 +131,7 @@ const REMAP_GROUPS = [
 export default function KeyRemapPage({
   advancedBindings,
   layers,
+  factoryLayers = FACTORY_REMAP_LAYERS,
   busy,
   dirtyCount,
   canSave,
@@ -504,9 +507,9 @@ export default function KeyRemapPage({
               disabled={
                 !keyId ||
                 busy ||
-                (keyId !== null && layers[layer][keyId] === FACTORY_REMAP_LAYERS[layer][keyId])
+                (keyId !== null && layers[layer][keyId] === factoryLayers[layer][keyId])
               }
-              onClick={() => keyId && onAssign(layer, keyId, FACTORY_REMAP_LAYERS[layer][keyId])}
+              onClick={() => keyId && onAssign(layer, keyId, factoryLayers[layer][keyId])}
             >
               <RotateCcw size={14} />
               {tr('Restore key')}

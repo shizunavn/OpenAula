@@ -7,9 +7,9 @@ async function bundle(input){
  const b=await rolldown({input});
  try{const {output}=await b.generate({format:'esm',codeSplitting:false});return import('data:text/javascript;base64,'+Buffer.from(output[0].code).toString('base64'))}finally{await b.close()}
 }
-const [registry,d,h,m,l,profile]=await Promise.all(['keyboard/registry/index','protocol/witmod/driver','protocol/witmod/hall','protocol/witmod/mapping','protocol/witmod/lighting','protocol/witmod/profile'].map(x=>bundle('src/'+x+'.ts')));
+const [registry,d,h,m,l,profile,witmod]=await Promise.all(['keyboard/registry/index','protocol/witmod/driver','protocol/witmod/hall','protocol/witmod/mapping','protocol/witmod/lighting','protocol/witmod/profile','keyboard/registry/models/witmod'].map(x=>bundle('src/'+x+'.ts')));
 const bytes=s=>Uint8Array.from(Buffer.from(s,'hex'));
-const [board,kz]=registry.offlineBoards;
+const [board,kz]=witmod.offlineBoards;
 test('identity needs collection, report, product and valid version',async()=>{
  const p=bytes(f.identity[0][1].hex);
  assert.deepEqual(d.sample('identity'),bytes(f.identity[0][0].hex));
@@ -25,7 +25,7 @@ test('identity needs collection, report, product and valid version',async()=>{
  assert.deepEqual(Object.values(d.witmodDriver.permissions),[false,false,false]);
 });
 test('P4 all 62 outbound function cases match vendor byte order on both layouts',()=>{
- for(const b of registry.offlineBoards){
+ for(const b of witmod.offlineBoards){
  const pf=profile.defaults(b);
  const v=profile.preview(b,pf);
  const macros=m.encodeMacros([{index:0,count:1,type:1,steps:[{hid:26,state:1,type:0,delay:0},{hid:26,state:0,type:0,delay:40}]}]);
@@ -99,18 +99,18 @@ test('offline save validates edited keys without touching any HID endpoint',()=>
  assert.throws(()=>d.witmodDriver.send(result.base[0]));
  }
 });
-test('discovery offers only a preview for the shared USB interface', async () => {
- const {isWitmodCandidate, offerPreview, witmodFilter} = await bundle('src/protocol/witmod/discovery.ts');
+test('discovery accepts only the shared vendor collection', async () => {
+ const {isWitmodCandidate, witmodFilter} = await bundle('src/protocol/witmod/discovery.ts');
  const {vendorId,productId,usagePage,usage}=board.usb;
  assert.deepEqual(witmodFilter,{vendorId,productId,usagePage,usage});
  const candidate={vendorId,productId,collections:[{usagePage,usage}],open:()=>assert.fail(),sendReport:()=>assert.fail()};
- assert.equal(offerPreview([candidate]),true);
+ assert.equal(isWitmodCandidate(candidate),true);
  for(const patch of [{productId:0},{vendorId:0},{collections:undefined},{collections:[{usagePage,usage:0},{usage,usagePage:0}]}])
    assert.equal(isWitmodCandidate({...candidate,...patch}),false);
 });
 
 test('offline base assignments persist and cannot reference missing or conflicting slots', () => {
- for (const b of registry.offlineBoards) {
+ for (const b of witmod.offlineBoards) {
   const p=profile.defaults(b);
   assert.equal(profile.restore(b,JSON.stringify(p)).keys[46].binding,undefined);
   p.keys[46].binding=3;

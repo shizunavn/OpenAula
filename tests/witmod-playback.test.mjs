@@ -76,7 +76,7 @@ test('capture and playback reject malformed rows or indices absent from the curr
   const smallerBoard = {
     ...board,
     keys: board.keys.filter(k => k.index !== 46),
-    rows: board.rows.map(row => row.filter(k => k.index !== 46))
+    rows: board.rows.map(row => row.filter(k => k.matrixKey !== 46))
   };
   assert.throws(() => play.parseCapture(fixture, smallerBoard), RangeError);
   assert.equal(play.timeline(smallerBoard, draft.keys, samples, 0)(100).depths.size, 0);

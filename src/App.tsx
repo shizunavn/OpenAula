@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import AdvancedKeysPage from './components/AdvancedKeysPage';
 import KeyRemapPage from './components/KeyRemapPage';
@@ -7,25 +7,22 @@ import MyProfilePage from './components/MyProfilePage';
 import { heroDeviceModel, isWin68HeMaxModel, type HeroDeviceModelId } from './keyboard/devices';
 import { GamepadToggleTracker } from './keyboard/gamepad';
 import { heroLayout } from './keyboard/layout';
-import { isBoardModelId } from './keyboard/registry';
+import { getBoard, isBoardModelId } from './keyboard/registry';
 import { gamepadService } from './protocol/gamepadService';
-import { REMAP_LAYERS } from './protocol/hero68/remap';
+import { defaultRemapLayers, REMAP_LAYERS } from './protocol/hero68/remap';
 import { hero68HallStream, useHero68HallStream } from './protocol/hero68/hallStream';
 import { useHero68Device, type Hero68ConnectionState } from './protocol/hero68/webhid';
 import { useXsydDevice } from './protocol/xsyd/device';
 import type { PollingRate } from './protocol/hero68/types';
 import { loadOpenHeroState } from './state/persistence';
-import { I18nProvider, type LanguagePreference } from './i18n';
-import type { OfflineBoard } from './keyboard/registry/models/witmod';
+import { I18nProvider } from './i18n';
+import { writeLiveActuation } from './protocol/witmod/liveWrite';
+import { setWitmodActiveModel } from './protocol/witmod/localDriver';
 import { AppShell } from './app/components/AppShell';
 import { DeviceConnectionPanel } from './app/components/DeviceConnectionPanel';
 import { KeyboardModelSelect } from './app/components/KeyboardModelSelect';
-import { Warning as WitmodWarning } from './app/witmod/Warning';
-import { offlineBoards } from './keyboard/registry/models/witmod';
-import { watchCandidates } from './protocol/witmod/discovery';
 import { DeviceFamilyContext, DeviceModelContext } from './app/DeviceModelContext';
 import { TachyonContext } from './app/TachyonContext';
-import { FACTORY_REMAP_LAYERS } from './app/helpers';
 import { useDeviceSettings } from './app/hooks/useDeviceSettings';
 import { useDeviceSyncController } from './app/hooks/useDeviceSyncController';
 import { useHallStreamViewModel } from './app/hooks/useHallStreamViewModel';
@@ -33,6 +30,7 @@ import { useKeySelection } from './app/hooks/useKeySelection';
 import { usePerKeyPerformance } from './app/hooks/usePerKeyPerformance';
 import { useProfileWorkspace } from './app/hooks/useProfileWorkspace';
 import { useUiPreferences } from './app/hooks/useUiPreferences';
+import { useWitmodHallStream } from './app/hooks/useWitmodHallStream';
 import { ActuationPage } from './pages/ActuationPage';
 import BackgroundServicePage from './pages/BackgroundServicePage';
 import DiagnosticsPage from './pages/DiagnosticsPage';
@@ -45,9 +43,6 @@ import { RapidPage } from './pages/RapidPage';
 import { RgbPage } from './pages/RgbPage';
 import { StreamPage } from './pages/StreamPage';
 import { SwitchSelectorPage } from './pages/SwitchSelectorPage';
-const WitmodWorkspace = lazy(() =>
-  import('./app/witmod/Workspace').then(m => ({ default: m.Workspace }))
-);
 const RgbSettingsPage = lazy(() => import('./components/RgbSettingsPage'));
 function resolveInitialModel(savedModel: string | undefined): HeroDeviceModelId {
   if (savedModel && isBoardModelId(savedModel)) {
@@ -55,80 +50,30 @@ function resolveInitialModel(savedModel: string | undefined): HeroDeviceModelId 
   }
   return 'hero68';
 }
-function App({
-  initialWitmod,
-  initialLanguage
-}: {
-  initialWitmod?: OfflineBoard;
-  initialLanguage?: LanguagePreference;
-}) {
-  const [board, setBoard] = useState(initialWitmod);
-  const [language, setLanguage] = useState(initialLanguage ?? 'en');
-  const [firstModel, setFirstModel] = useState<HeroDeviceModelId>();
-  function chooseBoard(next: OfflineBoard | undefined) {
-    const url = new URL(window.location.href);
-    if (url.searchParams.has('offline')) {
-      url.searchParams.delete('offline');
-      url.searchParams.delete('lang');
-      window.history.replaceState(window.history.state, '', url);
-    }
-    setBoard(next);
-  }
-  if (board) {
-    return (
-      <I18nProvider language={language}>
-        <Suspense fallback={null}>
-          <WitmodWorkspace
-            key={board.id}
-            board={board}
-            requireConfirmation={
-              board === initialWitmod && new URLSearchParams(location.search).has('offline')
-            }
-            onSwitchWitmod={chooseBoard}
-            onSwitchStandard={model => {
-              setFirstModel(model);
-              chooseBoard(undefined);
-            }}
-          />
-        </Suspense>
-      </I18nProvider>
-    );
-  }
-  return (
-    <StandardKeyboardApp
-      firstModel={firstModel}
-      onSelectWitmod={(next, resolvedLanguage) => {
-        setLanguage(resolvedLanguage);
-        chooseBoard(next);
-      }}
-    />
-  );
-}
-
-function StandardKeyboardApp({
-  firstModel,
-  onSelectWitmod
-}: {
-  firstModel?: HeroDeviceModelId;
-  onSelectWitmod: (board: OfflineBoard, language: LanguagePreference) => void;
-}) {
+function App() {
   const persistedState = useMemo(() => loadOpenHeroState(), []);
   const hero68Device = useHero68Device();
   const xsydDevice = useXsydDevice();
-  const hallStream = useHero68HallStream();
-  const [deviceModel, setDeviceModel] = useState<HeroDeviceModelId>(
-    () => firstModel ?? resolveInitialModel(persistedState?.deviceModel)
+  const [deviceModel, setDeviceModel] = useState<HeroDeviceModelId>(() =>
+    resolveInitialModel(persistedState?.deviceModel)
   );
+  const activeBoard = getBoard(deviceModel);
+  const localMode = activeBoard.localOnly === true;
+  const supportsGamepad = activeBoard.capabilities.maxGamepadBindings > 0;
   const activeDevice =
     xsydDevice.state === 'connected' ||
     xsydDevice.state === 'connecting' ||
     (isWin68HeMaxModel(deviceModel) && hero68Device.state !== 'connected')
       ? xsydDevice
       : hero68Device;
-  const deviceConnectionState: Hero68ConnectionState = activeDevice.state;
+  const deviceConnectionState: Hero68ConnectionState = localMode
+    ? 'disconnected'
+    : activeDevice.state;
+
   const selectedModel = useMemo(() => heroDeviceModel(deviceModel), [deviceModel]);
   const selectedLayout = useMemo(() => heroLayout(deviceModel), [deviceModel]);
   const modelKeyIds = selectedLayout.keyIds;
+  const factoryRemapLayers = useMemo(() => defaultRemapLayers(deviceModel), [deviceModel]);
   const [tachyon, setTachyon] = useState(() => persistedState?.tachyon ?? false);
   const [tachyonPreviousPollingRate, setTachyonPreviousPollingRate] = useState<PollingRate | null>(
     () => persistedState?.tachyonPreviousPollingRate ?? null
@@ -136,7 +81,23 @@ function StandardKeyboardApp({
   const [rgbStreamActive, setRgbStreamActive] = useState(false);
   const ui = useUiPreferences(persistedState);
   const tr = ui.tr;
-  const [witmodPreview, setWitmodPreview] = useState<OfflineBoard | 'unknown'>();
+  const activePage = !supportsGamepad && ui.activePage === 'gamepad' ? 'quick' : ui.activePage;
+  const activeRgbTab = localMode ? 'onboard' : ui.activeRgbTab;
+  const localHall = useWitmodHallStream(localMode ? deviceModel : null);
+  const hero68HallState = useHero68HallStream();
+  const hallStream = localMode ? localHall.state : hero68HallState;
+  const hallStreamController = useMemo(
+    () =>
+      localMode
+        ? { start: localHall.start, stop: localHall.stop, filtersRequestedKeys: false }
+        : undefined,
+    [localMode, localHall.start, localHall.stop]
+  );
+  const [liveWrite, setLiveWrite] = useState<{
+    busy: boolean;
+    message: string | null;
+    error: string | null;
+  }>({ busy: false, message: null, error: null });
   const selection = useKeySelection({
     initialSelectedKeys: persistedState?.selectedKeys,
     initialKeyIds: modelKeyIds,
@@ -145,10 +106,10 @@ function StandardKeyboardApp({
     onBeforeDiscardSelection: () => {
       if (
         ui.activeRail === 'keyboard' &&
-        ui.activePage === 'actuation' &&
+        activePage === 'actuation' &&
         (hallStream.active || hallStream.starting)
       ) {
-        void hero68HallStream.stop();
+        void (localMode ? localHall.stop() : hero68HallStream.stop());
       }
     }
   });
@@ -174,13 +135,14 @@ function StandardKeyboardApp({
   });
   const hallVm = useHallStreamViewModel({
     hallStream,
+    hallStreamController,
     modelKeyIds,
     selectedKeys: selection.selectedKeys,
     actuation: perf.actuation,
     actuationByKey: perf.actuationByKey,
     showAdvancedPages: ui.showAdvancedPages,
     activeRail: ui.activeRail,
-    activePage: ui.activePage,
+    activePage: activePage,
     setActivePage: ui.setActivePage,
     setDeviceActionError: deviceSettings.setDeviceActionError
   });
@@ -206,9 +168,9 @@ function StandardKeyboardApp({
     rgbStreamActive,
     setRgbStreamActive,
     activeRail: ui.activeRail,
-    activePage: ui.activePage,
+    activePage: activePage,
     activeSettingsPage: ui.activeSettingsPage,
-    activeRgbTab: ui.activeRgbTab,
+    activeRgbTab,
     selectedKeys: selection.selectedKeys,
     setSelectedKeys: selection.setSelectedKeys,
     actuation: perf.actuation,
@@ -296,8 +258,27 @@ function StandardKeyboardApp({
     setDeviceActionError: deviceSettings.setDeviceActionError,
     readDeviceGeneralSettings: deviceSettings.readDeviceGeneralSettings
   });
+  // Local boards keep their profile in this browser; load it whenever the model changes.
+  const hydratedLocalModelRef = useRef<HeroDeviceModelId | null>(localMode ? deviceModel : null);
   useEffect(() => {
-    if (ui.activeRail === 'keyboard' && ui.activePage === 'gamepad') {
+    if (!localMode) {
+      return;
+    }
+    setWitmodActiveModel(deviceModel);
+    if (hydratedLocalModelRef.current === deviceModel) {
+      return;
+    }
+    hydratedLocalModelRef.current = deviceModel;
+    setLiveWrite({ busy: false, message: null, error: null });
+    void sync.handleReadFromDevice();
+  }, [deviceModel, localMode]);
+  useEffect(() => {
+    if (!localMode) {
+      hydratedLocalModelRef.current = null;
+    }
+  }, [localMode]);
+  useEffect(() => {
+    if (!supportsGamepad || (ui.activeRail === 'keyboard' && activePage === 'gamepad')) {
       return;
     }
     if (workspace.profileBusy || tachyon) {
@@ -345,13 +326,14 @@ function StandardKeyboardApp({
     };
   }, [
     ui.activeRail,
-    ui.activePage,
+    supportsGamepad,
+    activePage,
     workspace.profileSlot,
     workspace.profileBusy,
     tachyon,
     deviceSettings.setDeviceActionError
   ]);
-  const deviceConnected = deviceConnectionState === 'connected';
+  const deviceConnected = localMode || deviceConnectionState === 'connected';
   const customRgbPending =
     isWin68HeMaxModel(deviceModel) &&
     JSON.stringify(workspace.rgb.custom ?? null) !==
@@ -364,22 +346,63 @@ function StandardKeyboardApp({
       workspace.rgbPending > 0 ||
       customRgbPending ||
       workspace.advancedPending);
+  // A connected keyboard decides its own model, but a local board is always switchable.
   const canChangeModel =
-    !sync.checkingConnection &&
-    deviceConnectionState !== 'connected' &&
-    deviceConnectionState !== 'connecting';
-  useEffect(() => {
-    if (!canChangeModel) return;
-    return watchCandidates(() => setWitmodPreview(current => current ?? 'unknown'));
-  }, [canChangeModel]);
+    localMode ||
+    (!sync.checkingConnection &&
+      deviceConnectionState !== 'connected' &&
+      deviceConnectionState !== 'connecting');
+  async function handleWriteLiveActuation() {
+    if (!localMode || liveWrite.busy) {
+      return;
+    }
+    const board = getBoard(deviceModel);
+    const targets = Array.from(selection.selectedKeys).map(keyId => ({
+      keyId,
+      actuationMm: perf.actuationByKey[keyId] ?? perf.actuation,
+      rapidTriggerEnabled: perf.rapidTriggerByKey[keyId] ?? perf.rapidTrigger,
+      splitSensitivity: perf.splitSensitivityByKey[keyId] ?? perf.splitSensitivity,
+      rapidSensitivityMm: perf.rapidSensitivityByKey[keyId] ?? perf.rapidSensitivity,
+      pressSensitivityMm: perf.pressSensitivityByKey[keyId] ?? perf.pressSensitivity,
+      releaseSensitivityMm: perf.releaseSensitivityByKey[keyId] ?? perf.releaseSensitivity
+    }));
+    if (!targets.length) {
+      setLiveWrite({
+        busy: false,
+        message: null,
+        error: tr('Select keys on the Actuation or Rapid Trigger page to write them.')
+      });
+      return;
+    }
+    setLiveWrite({ busy: true, message: null, error: null });
+    try {
+      await localHall.stop();
+      const result = await writeLiveActuation(board, targets);
+      setLiveWrite({
+        busy: false,
+        message: result.verifiedKeys
+          ? tr('Wrote {count} keys and read them back from the keyboard.', {
+              count: result.verifiedKeys
+            })
+          : tr('Nothing to write: the keyboard already has these values.'),
+        error: null
+      });
+    } catch (error) {
+      setLiveWrite({
+        busy: false,
+        message: null,
+        error: error instanceof Error ? error.message : String(error)
+      });
+    }
+  }
   const devicePanel = (
     <DeviceConnectionPanel
       deviceConnectionState={deviceConnectionState}
+      localMode={localMode}
       deviceModel={deviceModel}
       selectedModel={selectedModel}
       onSelectDeviceModel={selectDeviceModel}
       checkingConnection={sync.checkingConnection}
-      onSelectWitmod={() => setWitmodPreview(offlineBoards[0])}
       onConnectOrDisconnect={() => void sync.handleDeviceConnection()}
       profileSlot={workspace.profileSlot}
       onSelectProfileSlot={slot => void sync.selectOnboardProfile(slot)}
@@ -391,27 +414,24 @@ function StandardKeyboardApp({
       isXs={Boolean(
         activeDevice.isXs || (activeDevice.deviceName && /xs/i.test(activeDevice.deviceName))
       )}
+      liveWrite={{
+        busy: liveWrite.busy,
+        disabled: selection.selectedKeys.size === 0,
+        message: liveWrite.message,
+        error: liveWrite.error,
+        onWrite: () => void handleWriteLiveActuation()
+      }}
     />
   );
   return (
     <I18nProvider language={ui.resolvedLanguage}>
-      {witmodPreview && canChangeModel && (
-        <WitmodWarning
-          board={witmodPreview === 'unknown' ? undefined : witmodPreview}
-          onCancel={() => setWitmodPreview(undefined)}
-          onContinue={board => {
-            setWitmodPreview(undefined);
-            onSelectWitmod(board, ui.resolvedLanguage);
-          }}
-        />
-      )}
       <DeviceFamilyContext.Provider value={isWin68HeMaxModel(deviceModel) ? 'win68HeMax' : 'hero'}>
         <DeviceModelContext.Provider value={deviceModel}>
-          <TachyonContext.Provider value={tachyon}>
+          <TachyonContext.Provider value={!localMode && tachyon}>
             <AppShell
               activeRail={ui.activeRail}
               onSelectRail={ui.setActiveRail}
-              activePage={ui.activePage}
+              activePage={activePage}
               onSelectPage={ui.setActivePage}
               activeSettingsPage={ui.activeSettingsPage}
               onSelectSettingsPage={ui.setActiveSettingsPage}
@@ -423,10 +443,7 @@ function StandardKeyboardApp({
                 <KeyboardModelSelect
                   model={deviceModel}
                   disabled={!canChangeModel}
-                  onSelect={next => {
-                    if (next === 'win68He') setWitmodPreview(offlineBoards[0]);
-                    else selectDeviceModel(next);
-                  }}
+                  onSelect={next => selectDeviceModel(next)}
                 />
               }
               deviceModel={deviceModel}
@@ -437,8 +454,9 @@ function StandardKeyboardApp({
                 workspace.setActiveProfileUid(`onboard-${slot}`);
                 void sync.selectOnboardProfile(slot);
               }}
-              activeRgbTab={ui.activeRgbTab}
+              activeRgbTab={activeRgbTab}
               deviceConnected={deviceConnected}
+              localMode={localMode}
               profileBusy={workspace.profileBusy}
               canSaveAll={canSaveAll}
               saveState={workspace.saveState}
@@ -471,7 +489,7 @@ function StandardKeyboardApp({
               onImportProfileRecord={workspace.importProfileRecord}
             >
               {ui.activeRail === 'keyboard' ? (
-                ui.activePage === 'profile' ? (
+                activePage === 'profile' ? (
                   <MyProfilePage
                     model={deviceModel}
                     slot={workspace.profileSlot}
@@ -491,8 +509,7 @@ function StandardKeyboardApp({
                         count +
                         modelKeyIds.filter(
                           keyId =>
-                            workspace.remapLayers[layer][keyId] !==
-                            FACTORY_REMAP_LAYERS[layer][keyId]
+                            workspace.remapLayers[layer][keyId] !== factoryRemapLayers[layer][keyId]
                         ).length,
                       0
                     )}
@@ -535,13 +552,14 @@ function StandardKeyboardApp({
                       ui.setActiveSettingsPage('background-service');
                     }}
                   />
-                ) : ui.activePage === 'macros' ? (
+                ) : activePage === 'macros' ? (
                   <MacroPage />
-                ) : ui.activePage === 'remap' ? (
+                ) : activePage === 'remap' ? (
                   <KeyRemapPage
                     advancedBindings={workspace.advancedBindings}
                     key={workspace.profileSlot}
                     layers={workspace.remapLayers}
+                    factoryLayers={factoryRemapLayers}
                     busy={workspace.profileBusy}
                     dirtyCount={workspace.dirtyRemaps.size}
                     canSave={
@@ -551,7 +569,7 @@ function StandardKeyboardApp({
                     onAssign={workspace.assignRemap}
                     onCopyLayer={workspace.copyRemapLayer}
                   />
-                ) : ui.activePage === 'advanced' ? (
+                ) : activePage === 'advanced' ? (
                   <>
                     {workspace.advancedReadError && (
                       <p className="ak-error" role="alert">
@@ -580,7 +598,7 @@ function StandardKeyboardApp({
                       }}
                     />
                   </>
-                ) : ui.activePage === 'actuation' ? (
+                ) : activePage === 'actuation' ? (
                   <ActuationPage
                     model={deviceModel}
                     actuationPreviewWidth={ui.actuationPreviewWidth}
@@ -622,7 +640,7 @@ function StandardKeyboardApp({
                     topDeadzone={perf.topDeadzone}
                     bottomDeadzone={perf.bottomDeadzone}
                   />
-                ) : ui.activePage === 'rapid' ? (
+                ) : activePage === 'rapid' ? (
                   <RapidPage
                     model={deviceModel}
                     advancedBindings={workspace.advancedBindings}
@@ -666,7 +684,7 @@ function StandardKeyboardApp({
                     setQuickPreviewMode={ui.setQuickPreviewMode}
                     rapidTriggerByKey={perf.rapidTriggerByKey}
                   />
-                ) : ui.activePage === 'quick' ? (
+                ) : activePage === 'quick' ? (
                   <QuickSettingsPage
                     model={deviceModel}
                     advancedBindings={workspace.advancedBindings}
@@ -716,10 +734,10 @@ function StandardKeyboardApp({
                     tachyon={tachyon}
                     tachyonBusy={deviceSettings.tachyonBusy}
                     handleTachyonChange={deviceSettings.handleTachyonChange}
-                    deviceConnected={deviceConnected}
+                    deviceConnected={deviceConnectionState === 'connected'}
                     setQuickPreviewMode={ui.setQuickPreviewMode}
                   />
-                ) : ui.activePage === 'stream' ? (
+                ) : activePage === 'stream' ? (
                   <StreamPage
                     model={deviceModel}
                     hallStream={hallStream}
@@ -736,7 +754,7 @@ function StandardKeyboardApp({
                     hallStreamActiveSamples={hallVm.hallStreamActiveSamples}
                     hallStreamListKeyIds={hallVm.hallStreamListKeyIds}
                   />
-                ) : ui.activePage === 'gamepad' ? (
+                ) : activePage === 'gamepad' ? (
                   <GamepadPage
                     key={workspace.profileSlot}
                     slot={workspace.profileSlot}
@@ -746,7 +764,7 @@ function StandardKeyboardApp({
                       ui.setActiveRail('settings');
                     }}
                   />
-                ) : ui.activePage === 'rgb' ? (
+                ) : activePage === 'rgb' ? (
                   <RgbPage
                     onSetup={() => {
                       ui.setActiveSettingsPage('background-service');
@@ -780,7 +798,7 @@ function StandardKeyboardApp({
                 ui.activeSettingsPage === 'general' ? (
                   <GeneralSettingsPage
                     model={selectedModel}
-                    deviceConnected={deviceConnected}
+                    deviceConnected={deviceConnectionState === 'connected'}
                     deviceSettingsState={deviceSettings.deviceSettingsState}
                     devicePollingRate={deviceSettings.devicePollingRate}
                     deviceOsModeMac={deviceSettings.deviceOsModeMac}
@@ -836,10 +854,14 @@ function StandardKeyboardApp({
                       ui.setActivePage('rgb');
                       ui.setActiveRail('keyboard');
                     }}
-                    onOpenGamepad={() => {
-                      ui.setActivePage('gamepad');
-                      ui.setActiveRail('keyboard');
-                    }}
+                    onOpenGamepad={
+                      supportsGamepad
+                        ? () => {
+                            ui.setActivePage('gamepad');
+                            ui.setActiveRail('keyboard');
+                          }
+                        : undefined
+                    }
                     autoProfileEnabled={workspace.autoProfileEnabled}
                     onToggleAutoProfile={workspace.setAutoProfileEnabled}
                     revertToDefaultOnFocusLoss={workspace.revertToDefaultOnFocusLoss}

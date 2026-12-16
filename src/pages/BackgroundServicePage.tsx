@@ -92,7 +92,7 @@ export default function BackgroundServicePage({
   onToggleNotifyOnSwitch
 }: {
   onOpenCustom: () => void;
-  onOpenGamepad: () => void;
+  onOpenGamepad?: () => void;
   autoProfileEnabled?: boolean;
   onToggleAutoProfile?: (enabled: boolean) => void;
   revertToDefaultOnFocusLoss?: boolean;
@@ -494,14 +494,16 @@ export default function BackgroundServicePage({
           {tr('Open Custom Effects')}
           <ArrowRight size={15} />
         </button>
-        <button
-          className="secondary-button"
-          disabled={(!online || driver !== 'ready') && !xsydConnected}
-          onClick={onOpenGamepad}
-        >
-          {t('Open Gamepad')}
-          <ArrowRight size={15} />
-        </button>
+        {onOpenGamepad && (
+          <button
+            className="secondary-button"
+            disabled={(!online || driver !== 'ready') && !xsydConnected}
+            onClick={onOpenGamepad}
+          >
+            {t('Open Gamepad')}
+            <ArrowRight size={15} />
+          </button>
+        )}
         {online && (
           <a
             className="bs-text-button"

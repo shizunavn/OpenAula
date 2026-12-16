@@ -293,10 +293,10 @@ test('persistence loadOpenHeroState and saveOpenHeroState preserve v1 schema com
   }
 })
 
-test('ALL_DEVICE_MODELS includes HERO68, HERO68 XS, HERO84, and WIN 68 HE MAX in UI dropdown order', () => {
+test('ALL_DEVICE_MODELS lists every selectable board in UI dropdown order', () => {
   assert.deepEqual(
     ALL_DEVICE_MODELS.map((model) => model.id),
-    ['hero68', 'hero68Xs', 'hero84', 'win68HeMax']
+    ['hero68', 'hero68Xs', 'hero84', 'win68HeMax', 'win68He', 'win68HeKz']
   )
   assert.equal(HERO68_XS_DEVICE_MODEL.id, 'hero68Xs')
   assert.equal(HERO68_XS_DEVICE_MODEL.label, 'AULA HERO 68 XS')

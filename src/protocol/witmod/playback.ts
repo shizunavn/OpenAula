@@ -38,10 +38,10 @@ export function layout(board: OfflineBoard) {
   return board.rows.flatMap((row, y) => {
     let left = 0;
     return row.map(k => {
-      const width = (k.width + 3) / 38;
+      const width = k.width ?? 1;
       const x = left + width / 2;
       left += width;
-      return { ...k, x, y };
+      return { ...k, index: k.matrixKey ?? -1, x, y };
     });
   });
 }

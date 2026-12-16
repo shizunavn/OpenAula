@@ -6,6 +6,7 @@ import Hero68Preview from './Hero68Preview';
 import { RgbEffectLibraryPanel } from './rgb/RgbEffectLibraryPanel';
 import { RgbParametersCard } from './rgb/RgbParametersCard';
 import { RgbTachyonPausedView } from './rgb/RgbTachyonPausedView';
+import { WitmodRgbSettings } from './rgb/WitmodRgbSettings';
 import RgbKeyPaintTools from './RgbKeyPaintTools';
 import { RgbPreviewPanel, RgbToolbarSlot, RgbWorkspace } from './RgbWorkspace';
 import { UndoRedoButtons, useUndoRedoState } from '../app/components/UndoRedoButtons';
@@ -82,6 +83,11 @@ type RgbSettingsProps = {
 };
 export default function RgbSettingsPage(props: RgbSettingsProps) {
   const tachyon = useContext(TachyonContext);
+  const model = useContext(DeviceModelContext);
+  const board = getBoard(props.model ?? model);
+  if (board.rgb.previewEngine === 'witmod') {
+    return <WitmodRgbSettings key={board.id} board={board} {...props} />;
+  }
   if (tachyon) {
     return <RgbTachyonPausedView />;
   }
