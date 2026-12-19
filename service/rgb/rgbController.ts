@@ -409,6 +409,8 @@ export function createRgbController({
         mode: 'rhythm',
         keys: rhythmPreviewKeys(value.colors),
         audioLevel: ctx.audioLevel,
+        audioBands: value.audioBands,
+        kick: value.kick,
         sequence: ++ctx.frameSequence,
         sessionId: ctx.sessionId,
         sideOutput: false,

@@ -27,8 +27,7 @@ AllowShortEnumsOnASingleLine: false
 AllowShortFunctionsOnASingleLine: InlineOnly
 AllowShortIfStatementsOnASingleLine: Never
 AllowShortLambdasOnASingleLine: Inline
-AllowShortLoopsOnASingleLine: Never
-AllowShortStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
 
 # Pointer & Reference Alignment (Strict Left: Type* ptr, Type& ref)
 DerivePointerAlignment: false

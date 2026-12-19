@@ -64,6 +64,8 @@ test('XSYD rhythm encoder uses the documented 0x18 and 0x2A layouts', () => {
 test('WIN 68 HE MAX RhythmPreview keeps SSE /frames stable and never overrides service frames with fake synth output', () => {
   assert.match(editor, /}, \[simulate, live, xsydLive, paused, sessionId, isWin68\]\);/)
   assert.doesNotMatch(editor, /value:\s*'web-synth'/)
-  assert.match(editor, /const useBrowserWebAudio = isWin68 && \(!compatible \|\| current\.current\.endpoint\.startsWith\('web-'\)\);/)
+  assert.match(editor, /const useBrowserWebAudio = isWin68 && current\.current\.endpoint\.startsWith\('web-'\);/)
+  assert.match(editor, /rhythmEngineVersion \?\? 0\) >= 2/)
+  assert.match(serviceLighting, /getDisplayMedia\(\{ audio: true, video: true \}\)/)
   assert.doesNotMatch(serviceLighting, /status\.mode === 'rhythm' && status\.rhythmConfiguration && needsWebHidFallback && !xsydRhythmActive/)
 })

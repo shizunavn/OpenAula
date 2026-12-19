@@ -6,6 +6,61 @@
 #include <numeric>
 using namespace rhythm;
 int main() {
+  for (const unsigned rate : {44100, 48000}) {
+    for (const double volume : {.3, .8}) {
+      for (const double spacing : {.05, .0625, .075, .083, .1, .125}) {
+        Analyzer analyzer(rate);
+        const std::array<double, 3> onsets{.7, .7 + spacing, 1.2};
+        std::vector<double> heard;
+        uint64_t lastHit = 0;
+        for (unsigned i = 0; i < unsigned(1.6 * rate); ++i) {
+          const double time = double(i) / rate;
+          double sample = .33 * std::sin(2 * pi * 42 * time);
+          for (const double onset : onsets) {
+            const double age = time - onset;
+            if (age >= 0 && age < .07) {
+              sample += .63 * std::exp(-46 * age) * std::sin(2 * pi * 118 * age);
+            }
+          }
+          analyzer.push(sample * volume, (i + 1) * 1000. / rate);
+          const auto& hit = analyzer.snapshot().hits.back();
+          if (hit.id > lastHit) {
+            lastHit = hit.id;
+            if (hit.atMs > 400)
+              heard.push_back(hit.atMs);
+          }
+        }
+        assert(heard.size() == onsets.size());
+        for (size_t i = 0; i < heard.size(); ++i) {
+          const double delay = heard[i] - onsets[i] * 1000;
+          assert(delay >= 0 && delay <= 25);
+        }
+        const auto& spectrum = analyzer.snapshot().spectrum;
+        assert(spectrum[0] > spectrum[15]);
+      }
+    }
+  }
+  {
+    Audio live;
+    live.sequence = 1;
+    live.receivedMs = 1000;
+    live.analysis.ready = true;
+    live.analysis.level = .35;
+    live.analysis.bands = {.5, .3, .45, .1};
+    live.analysis.hits.back() = {1, 1000, .9};
+    Engine engine;
+    for (int mode : {435, 436, 437, 438}) {
+      Config config;
+      config.keyMode = mode;
+      engine.configure(config);
+      const auto frame = engine.render(live, 1016);
+      assert(std::any_of(frame.keys.begin(), frame.keys.end(),
+                         [](Color color) { return color != Color{}; }));
+      const auto quiet = engine.render(Audio{}, 2000);
+      assert(std::all_of(quiet.keys.begin(), quiet.keys.end(),
+                         [](Color color) { return color == Color{}; }));
+    }
+  }
   Config removed;removed.keyMode=430;assert(!valid(removed));
   Engine rejected;bool failed=false;try{rejected.configure(removed);}catch(const std::exception&){failed=true;}assert(failed);
   assert(std::set<uint8_t>(positions.begin(),positions.end()).size()==68);

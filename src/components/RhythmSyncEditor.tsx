@@ -14,6 +14,9 @@ import { RgbPreviewPanel, RgbToolbarSlot } from './RgbWorkspace';
 import { UndoRedoButtons, useUndoRedoState } from '../app/components/UndoRedoButtons';
 import {
   defaultRhythm,
+  defaultRhythmResponse,
+  nationStyles,
+  type RhythmResponse,
   validateRhythm,
   restoreRhythm,
   rhythmDemo,
@@ -141,6 +144,7 @@ function RhythmPreview({
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
     const start = performance.now();
     const accept = rgbFrameGuard(sessionId);
+    let lastFrameAt = 0;
     const render = (now: number) => {
       if (disposed) {
         return;
@@ -163,6 +167,9 @@ function RhythmPreview({
           if (latest.current) {
             setFrame(latest.current);
             latest.current = null;
+          } else if (lastFrameAt && now - lastFrameAt > 250) {
+            setFrame(previous => ({ ...previous, audioLevel: 0, audioBands: undefined, kick: 0 }));
+            lastFrameAt = 0;
           }
         } else if (xsydLive) {
           const xsydFrame = getXsydCustomRgbFrame() ?? darkKeys;
@@ -172,7 +179,9 @@ function RhythmPreview({
             connected: xsydDeviceManager.connected,
             keys: xsydFrame,
             side: stats.side,
-            audioLevel: stats.audioLevel
+            audioLevel: stats.audioLevel,
+            audioBands: stats.audioBands,
+            kick: stats.kick
           });
         }
       }
@@ -181,6 +190,7 @@ function RhythmPreview({
     if (!paused && !simulate && live) {
       close = rgbService.frames(value => {
         if (!disposed && accept(value)) {
+          lastFrameAt = performance.now();
           latest.current = {
             ...value,
             keys: value.enabled && value.connected && value.keys ? value.keys : darkKeys
@@ -225,6 +235,19 @@ function RhythmPreview({
             value={Math.min(1, frame.audioLevel ?? 0)}
           />
           <span>{Math.round((frame.audioLevel ?? 0) * 100)}%</span>
+          <div className="rhythm-analysis-meters">
+            {(['Sub bass', 'Bass', 'Mid', 'High frequencies', 'Kick'] as const).map(
+              (label, index) => {
+                const reading = index === 4 ? frame.kick : frame.audioBands?.[index];
+                const value = Number.isFinite(reading) ? Math.max(0, Math.min(1, reading ?? 0)) : 0;
+                return (
+                  <label key={label}>
+                    {tr(label)} <meter min={0} max={1} value={value} />
+                  </label>
+                );
+              }
+            )}
+          </div>
         </div>
       }
     >
@@ -277,14 +300,17 @@ export default function RhythmSyncEditor({
   const [demo, setDemo] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const response = config.response ?? defaultRhythmResponse;
+  const browserSource = isWin68 && config.endpoint.startsWith('web-');
   const [endpoints, setEndpoints] = useState<AudioEndpoint[]>([]);
   const [session, setSession] = useState<string | null>(null);
   const action = useRef(0);
+  const pendingDraft = useRef(false);
   const current = useRef(config);
   const queue = useRef<ReturnType<typeof latestUpdates<RhythmConfiguration>> | null>(null);
   current.current = config;
   const compatible =
-    !!status && (status.apiVersion ?? 0) >= 5 && status.supportedModes?.includes('rhythm');
+    !!status && (status.rhythmEngineVersion ?? 0) >= 2 && status.supportedModes?.includes('rhythm');
   const locked = !isWin68 && !demo && (checking || !compatible);
   const serviceLive = Boolean(status?.mode === 'rhythm' && status.enabled);
   const live = serviceLive || xsydLive;
@@ -293,17 +319,32 @@ export default function RhythmSyncEditor({
     isWin68 ||
     config.sideMode === 500 ||
     !!status?.supportedRhythmSideModes?.includes(config.sideMode);
-  const keySupported = isWin68 || (status?.supportedRhythmModes?.includes(config.keyMode) ?? true);
+  const keySupported =
+    browserSource ||
+    Boolean(
+      compatible &&
+      status?.supportedRhythmModes?.includes(config.keyMode) &&
+      (!config.endpoint.startsWith('app:') || status.rhythmApplicationAudio)
+    );
+  const updateRequired = Boolean(status && !compatible && !browserSource);
+  const appSourceUnsupported =
+    compatible && config.endpoint.startsWith('app:') && !status?.rhythmApplicationAudio;
+
+  function editResponse(patch: Partial<RhythmResponse>) {
+    change({ response: { ...response, ...patch } });
+  }
 
   function applyRhythmConfiguration(next: RhythmConfiguration) {
     const validated = validateRhythm(next);
     current.current = validated;
+    pendingDraft.current = true;
     setError(null);
     setConfig(validated);
-    if (xsydLive) {
+    if (xsydLive && validated.endpoint === xsydStats.configuration?.endpoint) {
       updateXsydRhythmConfig(validated);
+      pendingDraft.current = false;
     }
-    if (serviceLive && session && !demo) {
+    if (compatible && serviceLive && session && !demo && !validated.endpoint.startsWith('web-')) {
       if (!(status?.supportedRhythmModes?.includes(validated.keyMode) ?? true)) {
         setError(tr('Update the background app to use this rhythm mode.'));
         return;
@@ -329,7 +370,7 @@ export default function RhythmSyncEditor({
   // Rejoin the service's current configuration. Merely opening this editor never
   // writes the old local draft or restarts audio capture.
   useEffect(() => {
-    if (busy || demo) {
+    if (busy || demo || reconnecting) {
       return;
     }
     if (
@@ -342,6 +383,10 @@ export default function RhythmSyncEditor({
       action.current++;
       queue.current?.close();
       queue.current = null;
+      if (pendingDraft.current) {
+        if (session !== null) setSession(null);
+        return;
+      }
       const restored = restoreRhythm(status.rhythmConfiguration);
       setConfig(restored);
       setSession(status.sessionId);
@@ -355,7 +400,7 @@ export default function RhythmSyncEditor({
       queue.current = null;
       setSession(null);
     }
-  }, [compatible, serviceLive, xsydLive, isWin68, status, session, busy, demo]);
+  }, [compatible, serviceLive, xsydLive, status, session, busy, demo, reconnecting]);
   useEffect(() => {
     try {
       localStorage.setItem(draftKey, JSON.stringify(config));
@@ -380,9 +425,9 @@ export default function RhythmSyncEditor({
     return () => {
       cancelled = true;
     };
-  }, [compatible]);
+  }, [compatible, status?.rhythmApplicationAudio]);
   useEffect(() => {
-    if (!applied || demo || !serviceLive || !session) {
+    if (!applied || demo || !serviceLive || !session || !compatible || reconnecting) {
       queue.current?.close();
       queue.current = null;
       return;
@@ -391,24 +436,25 @@ export default function RhythmSyncEditor({
     const token = action.current;
     const updates = latestUpdates<RhythmConfiguration>(
       async configuration => {
-        const active = getRgbServiceState().status;
+        const { status: active, reconnecting: isReconnecting } = getRgbServiceState();
         if (
           disposed ||
+          isReconnecting ||
           !active?.enabled ||
           active.mode !== 'rhythm' ||
+          (active.rhythmEngineVersion ?? 0) < 2 ||
           active.sessionId !== session
         ) {
           return;
         }
-        const sendable = configuration.endpoint.startsWith('web-')
-          ? { ...configuration, endpoint: 'default' }
-          : configuration;
-        const result = await rgbService.rhythmUpdate(sendable, session!);
+        if (configuration.endpoint.startsWith('web-')) return;
+        const result = await rgbService.rhythmUpdate(configuration, session!);
         if (
           !disposed &&
           token === action.current &&
           getRgbServiceState().status?.sessionId === session
         ) {
+          if (current.current === configuration) pendingDraft.current = false;
           publishRgbServiceStatus(result);
         }
       },
@@ -427,7 +473,7 @@ export default function RhythmSyncEditor({
         queue.current = null;
       }
     };
-  }, [applied, serviceLive, session, demo]);
+  }, [applied, compatible, serviceLive, session, demo, reconnecting]);
   useEffect(
     () => () => {
       action.current++;
@@ -445,7 +491,7 @@ export default function RhythmSyncEditor({
     if (busy) {
       return;
     }
-    if (!compatible && !isWin68) {
+    if (!compatible && !browserSource && !isWin68) {
       onSetup();
       return;
     }
@@ -466,30 +512,30 @@ export default function RhythmSyncEditor({
     setSession(null);
     try {
       // prettier-ignore
-      const useBrowserWebAudio = isWin68 && (!compatible || current.current.endpoint.startsWith('web-'));
+      const useBrowserWebAudio = isWin68 && current.current.endpoint.startsWith('web-');
       if (useBrowserWebAudio) {
         await startXsydRhythm(current.current);
+        pendingDraft.current = false;
       } else if (xsydLive) {
         await stopXsydRhythm();
       }
-      if (compatible && !useBrowserWebAudio) {
+      if (!useBrowserWebAudio) {
         const fresh = await refreshRgbService();
-        if (fresh && (fresh.apiVersion ?? 0) >= 5) {
+        if (fresh && (fresh.rhythmEngineVersion ?? 0) >= 2) {
           if (hero68HallStream.getSnapshot().active || hero68HallStream.getSnapshot().starting) {
             await hero68HallStream.stop();
           }
           if (hero68DeviceManager.connected && !hero68DeviceManager.viaService) {
             await hero68DeviceManager.disconnect();
           }
-          const serviceConfig: RhythmConfiguration = current.current.endpoint.startsWith('web-')
-            ? { ...current.current, endpoint: 'default', sideMode: 500 }
-            : isWin68
-              ? { ...current.current, sideMode: 500 }
-              : current.current;
+          const serviceConfig: RhythmConfiguration = isWin68
+            ? { ...current.current, sideMode: 500 }
+            : current.current;
           const result = await rgbService.rhythmStart(serviceConfig);
           if (token === action.current) {
             publishRgbServiceStatus(result);
             setSession(result.sessionId ?? null);
+            pendingDraft.current = false;
             if (result.connected && !isWin68 && !xsydDeviceManager.connected) {
               await hero68DeviceManager.connectViaService();
             }
@@ -500,7 +546,7 @@ export default function RhythmSyncEditor({
         setDemo(false);
       }
     } catch (e) {
-      if (token === action.current && !isWin68) {
+      if (token === action.current) {
         setError(e instanceof Error ? e.message : String(e));
       }
     } finally {
@@ -585,12 +631,7 @@ export default function RhythmSyncEditor({
             type="button"
             className="apply-button"
             onClick={() => void apply()}
-            disabled={
-              busy ||
-              (!isWin68 && checking) ||
-              locked ||
-              (compatible && (!sideSupported || !keySupported))
-            }
+            disabled={busy || (!isWin68 && checking) || locked || !sideSupported || !keySupported}
           >
             <Play size={15} />
             {busy ? tr('Working…') : tr('Start Rhythm')}
@@ -614,7 +655,7 @@ export default function RhythmSyncEditor({
             {tr('Saving keyboard configuration · lighting paused')}
           </p>
         )}
-        {compatible && !demo && !keySupported && (
+        {updateRequired && !demo && (
           <p className="rgb-inline-note" role="status">
             {tr('Update the background app to use this rhythm mode.')}{' '}
             <button type="button" className="secondary-button" onClick={onSetup}>
@@ -622,14 +663,36 @@ export default function RhythmSyncEditor({
             </button>
           </p>
         )}
+        {appSourceUnsupported && (
+          <p className="rgb-inline-note" role="status">
+            {tr('Application Audio requires a newer version of Windows. Choose another source.')}
+          </p>
+        )}
         {error && (
           <p className="stream-error" role="alert">
-            {error}
+            {tr(error)}
           </p>
         )}
         {serviceLive && status?.lastError && !suppressServiceWriteError && (
           <p className="stream-error" role="alert">
             {status.lastError}
+          </p>
+        )}
+        {xsydLive && xsydStats.audioLost && (
+          <p className="rgb-inline-note" role="status">
+            {tr('Audio sharing ended. Return to onboard to choose a source again.')}
+          </p>
+        )}
+        {serviceLive && status?.audioState === 'waiting-app' && (
+          <p className="rgb-inline-note" role="status">
+            {tr('Waiting for the selected application…')}
+          </p>
+        )}
+        {serviceLive && status?.audioState === 'ambiguous-app' && (
+          <p className="rgb-inline-note" role="status">
+            {tr(
+              'Multiple instances found. Close the extra instances or select another audio source.'
+            )}
           </p>
         )}
         {serviceLive && status?.audioError && (
@@ -749,7 +812,7 @@ export default function RhythmSyncEditor({
               <AppSelect
                 label={tr('Audio source')}
                 value={config.endpoint}
-                disabled={busy}
+                disabled={busy || live}
                 onChange={endpoint =>
                   change({
                     endpoint
@@ -758,7 +821,7 @@ export default function RhythmSyncEditor({
                 options={[
                   {
                     value: 'default',
-                    label: tr('Follow Windows default')
+                    label: tr('System Audio · Windows default')
                   },
                   ...webAudioOptions,
                   ...(!endpoints.some(d => d.id === config.endpoint) &&
@@ -767,14 +830,22 @@ export default function RhythmSyncEditor({
                     ? [
                         {
                           value: config.endpoint,
-                          label: tr('Saved device · unavailable')
+                          label: config.endpoint.startsWith('app:')
+                            ? config.endpoint.slice(4).split(/[\\/]/).pop()!
+                            : tr('Saved device · unavailable')
                         }
                       ]
                     : []),
-                  ...endpoints.map(d => ({
-                    value: d.id,
-                    label: d.name + (d.default ? ' (default)' : '')
-                  }))
+                  ...endpoints
+                    .filter(
+                      device => !device.id.startsWith('app:') || status?.rhythmApplicationAudio
+                    )
+                    .map(d => ({
+                      value: d.id,
+                      label: d.id.startsWith('app:')
+                        ? tr('Application Audio') + ' · ' + d.name
+                        : d.name + (d.default ? ' (default)' : '')
+                    }))
                 ]}
               />
               <small>
@@ -785,7 +856,52 @@ export default function RhythmSyncEditor({
                   : tr('Captures music playing through your speakers or headphones.')}
               </small>
             </label>
+            {status?.rhythmApplicationAudio && !live && (
+              <button
+                type="button"
+                className="secondary-button"
+                disabled={busy}
+                onClick={() =>
+                  void rgbService
+                    .audioDevices()
+                    .then(setEndpoints)
+                    .catch(e => setError(String(e)))
+                }
+              >
+                {tr('Refresh audio sources')}
+              </button>
+            )}
+            {config.keyMode === 435 && (
+              <label className="rhythm-select">
+                {tr('Nation style')}
+                <AppSelect
+                  label={tr('Nation style')}
+                  value={response.nationStyle}
+                  onChange={nationStyle => editResponse({ nationStyle })}
+                  options={nationStyles.map(value => ({
+                    value,
+                    label: tr(
+                      { elastic: 'Elastic', punchy: 'Punchy', cinematic: 'Cinematic' }[value]
+                    )
+                  }))}
+                />
+              </label>
+            )}
             <div className="rgb-parameters rhythm-sliders">
+              {config.keyMode !== 180 && (
+                <label>
+                  {tr('Punch')} <strong>{Math.round(response.punch * 100)}%</strong>
+                  <input
+                    type="range"
+                    aria-label={tr('Punch')}
+                    min={0}
+                    max={2}
+                    step={0.05}
+                    value={response.punch}
+                    onChange={e => editResponse({ punch: +e.target.value })}
+                  />
+                </label>
+              )}
               <label>
                 {tr('Brightness')} <strong>{config.brightness}%</strong>
                 <input
@@ -847,6 +963,64 @@ export default function RhythmSyncEditor({
                 <small>{tr('Fast attack. Release only softens the fade.')}</small>
               </label>
             </div>
+            {config.keyMode !== 180 && (
+              <details className="rhythm-select">
+                <summary>{tr('Advanced audio controls')}</summary>
+                <div className="rgb-parameters rhythm-sliders">
+                  {(
+                    [
+                      ['bassSensitivity', 'Bass sensitivity', 0.25, 4, 0.05],
+                      ['bassLow', 'Bass filter low (Hz)', 20, 140, 1],
+                      ['bassHigh', 'Bass filter high (Hz)', 60, 300, 1],
+                      ['transient', 'Transient sensitivity', 0.25, 4, 0.05],
+                      ['noiseGate', 'Noise gate', 0, 0.05, 0.001],
+                      ['attackMs', 'Attack (ms)', 0, 50, 1],
+                      ['background', 'Background level', 0, 1, 0.01],
+                      ['ducking', 'Background ducking', 0, 1, 0.01],
+                      ['trailMs', 'Trail (ms)', 30, 500, 5],
+                      ['elasticity', 'Elasticity', 0, 1, 0.01],
+                      ['treble', 'Treble detail', 0, 1, 0.01]
+                    ] as const
+                  )
+                    .filter(([key]) => {
+                      if (key === 'ducking') return config.keyMode === 437;
+                      if (key === 'elasticity') return config.keyMode === 435;
+                      if (key === 'treble')
+                        return config.keyMode === 435 && response.nationStyle === 'cinematic';
+                      if (key === 'trailMs')
+                        return (
+                          config.keyMode === 436 ||
+                          config.keyMode === 438 ||
+                          (config.keyMode === 435 && response.nationStyle === 'cinematic')
+                        );
+                      if (key === 'background') return config.keyMode >= 435;
+                      return true;
+                    })
+                    .map(([key, label, min, max, step]) => (
+                      <label key={key}>
+                        {tr(label)} <strong>{response[key]}</strong>
+                        <input
+                          type="range"
+                          aria-label={tr(label)}
+                          step={step}
+                          value={response[key]}
+                          min={key === 'bassHigh' ? Math.max(min, response.bassLow + 20) : min}
+                          max={key === 'bassLow' ? Math.min(max, response.bassHigh - 20) : max}
+                          onChange={e => editResponse({ [key]: +e.target.value })}
+                        />
+                      </label>
+                    ))}
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={response.adaptiveGain}
+                      onChange={e => editResponse({ adaptiveGain: e.target.checked })}
+                    />{' '}
+                    {tr('Adaptive gain')}
+                  </label>
+                </div>
+              </details>
+            )}
             <label className="rhythm-select">
               {tr('Colors')}
               <AppSelect<RhythmConfiguration['palette']>
@@ -1018,9 +1192,7 @@ export default function RhythmSyncEditor({
             </h2>
             <p>
               {status
-                ? tr(
-                    'Update the Windows app to 0.3.0 or later to use Rhythm Sync, or try a preview.'
-                  )
+                ? tr('Update the Windows app to use Rhythm Sync 2.0, or try a preview.')
                 : tr('Run the background app to use Rhythm Sync, or try a preview.')}
             </p>
             <div className="custom-rgb-actions">

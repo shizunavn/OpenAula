@@ -1,4 +1,4 @@
-# Rhythm Sync — service 0.3.0 / API 5 & WIN 68 HE MAX WebHID
+# Rhythm Sync 2.0
 
 RGB Settings has Onboard Effects, Custom Effects and Rhythm Sync. Opening a tab
 or choosing a mode changes only the draft. Apply starts background playback;
@@ -11,7 +11,7 @@ blurred, keyboard-inert gate as Custom Effects. On **AULA WIN 68 HE MAX**, Rhyth
 Sync works **both** through the Windows background service (`OpenAula.exe`)
 **and** directly in the browser over WebHID (`0x18` mode `0x15` + 5 × 14-slot
 `0x2A` batch streaming), using either Web Audio capture (Browser Tab / System Audio
-or Microphone / Line-In) or the built-in Rhythm Synth.
+or Microphone / Line-In). The built-in demo uses simulated audio for preview.
 
 ## Modes and geometry
 
@@ -23,6 +23,13 @@ or Microphone / Line-In) or the built-in Rhythm Synth.
 | 172 | Gurgling Stream |
 | 173 | Blooming Passion |
 | 428 | Dynamic Spectrum |
+| 429 | Spectrum Bars |
+| 432 | Audio Marquee |
+| 434 | Radial Chase |
+| 435 | Nation |
+| 436 | Bassquake |
+| 437 | Sidechain |
+| 438 | Aftershock |
 | 180 | Off |
 
 The HERO68 profile uses all 68 real POS values, including AltRight/POS71.
@@ -43,8 +50,7 @@ Service 0.5.3.2 / UI 0.9.57 removes Beat Pulse (mode 430) because real music
 beat detection was not reliable enough. Its detector, renderer and controls
 are removed. Saved Beat Pulse presets/drafts migrate to Dynamic Spectrum
 (428), retaining shared settings. New API/native requests for 430 are rejected.
-The remaining modes use the existing loudness/spectrum pipeline and 14-field
-native configuration. Custom Tempo Pulse (manual BPM) is a separate effect.
+Custom Tempo Pulse (manual BPM) is a separate effect.
 
 ## WIN 68 HE MAX (XSYD `0x5C`) — Verified on `rhythm_capture.pcapng` & Firmware v1.1.4
 
@@ -69,19 +75,42 @@ packets, 389 full 5-frame cycles) and firmware `VA 0x0C12E..0x0C2D0`:
   standalone helper mode) so the board does not freeze on the last rhythm frame.
 - **Layout and checksum:** `docs/xsyd-protocol.md` sections 1, 8.1, 8.2 and 8.3.
 
-## Native pipeline
-Windows 10 1703+/11 shared-mode event-driven WASAPI loopback captures the default
-playback endpoint or a fixed endpoint. Capture, sliding PCM window, DSP, rhythm
-rendering, encoding and HID writes run in the native helper. Node handles
-configuration, persistence and preview; browser work is outside this pipeline.
-Capture accepts float32 and PCM16/24/32 and averages channels. Endpoint loss,
-format change or discontinuity restarts/resets the sliding window and history.
+## Audio sources and controls
 
-Scalar input is normalized positive peak minus mean with linear sensitivity.
-Attack is immediate; release defaults to 80 ms and ranges from 0–200 ms.
-Spectrum uses periodic Hann by default, FFT256, the RE nonlinear magnitude
-transform, 64 bins, a double-buffered 256×64 field and the HERO68 samples from
-the 22×6 grid. Gain is `db × 30`; latest overlapping samples are used.
+- **System Audio** captures the Windows output device you select. The default
+  follows Windows and includes game, music and voice chat on that endpoint.
+- **Application Audio** captures the selected process and its child processes
+  on Windows build 20348 or newer. Start playing audio in the app and refresh
+  audio sources if it is missing. Rhythm Sync waits when the app closes and
+  resumes when the saved executable resolves to one process tree. If more than
+  one tree matches, close the extra instances or choose another source.
+- **Browser Audio** on WIN 68 HE MAX uses the browser's tab, screen, or mic
+  selection and permissions. Choose a browser source explicitly. When sharing
+  ends, return to onboard and start again to reselect the source.
+
+Nation defaults to Elastic. Punchy keeps a dimmer background and shorter
+pulse. Cinematic adds delayed waves and treble accents. Punch changes the
+rendered impact. Transient sensitivity changes how easily the detector reports
+a new kick. Advanced controls open below the basic controls. The live monitor
+shows the four frequency bands and holds the latest kick briefly so it stays
+visible even if a preview frame is skipped.
+
+## Audio and rendering pipeline
+
+Windows WASAPI and the browser AudioWorklet process continuous PCM in short
+blocks. The detector compares a fast bass envelope with slower bass energy
+and checks the bass contribution before reporting a kick. A timestamped history
+keeps multiple attacks available between rendered frames. The spectrum modes
+use a 2,048-sample FFT with 16 logarithmic bands. The faster detector runs
+independently of that window. The reactivity profile uses a bounded adaptive
+gain to make a quieter stream visible while preserving a contrast between
+steady bass and a new attack.
+
+Release defaults to 80 ms and ranges from 0–200 ms. It controls decay over real
+elapsed time. The native helper handles audio, rendering, encoding and USB.
+Node handles configuration, persistence and preview. WebHID rendering stays in
+the browser, where the worklet sends measurements and recent kick events to the
+renderer.
 
 The HID owner uses monotonic 16.667 ms deadlines. A late deadline skips older
 work, never catches up with a burst. Key frames use report ID09, 56-byte chunks,
@@ -93,15 +122,15 @@ per slow client. OS write completion is not firmware ACK or LED readback.
 
 ## API and persistence
 
-- `GET /audio/devices`: active playback endpoints and default flag.
+- `GET /audio/devices`: playback endpoints and applications with an audio session.
 - `POST /rhythm/start`: `{configuration: RhythmConfiguration}` starts a new session.
 - `POST /rhythm/config`: `{configuration, sessionId}` edits the active session.
 - Existing `/stop` returns to onboard. `/start` with an empty body resumes saved RGB.
 - `/status`: supported modes, side capability, audio state/errors, target/actual
   FPS, frame gaps, dropped/repeated frames, stage durations and latency samples.
-- `/frames`: completed, quantized key colors, audio level, session and sequence.
+- `/frames`: completed, quantized key colors, audio level, band levels, kick, session and sequence.
 
-Rhythm config version1 lives in `rhythm-preset.json`; Custom presets are retained.
+Rhythm configuration preserves the existing preset schema and adds optional response settings. Saved modes, endpoints and controls carry over to the new engine. The web editor checks `rhythmEngineVersion` before starting or editing a service session. An older service requires an update for Rhythm Sync, while direct WIN 68 HE MAX WebHID still runs.
 `preset.json` version3 stores playback and saved mode so tray Start saved RGB
 continues the last selected engine. Web drafts use a separate localStorage key.
 
@@ -110,6 +139,7 @@ continues the last selected engine. Web drafts use a separate localStorage key.
 Run `npm test`, `npm run build`, `npm run build:service`,
 `tools/check-native-rhythm.cmd` and `tools/check-native-audio.cmd`.
 The audio probe plays low-volume synthetic pulses through the default endpoint.
+On Windows builds with process loopback, `cmd /c tools\\check-native-audio.cmd 6 --reconnect` tests source isolation and restarts. After `npm run build`, `node tools/verify-rhythm-web.mjs` verifies analysis from the built AudioWorklet in local headless Chromium browsers.
 `node tools/verify-rhythm-service.mjs 600 .refactor/rhythm-final --audio` runs an
 isolated service on port16869 with separate state and restores onboard on exit.
 It measures heavy Custom and Spectrum, each with and without ten-key Hall,

@@ -5,10 +5,12 @@
 #include <windows.h>
 #include <mmdeviceapi.h>
 #include <audioclient.h>
+#include <audiopolicy.h>
 #include <avrt.h>
 #include <functiondiscoverykeys_devpkey.h>
 #include <wrl/client.h>
 #include "rhythm_core.h"
+#include "rhythm_application_audio.h"
 #include <atomic>
 #include <mutex>
 #include <sstream>
@@ -77,11 +79,45 @@ inline std::string deviceId(IMMDevice* device) {
   return result;
 }
 
+inline void appendAudioApplications(IMMDevice* device, std::vector<std::wstring>& applications,
+                                    std::string& out) {
+  ComPtr<IAudioSessionManager2> manager;
+  ComPtr<IAudioSessionEnumerator> sessions;
+  int count = 0;
+  if (FAILED(device->Activate(__uuidof(IAudioSessionManager2), CLSCTX_ALL, nullptr,
+                              reinterpret_cast<void**>(manager.GetAddressOf()))) ||
+      FAILED(manager->GetSessionEnumerator(&sessions)) || FAILED(sessions->GetCount(&count))) {
+    return;
+  }
+  for (int i = 0; i < count; ++i) {
+    ComPtr<IAudioSessionControl> session;
+    ComPtr<IAudioSessionControl2> details;
+    DWORD pid = 0;
+    if (FAILED(sessions->GetSession(i, &session)) || FAILED(session.As(&details)) ||
+        FAILED(details->GetProcessId(&pid)) || !pid || pid == GetCurrentProcessId())
+      continue;
+    auto path = processImage(pid);
+    if (path.empty() ||
+        std::any_of(applications.begin(), applications.end(), [&](const auto& item) {
+          return CompareStringOrdinal(item.c_str(), -1, path.c_str(), -1, TRUE) == CSTR_EQUAL;
+        }))
+      continue;
+    auto id = "app:" + utf8(path);
+    if (id.size() > 512)
+      continue;
+    const auto name = path.substr(path.find_last_of(L"\\/") + 1);
+    applications.push_back(std::move(path));
+    out += ",{\"id\":" + jsonString(id) + ",\"name\":" + jsonString(utf8(name)) +
+           ",\"default\":false}";
+  }
+}
+
 inline std::string audioDevices() {
   HRESULT init = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
   ComPtr<IMMDeviceEnumerator> en;
   ComPtr<IMMDeviceCollection> devices;
   std::string out = "[]";
+  std::vector<std::wstring> applications;
 
   if (SUCCEEDED(CoCreateInstance(
           __uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&en))) &&
@@ -113,6 +149,7 @@ inline std::string audioDevices() {
       }
       out += "{\"id\":" + jsonString(id) + ",\"name\":" + jsonString(name) +
              ",\"default\":" + (id == current ? "true" : "false") + "}";
+      appendAudioApplications(d.Get(), applications, out);
     }
     out += ']';
   }
@@ -152,15 +189,21 @@ class Capture {
   std::string requested_;
   uint64_t generation_ = 0;
   uint64_t sequence_ = 0;
+  std::mutex tuningMutex_;
+  Tuning tuning_;
+  uint64_t tuningRevision_ = 0;
 
   void state(const std::string& value, const std::string& error = "") {
     std::lock_guard<std::mutex> lock(mutex_);
     state_.state = value;
     state_.error = error;
-    if (value == "connecting" || value == "unavailable") {
-      state_.audio = {};
+    if (value == "connecting" || value == "unavailable" || value == "waiting-app" ||
+        value == "ambiguous-app") {
+      if (state_.audio.sequence || !state_.audio.generation) {
+        state_.audio = {};
+        state_.audio.generation = ++generation_;
+      }
       state_.level = 0;
-      state_.audio.generation = ++generation_;
     }
   }
 
@@ -168,8 +211,8 @@ class Capture {
     HRESULT init = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     DWORD task = 0;
     HANDLE mmcss = AvSetMmThreadCharacteristicsW(L"Audio", &task);
+    state("connecting");
     while (WaitForSingleObject(stop_, 0) != WAIT_OBJECT_0) {
-      state("connecting");
       try {
         stream();
       } catch (const std::exception& e) {
@@ -199,32 +242,46 @@ class Capture {
     ComPtr<IAudioClient> client;
     ComPtr<IAudioCaptureClient> capture;
 
-    check(
-        CoCreateInstance(
-            __uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&en)),
-        "Audio device enumeration failed");
-    if (requested_ == "default") {
-      check(
-          en->GetDefaultAudioEndpoint(eRender, eConsole, &device),
-          "No default playback device");
+    const bool application = requested_.rfind("app:", 0) == 0;
+    const auto appPath = application ? wide(requested_.substr(4)) : std::wstring{};
+    const auto target = application ? resolveAudioProcess(appPath) : AudioProcess{};
+    AudioHandle process(
+        target.pid ? OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, target.pid)
+                   : nullptr);
+    std::string id = requested_;
+    WAVEFORMATEX pcmFormat{WAVE_FORMAT_PCM, 2, 48000, 192000, 4, 16, 0};
+    WAVEFORMATEX* raw = &pcmFormat;
+    std::unique_ptr<WAVEFORMATEX, decltype(&CoTaskMemFree)> format(nullptr, CoTaskMemFree);
+    if (application) {
+      if (!target.pid || processStarted(process.get()) != target.started ||
+          !imageMatches(process.get(), appPath)) {
+        state(target.ambiguous ? "ambiguous-app" : "waiting-app");
+        return;
+      }
+      state("connecting");
+      check(activateProcessAudio(target.pid, stop_, client.GetAddressOf()),
+            "Cannot capture the selected application");
+      if (WaitForSingleObject(process.get(), 0) == WAIT_OBJECT_0) {
+        state("waiting-app");
+        return;
+      }
     } else {
-      check(
-          en->GetDevice(wide(requested_).c_str(), &device),
-          "Selected playback device unavailable");
+      check(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&en)),
+            "Audio device enumeration failed");
+      if (requested_ == "default") {
+        check(en->GetDefaultAudioEndpoint(eRender, eConsole, &device),
+              "No default playback device");
+      } else {
+        check(en->GetDevice(wide(requested_).c_str(), &device),
+              "Selected playback device unavailable");
+      }
+      id = deviceId(device.Get());
+      check(device->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr,
+                             reinterpret_cast<void**>(client.GetAddressOf())),
+            "Cannot activate loopback audio");
+      check(client->GetMixFormat(&raw), "Cannot read audio mix format");
+      format.reset(raw);
     }
-
-    const auto id = deviceId(device.Get());
-    check(
-        device->Activate(
-            __uuidof(IAudioClient),
-            CLSCTX_ALL,
-            nullptr,
-            reinterpret_cast<void**>(client.GetAddressOf())),
-        "Cannot activate loopback audio");
-
-    WAVEFORMATEX* raw = nullptr;
-    check(client->GetMixFormat(&raw), "Cannot read audio mix format");
-    std::unique_ptr<WAVEFORMATEX, decltype(&CoTaskMemFree)> format(raw, CoTaskMemFree);
 
     bool floating = raw->wFormatTag == WAVE_FORMAT_IEEE_FLOAT;
     bool pcm = raw->wFormatTag == WAVE_FORMAT_PCM;
@@ -263,6 +320,8 @@ class Capture {
 
     std::array<float, 256> ring{};
     size_t offset = 0;
+    Analyzer analyzer(raw->nSamplesPerSec);
+    uint64_t revision = UINT64_MAX;
     double lastDefaultCheck = clockMs();
     {
       std::lock_guard<std::mutex> lock(mutex_);
@@ -275,9 +334,16 @@ class Capture {
     }
 
     check(client->Start(), "Cannot start loopback capture");
-    HANDLE events[] = {stop_, event};
+    HANDLE events[] = {stop_, event, process.get()};
     try {
-      while (WaitForMultipleObjects(2, events, FALSE, 200) != WAIT_OBJECT_0) {
+      for (;;) {
+        const DWORD wait = WaitForMultipleObjects(application ? 3 : 2, events, FALSE, 200);
+        if (wait == WAIT_OBJECT_0 || wait == WAIT_FAILED)
+          break;
+        if (application && WaitForSingleObject(process.get(), 0) == WAIT_OBJECT_0) {
+          state("waiting-app");
+          break;
+        }
         double now = clockMs();
         // Periodically verify the active default playback device so OS output
         // switches automatically trigger a clean re-attach.
@@ -312,6 +378,16 @@ class Capture {
           UINT32 peakIndex = 0;
           const unsigned bytes = raw->wBitsPerSample / 8;
 
+          {
+            std::lock_guard<std::mutex> lock(tuningMutex_);
+            if (revision != tuningRevision_ || (flags & AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY)) {
+              analyzer = Analyzer(raw->nSamplesPerSec, tuning_);
+              if (revision != UINT64_MAX && revision != tuningRevision_)
+                ++generation_;
+              revision = tuningRevision_;
+            }
+          }
+          const double packetEnd = clockMs();
           if (flags & AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY) {
             ring.fill(0);
             offset = 0;
@@ -320,8 +396,9 @@ class Capture {
           for (UINT32 i = 0; i < count; ++i) {
             double mono = 0;
             if (!(flags & AUDCLNT_BUFFERFLAGS_SILENT)) {
-              mono = monoSample(data + i * raw->nBlockAlign, raw->nChannels, bytes, floating);
+              mono = monoSample(data + i * raw->nBlockAlign, raw->nChannels, bytes, floating, true);
             }
+            analyzer.push(mono, packetEnd - double(count - i - 1) * 1000 / raw->nSamplesPerSec);
             inputPeak = std::max(inputPeak, std::abs(mono));
             if (mono > peak) {
               peak = mono;
@@ -333,6 +410,7 @@ class Capture {
           }
 
           Audio a;
+          a.analysis = analyzer.snapshot();
           for (size_t i = 0; i < 256; ++i) {
             a.samples[i] = ring[(offset + i) % 256];
           }
@@ -372,6 +450,17 @@ public:
   ~Capture() {
     stop();
     CloseHandle(stop_);
+  }
+
+  void configure(const Tuning& t) {
+    std::lock_guard<std::mutex> lock(tuningMutex_);
+    if (t.bassLow != tuning_.bassLow || t.bassHigh != tuning_.bassHigh ||
+        t.bassSensitivity != tuning_.bassSensitivity || t.transient != tuning_.transient ||
+        t.adaptiveGain != tuning_.adaptiveGain || t.noiseGate != tuning_.noiseGate ||
+        t.spectrumWindow != tuning_.spectrumWindow) {
+      tuning_ = t;
+      ++tuningRevision_;
+    }
   }
 
   void start(const std::string& endpoint) {

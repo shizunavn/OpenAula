@@ -424,6 +424,7 @@ struct BridgeSession {
   double nextFrame = 0;
   double reconnectAt = 0;
   double lastFrame = 0;
+  std::string rhythmIdleState;
   uint64_t dropped = 0;
   uint64_t lastAudioSequence = 0;
 
@@ -862,10 +863,16 @@ struct BridgeSession {
         nextFrame = now + 1000. / 60;
       }
       if (now >= reconnectAt) {
+        const bool hadDevice = bool(device);
         if (!device) {
           device = openDevice();
         }
         auto audio = capture.snapshot();
+        const bool waiting = audio.state == "waiting-app" || audio.state == "ambiguous-app";
+        if (waiting && hadDevice && rhythmIdleState == audio.state) {
+          return;
+        }
+        rhythmIdleState.clear();
         rhythm::Frame frame = engine.render(audio.audio, now);
         const double renderedAt = rhythm::clockMs();
         // WIN 68 HE MAX speaks XSYD `0x18`/`0x2A`; every other board uses the
@@ -899,14 +906,23 @@ struct BridgeSession {
                 encoded.keys[i][2]);
             event << rhythm::jsonString(color);
           }
-          event << "],\"packets\":" << encoded.packets.size()
-                << ",\"frameMs\":" << completed - now
+          const bool freshMeter = audio.audio.sequence && now - audio.audio.receivedMs < 100;
+          const auto& energy = audio.audio.analysis;
+          const auto& hit = energy.hits.back();
+          const double age = now - hit.atMs;
+          event << "],\"audioBands\":[";
+          for (size_t i = 0; i < energy.bands.size(); ++i) {
+            if (i)
+              event << ',';
+            event << (freshMeter ? energy.bands[i] : 0);
+          }
+          event << "],\"kick\":"
+                << (freshMeter && hit.id && age >= 0 && age <= 120 ? hit.strength : 0)
+                << ",\"packets\":" << encoded.packets.size() << ",\"frameMs\":" << completed - now
                 << ",\"gapMs\":" << (lastFrame ? completed - lastFrame : 0)
-                << ",\"droppedFrames\":" << dropped
-                << ",\"renderMs\":" << renderedAt - now
+                << ",\"droppedFrames\":" << dropped << ",\"renderMs\":" << renderedAt - now
                 << ",\"encodeMs\":" << encodedAt - renderedAt
-                << ",\"writeMs\":" << completed - encodedAt
-                << ",\"audioLevel\":" << audio.level
+                << ",\"writeMs\":" << completed - encodedAt << ",\"audioLevel\":" << audio.level
                 << ",\"audioState\":" << rhythm::jsonString(audio.state)
                 << ",\"audioError\":" << rhythm::jsonString(audio.error)
                 << ",\"sampleRate\":" << audio.sampleRate
@@ -928,7 +944,9 @@ struct BridgeSession {
           event << "}";
           lastAudioSequence = audio.audio.sequence;
           emitLine(event.str());
-          lastFrame = completed;
+          lastFrame = waiting ? 0 : completed;
+          if (waiting)
+            rhythmIdleState = audio.state;
         } else {
           gamepadOutput.pause(true);
           hallFault = true;
@@ -978,7 +996,7 @@ struct BridgeSession {
       while (std::getline(parts, part, ';')) {
         fields.push_back(part);
       }
-      if (fields.size() != 14) {
+      if (fields.size() != 14 && (fields.size() != 29 || fields[14] != "2")) {
         throw std::runtime_error("Invalid rhythm command");
       }
       c.keyMode = std::stoi(fields[0]);
@@ -1008,8 +1026,26 @@ struct BridgeSession {
       for (size_t i = 0; i < fields[13].size(); i += 2) {
         c.endpoint += char(std::stoi(fields[13].substr(i, 2), nullptr, 16));
       }
+      if (fields.size() == 29) {
+        if (fields[27] != "0" && fields[27] != "1") {
+          throw std::runtime_error("Invalid adaptive gain");
+        }
+        c.response.nationStyle = std::stoi(fields[15]);
+        c.response.punch = std::stod(fields[16]);
+        c.response.attackMs = std::stod(fields[17]);
+        c.response.background = std::stod(fields[18]);
+        c.response.ducking = std::stod(fields[19]);
+        c.response.trailMs = std::stod(fields[20]);
+        c.response.elasticity = std::stod(fields[21]);
+        c.response.treble = std::stod(fields[22]);
+        c.response.tuning = {std::stod(fields[23]), std::stod(fields[24]), std::stod(fields[25]),
+                             std::stod(fields[26]), fields[27] == "1",     std::stod(fields[28])};
+      }
       engine.configure(c);
+      c.response.tuning.spectrumWindow = c.window;
+      capture.configure(c.response.tuning);
       capture.start(c.endpoint);
+      rhythmIdleState.clear();
       customActive = false;
       customBatch.clear();
       output.queue.clear(ipc::Channel::CustomFrame);
@@ -1554,6 +1590,7 @@ struct BridgeSession {
     }
     if (line == "rhythm-pause") {
       rhythmPaused = true;
+      rhythmIdleState.clear();
       setGamepadPause();
       emitLine("rhythm-paused");
       return;

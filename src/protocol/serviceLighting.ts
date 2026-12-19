@@ -3,7 +3,13 @@ import { rgbService } from './rgbService';
 import { publishLightingFrame, type LightingFrame } from '../keyboard/lightingPreviewBus';
 import { subscribeRgbService, getRgbServiceState } from './rgbServiceState';
 import { CustomRgbEngine, restoreCustomRgb } from '../keyboard/customRgb';
-import { renderRhythmAudioFrame, type RhythmConfiguration } from '../keyboard/rhythm';
+import {
+  defaultRhythmResponse,
+  renderRhythmAudioFrame,
+  rhythmRelease,
+  type RhythmConfiguration
+} from '../keyboard/rhythm';
+import type { RhythmAnalysis } from '../keyboard/rhythmAnalysis';
 import { acceptsRgbPreviewKey } from '../keyboard/rgbPreviewInput';
 import type { RgbProfile } from './hero68/rgb';
 import {
@@ -35,10 +41,13 @@ let xsydRhythmFps = 30;
 let xsydRhythmAudioSource: 'synth' | 'system' | 'mic' = 'system';
 let xsydRhythmSampleRate = 48000;
 let xsydAudioContext: AudioContext | null = null;
-let xsydAudioAnalyser: AnalyserNode | null = null;
 let xsydAudioStream: MediaStream | null = null;
-let xsydFreqBuffer: Uint8Array | null = null;
-let xsydTimeBuffer: Uint8Array | null = null;
+let xsydWorklet: AudioWorkletNode | null = null;
+let xsydAnalysis: RhythmAnalysis | undefined;
+let xsydAnalysisAt = 0;
+let xsydCaptureGeneration = 0;
+let xsydSpectrum = new Array<number>(16).fill(0);
+let xsydAudioLost = false;
 
 const xsydStreamer = new XsydCustomRgbStreamer();
 let xsydStreamBusy = false;
@@ -111,6 +120,9 @@ export type XsydRhythmStats = {
   active: boolean;
   fps: number;
   audioLevel: number;
+  audioBands?: RhythmAnalysis['bands'];
+  kick?: number;
+  audioLost?: boolean;
   side: string[];
   audioSource: 'synth' | 'system' | 'mic';
   sampleRate: number;
@@ -133,6 +145,16 @@ function updateXsydRhythmStatsSnapshot() {
     fps: xsydRhythmActive ? xsydRhythmFps : 0,
     audioLevel: xsydRhythmActive ? xsydRhythmAudioLevel : 0,
     side: xsydRhythmSideFrame,
+    audioBands: xsydAnalysis?.bands,
+    audioLost: xsydAudioLost,
+    kick: xsydAnalysis?.hits.reduce(
+      (max, hit) =>
+        Math.max(
+          max,
+          xsydElapsedMs - hit.atMs <= 120 && xsydElapsedMs >= hit.atMs ? hit.strength : 0
+        ),
+      0
+    ),
     audioSource: xsydRhythmAudioSource,
     sampleRate: xsydRhythmSampleRate,
     configuration: xsydRhythmConfig
@@ -168,6 +190,11 @@ function streamFrameToXsyd(keysFrame: LightingFrame, rhythmCycle = false) {
 }
 
 function cleanupXsydAudioCapture() {
+  xsydCaptureGeneration++;
+  xsydWorklet?.port.close();
+  xsydWorklet?.disconnect();
+  xsydWorklet = null;
+  xsydAnalysis = undefined;
   if (xsydAudioStream) {
     for (const track of xsydAudioStream.getTracks()) {
       try {
@@ -182,73 +209,89 @@ function cleanupXsydAudioCapture() {
     void xsydAudioContext.close().catch(() => {});
     xsydAudioContext = null;
   }
-  xsydAudioAnalyser = null;
-  xsydFreqBuffer = null;
-  xsydTimeBuffer = null;
+  xsydSpectrum.fill(0);
+  xsydAudioLost = false;
 }
 
-async function setupXsydAudioCapture(endpoint: string): Promise<'synth' | 'system' | 'mic'> {
+async function setupXsydAudioCapture(config: RhythmConfiguration) {
   cleanupXsydAudioCapture();
-  if (
-    typeof window === 'undefined' ||
-    typeof navigator === 'undefined' ||
-    !navigator.mediaDevices
-  ) {
-    xsydRhythmAudioSource = 'system';
-    return 'system';
-  }
+  const capture = xsydCaptureGeneration;
+  const endpoint = config.endpoint;
   if (endpoint !== 'web-system' && endpoint !== 'web-mic') {
-    xsydRhythmAudioSource = 'system';
-    return 'system';
+    throw new Error('Select a browser audio source.');
   }
+  const devices = navigator.mediaDevices;
+  if (!devices || (endpoint === 'web-system' && !devices.getDisplayMedia)) {
+    throw new Error('Browser audio capture is unavailable.');
+  }
+  const stream =
+    endpoint === 'web-system'
+      ? await devices.getDisplayMedia({ audio: true, video: true })
+      : await devices.getUserMedia({
+          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+          video: false
+        });
+  if (capture !== xsydCaptureGeneration) {
+    stream.getTracks().forEach(track => track.stop());
+    throw new Error('Audio capture was cancelled.');
+  }
+  xsydAudioStream = stream;
   try {
-    let stream: MediaStream;
-    if (endpoint === 'web-system' && navigator.mediaDevices.getDisplayMedia) {
-      stream = await navigator.mediaDevices.getDisplayMedia({
-        audio: true,
-        video: true
-      });
-      for (const vTrack of stream.getVideoTracks()) {
-        vTrack.stop();
-      }
-      if (stream.getAudioTracks().length === 0) {
-        throw new Error('No audio track shared. Enable "Share audio" in the browser prompt.');
-      }
-    } else {
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: false,
-          noiseSuppression: false,
-          autoGainControl: false
-        },
-        video: false
-      });
-    }
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) {
-      throw new Error('Web Audio API is not supported in this browser.');
-    }
-    const ctx = new AudioCtx();
-    const source = ctx.createMediaStreamSource(stream);
-    const analyser = ctx.createAnalyser();
-    analyser.fftSize = 1024;
-    analyser.smoothingTimeConstant = 0.65;
-    source.connect(analyser);
-
-    xsydAudioStream = stream;
+    if (!stream.getAudioTracks().length)
+      throw new Error('Enable Share audio in the browser prompt.');
+    stream.getVideoTracks().forEach(track => track.stop());
+    const ctx = new AudioContext();
     xsydAudioContext = ctx;
-    xsydAudioAnalyser = analyser;
-    xsydRhythmSampleRate = ctx.sampleRate || 48000;
-    xsydFreqBuffer = new Uint8Array(analyser.frequencyBinCount);
-    xsydTimeBuffer = new Uint8Array(analyser.fftSize);
+    const worklets = import.meta.glob<string>('./rhythmWorklet.ts', {
+      eager: true,
+      query: '?worker&url',
+      import: 'default'
+    });
+    await ctx.audioWorklet.addModule(worklets['./rhythmWorklet.ts']);
+    await ctx.resume();
+    if (
+      capture !== xsydCaptureGeneration ||
+      !stream.getAudioTracks().some(track => track.readyState === 'live')
+    ) {
+      throw new Error('Audio capture ended.');
+    }
+    const source = ctx.createMediaStreamSource(stream);
+    const worklet = new AudioWorkletNode(ctx, 'openaula-rhythm');
+    const muted = ctx.createGain();
+    muted.gain.value = 0;
+    source.connect(worklet).connect(muted).connect(ctx.destination);
+    worklet.port.postMessage({
+      ...(config.response ?? defaultRhythmResponse),
+      spectrumWindow: config.spectrum.window
+    });
+    worklet.port.onmessage = ({
+      data
+    }: MessageEvent<{ analysis: RhythmAnalysis; originMs: number; frameMs: number }>) => {
+      if (capture !== xsydCaptureGeneration || ctx.currentTime * 1000 - data.frameMs > 150) return;
+      xsydAnalysisAt = performance.now();
+      const offset =
+        xsydElapsedMs + xsydAnalysisAt - xsydLastTickAt - ctx.currentTime * 1000 + data.originMs;
+      xsydAnalysis = {
+        ...data.analysis,
+        hits: data.analysis.hits.map(hit => ({ ...hit, atMs: hit.atMs + offset }))
+      };
+    };
+    const endCapture = () => {
+      if (capture !== xsydCaptureGeneration) return;
+      cleanupXsydAudioCapture();
+      xsydAudioLost = true;
+      notifyXsydState();
+    };
+    worklet.addEventListener('processorerror', endCapture, { once: true });
+    for (const track of stream.getAudioTracks()) {
+      track.addEventListener('ended', endCapture, { once: true });
+    }
+    xsydWorklet = worklet;
+    xsydRhythmSampleRate = ctx.sampleRate;
     xsydRhythmAudioSource = endpoint === 'web-system' ? 'system' : 'mic';
-    return xsydRhythmAudioSource;
-  } catch {
-    cleanupXsydAudioCapture();
-    xsydRhythmAudioSource = endpoint === 'web-mic' ? 'mic' : 'system';
-    return xsydRhythmAudioSource;
+  } catch (error) {
+    if (capture === xsydCaptureGeneration) cleanupXsydAudioCapture();
+    throw error;
   }
 }
 
@@ -333,24 +376,33 @@ function xsydTick() {
   );
 
   if (xsydRhythmActive && xsydRhythmConfig) {
-    if (xsydAudioAnalyser && xsydFreqBuffer && xsydTimeBuffer) {
-      xsydAudioAnalyser.getByteFrequencyData(xsydFreqBuffer as Uint8Array<ArrayBuffer>);
-      xsydAudioAnalyser.getByteTimeDomainData(xsydTimeBuffer as Uint8Array<ArrayBuffer>);
+    if (now - xsydAnalysisAt > 150) xsydAnalysis = undefined;
+    const analysis = xsydAnalysis;
+    for (let i = 0; i < xsydSpectrum.length; i++) {
+      xsydSpectrum[i] = rhythmRelease(
+        xsydSpectrum[i],
+        analysis?.spectrum[i] ?? 0,
+        dt,
+        xsydRhythmConfig.releaseMs
+      );
     }
+    xsydRhythmAudioLevel = rhythmRelease(
+      xsydRhythmAudioLevel,
+      ((analysis?.level ?? 0) * xsydRhythmConfig.sensitivity) / 8,
+      dt,
+      xsydRhythmConfig.releaseMs
+    );
     const rendered = renderRhythmAudioFrame(
       xsydRhythmConfig,
       xsydElapsedMs,
-      xsydAudioAnalyser ? xsydFreqBuffer : null,
-      xsydAudioAnalyser ? xsydTimeBuffer : null,
+      null,
+      null,
       'win68HeMax',
-      false
+      false,
+      analysis,
+      xsydRhythmAudioLevel,
+      xsydSpectrum
     );
-    const releaseFactor = Math.max(0.15, Math.min(0.92, xsydRhythmConfig.releaseMs / 220));
-    const nextLevel =
-      rendered.level >= xsydRhythmAudioLevel
-        ? rendered.level
-        : xsydRhythmAudioLevel * releaseFactor + rendered.level * (1 - releaseFactor);
-    xsydRhythmAudioLevel = nextLevel < 0.005 ? 0 : nextLevel;
     xsydRhythmSideFrame = rendered.side;
     xsydRhythmFps = Math.round((1000 / Math.max(16, dt)) * 10) / 10;
     publish(rendered.keys);
@@ -415,17 +467,24 @@ export function updateXsydCustomRgbProfile(profile: RgbProfile): void {
 }
 
 export function updateXsydRhythmConfig(config: RhythmConfiguration): void {
-  const prevEndpoint = xsydRhythmConfig?.endpoint;
+  const previous = xsydRhythmConfig;
+  if (xsydRhythmActive && previous?.endpoint !== config.endpoint) return;
   xsydRhythmConfig = config;
-  if (xsydRhythmActive) {
-    if (
-      prevEndpoint !== config.endpoint &&
-      (config.endpoint.startsWith('web-') || prevEndpoint?.startsWith('web-'))
-    ) {
-      void setupXsydAudioCapture(config.endpoint).then(() => notifyXsydState());
-    }
-    notifyXsydState();
+  if (!xsydRhythmActive) return;
+  const before = previous?.response ?? defaultRhythmResponse;
+  const after = config.response ?? defaultRhythmResponse;
+  if (
+    before.bassLow !== after.bassLow ||
+    before.bassHigh !== after.bassHigh ||
+    before.bassSensitivity !== after.bassSensitivity ||
+    before.transient !== after.transient ||
+    before.adaptiveGain !== after.adaptiveGain ||
+    before.noiseGate !== after.noiseGate ||
+    previous?.spectrum.window !== config.spectrum.window
+  ) {
+    xsydWorklet?.port.postMessage({ ...after, spectrumWindow: config.spectrum.window });
   }
+  notifyXsydState();
 }
 
 export async function startXsydCustomRgb(profile: RgbProfile): Promise<void> {
@@ -478,27 +537,36 @@ export async function startXsydCustomRgb(profile: RgbProfile): Promise<void> {
 }
 
 export async function startXsydRhythm(config: RhythmConfiguration): Promise<void> {
-  if (xsydCustomActive) {
-    xsydCustomActive = false;
-    detachXsydKeyListeners();
-    xsydHeldKeys.clear();
-    xsydCustomEngine?.releaseAll();
-  }
-  if (!xsydDeviceManager.connected && (await xsydDeviceManager.hasAuthorizedDevice())) {
-    await xsydDeviceManager.connect(false).catch(() => {});
-  }
-  const serviceStatus = getRgbServiceState().status;
-  const nativeOwnsUsb = Boolean(
-    serviceStatus?.enabled && serviceStatus.connected && !serviceStatus.lastError
-  );
-  if (xsydDeviceManager.connected && !nativeOwnsUsb) {
-    await xsydStreamer.start(xsydDeviceManager, XSYD_MAX_BRIGHTNESS);
-  } else {
-    xsydStreamer.reset();
+  await setupXsydAudioCapture(config);
+  try {
+    if (xsydCustomActive) {
+      xsydCustomActive = false;
+      detachXsydKeyListeners();
+      xsydHeldKeys.clear();
+      xsydCustomEngine?.releaseAll();
+    }
+    if (!xsydDeviceManager.connected && (await xsydDeviceManager.hasAuthorizedDevice())) {
+      await xsydDeviceManager.connect(false).catch(() => {});
+    }
+    const serviceStatus = getRgbServiceState().status;
+    const nativeOwnsUsb = Boolean(
+      serviceStatus?.enabled && serviceStatus.connected && !serviceStatus.lastError
+    );
+    if (xsydDeviceManager.connected && !nativeOwnsUsb) {
+      await xsydStreamer.start(xsydDeviceManager, XSYD_MAX_BRIGHTNESS);
+    } else {
+      throw new Error(
+        nativeOwnsUsb
+          ? 'Stop the Windows lighting session before starting WebHID.'
+          : 'Connect the keyboard first.'
+      );
+    }
+  } catch (error) {
+    cleanupXsydAudioCapture();
+    throw error;
   }
   xsydRhythmConfig = config;
   xsydRhythmAudioLevel = 0;
-  await setupXsydAudioCapture(config.endpoint);
   xsydRhythmActive = true;
   xsydLastTickAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
   clearXsydTimer();
@@ -567,12 +635,7 @@ function subscribe(listener: () => void) {
           !xsydCustomActive
         ) {
           void startXsydCustomRgb(status.customConfiguration).catch(() => {});
-        } else if (
-          status.enabled &&
-          status.mode === 'rhythm' &&
-          xsydRhythmActive &&
-          !xsydAudioAnalyser
-        ) {
+        } else if (status.enabled && status.mode === 'rhythm' && xsydRhythmActive && !xsydWorklet) {
           // If the native Windows service is handling Rhythm Sync and no browser Web Audio
           // stream is active, shut down any stray browser rhythm runner so it never overwrites
           // real service frames.
@@ -612,7 +675,7 @@ function subscribe(listener: () => void) {
                 lastSequence = next.sequence;
               }
             }
-            if (xsydCustomActive || (xsydRhythmActive && xsydAudioAnalyser)) {
+            if (xsydCustomActive || (xsydRhythmActive && xsydWorklet)) {
               return;
             }
             if (next.enabled && next.connected && next.keys) {

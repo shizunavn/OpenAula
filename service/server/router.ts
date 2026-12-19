@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { release } from 'node:os';
 import { performance } from 'node:perf_hooks';
 import { CUSTOM_RGB_EFFECTS } from '../../src/keyboard/customRgb';
 import { isTachyonLightingWrite } from '../../src/protocol/hero68/tachyonLighting';
@@ -116,6 +117,8 @@ export function createServiceServer({
       sideOutput: RHYTHM_SIDE_VERIFIED,
       supportedModes: ['onboard', 'custom', 'rhythm'],
       supportedRhythmModes: RHYTHM_MODES.map(m => m.id),
+      rhythmEngineVersion: 2,
+      rhythmApplicationAudio: process.platform === 'win32' && Number(release().split('.')[2]) >= 20348,
       supportedRhythmSideModes: RHYTHM_SIDE_VERIFIED ? [500, 501, 502, 503] : [500],
       rhythmConfiguration: ctx.rhythmConfig,
       audioState: ctx.audioState,

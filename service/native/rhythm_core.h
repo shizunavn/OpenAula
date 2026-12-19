@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 #include "rhythm_profile.h"
+#include "rhythm_analysis.h"
 
 namespace rhythm {
 
@@ -63,22 +64,21 @@ struct Config {
   double db = 35;
   Color color{246, 17, 165};
   std::string endpoint = "default";
+  Response response;
 };
 
 inline bool valid(const Config& c) {
   const auto has = [](int n, std::initializer_list<int> list) {
     return std::find(list.begin(), list.end(), n) != list.end();
   };
-  return has(c.keyMode, {169, 170, 171, 172, 173, 180, 428, 429, 432, 434}) &&
-         has(c.sideMode, {500, 501, 502, 503, 504, 505, 506}) &&
-         c.palette >= 0 && c.palette <= 3 &&
-         c.window >= 0 && c.window <= 2 &&
-         c.spatialRadius >= 0 && c.spatialRadius <= 16 &&
+  return has(c.keyMode, {169, 170, 171, 172, 173, 180, 428, 429, 432, 434, 435, 436, 437, 438}) &&
+         has(c.sideMode, {500, 501, 502, 503, 504, 505, 506}) && c.palette >= 0 && c.palette <= 3 &&
+         c.window >= 0 && c.window <= 2 && c.spatialRadius >= 0 && c.spatialRadius <= 16 &&
          std::isfinite(c.brightness) && c.brightness >= 0 && c.brightness <= 100 &&
          std::isfinite(c.sensitivity) && c.sensitivity >= .1 && c.sensitivity <= 10 &&
          std::isfinite(c.releaseMs) && c.releaseMs >= 0 && c.releaseMs <= 200 &&
-         std::isfinite(c.db) && c.db >= 0 && c.db <= 100 &&
-         !c.endpoint.empty() && c.endpoint.size() <= 512;
+         std::isfinite(c.db) && c.db >= 0 && c.db <= 100 && !c.endpoint.empty() &&
+         c.endpoint.size() <= 512 && validResponse(c.response);
 }
 
 inline Color scale(Color c, double value) {
@@ -107,6 +107,7 @@ inline Color hsv(double hue, double value = 1) {
 
 struct Audio {
   std::array<float, 256> samples{};
+  Analysis analysis;
   double envelope = 0;
   double sampleQpcMs = 0;
   double receivedMs = 0;
@@ -114,11 +115,8 @@ struct Audio {
   uint64_t sequence = 0;
 };
 
-inline double monoSample(
-    const uint8_t* frame,
-    unsigned channels,
-    unsigned bytes,
-    bool floating) {
+inline double monoSample(const uint8_t* frame, unsigned channels, unsigned bytes, bool floating,
+                         bool strongest = false) {
   if (!channels) {
     return 0;
   }
@@ -145,7 +143,12 @@ inline double monoSample(
       std::memcpy(&n, p, 4);
       value = n / 2147483648.;
     }
-    mono += value / channels;
+    if (strongest) {
+      if (std::abs(value) > std::abs(mono))
+        mono = value;
+    } else {
+      mono += value / channels;
+    }
   }
   return mono;
 }
@@ -395,10 +398,25 @@ public:
     lastMs_ = now;
 
     bool active = a.sequence && now - a.receivedMs < 100;
-    double target = active ? std::clamp(a.envelope * config_.sensitivity, 0., 1.) : 0;
+    const bool analyzed = active && a.analysis.ready;
+    double pulse = 0;
+    if (analyzed) {
+      for (const auto& hit : a.analysis.hits) {
+        if (hit.id) {
+          pulse = std::max(
+              pulse, kickPulse(now - hit.atMs, hit.strength, config_.response, config_.releaseMs));
+        }
+      }
+    }
+    const double target =
+        analyzed ? std::clamp(a.analysis.level * config_.sensitivity / 8. + pulse * .75, 0., 1.)
+        : active ? std::clamp(a.envelope * config_.sensitivity, 0., 1.)
+                 : 0;
     // Side 503 only needs to know whether the level is rising, so a literal copy is enough.
     const double previous = level_;
-    level_ = target >= level_ ? target : level_ + (target - level_) * std::exp(-dt / std::max(1., config_.releaseMs));
+    level_ = target >= level_ || config_.releaseMs == 0
+                 ? target
+                 : target + (level_ - target) * std::exp(-dt / config_.releaseMs);
     if (level_ < .001) {
       level_ = 0;
     }
@@ -417,7 +435,15 @@ public:
       // Gate on freshness, not on the shared envelope: with `envelope = 0` but fresh samples
       // the bands must still decay from the per-packet computation below.
       if (a.sequence && now - a.receivedMs < 100 && a.sequence != spectrumSequence_) {
-        auto bands = logBands(a.samples, config_.window, config_.db * 30 * (config_.sensitivity / 4.));
+        auto bands = analyzed ? a.analysis.spectrum
+                              : logBands(a.samples, config_.window,
+                                         config_.db * 30 * (config_.sensitivity / 4.));
+        if (analyzed) {
+          for (auto& band : bands) {
+            const double energy = band * (.5 + config_.db / 25.);
+            band = energy / (.75 + energy);
+          }
+        }
         // Digital silence still yields tiny non-zero FFT bins which the magnitude curve lifts
         // into visible bars. OpenRGB has the same non-linearity, so gate quiet windows to zero.
         double rms = 0;
@@ -442,7 +468,14 @@ public:
 
     if (config_.keyMode == 428) {
       if (active && a.sequence != sequence_) {
-        auto bins = fft(a.samples, config_.window, config_.db * 30);
+        auto bins =
+            analyzed ? std::array<double, 64>{} : fft(a.samples, config_.window, config_.db * 30);
+        if (analyzed) {
+          for (size_t i = 0; i < bins.size(); ++i) {
+            const double energy = a.analysis.spectrum[i / 4] * (.5 + config_.db / 25.);
+            bins[i] = energy / (.75 + energy);
+          }
+        }
         double decay = config_.releaseMs == 0
                            ? 0
                            : std::exp(-std::max(0., now - spectrumAt_) / config_.releaseMs);
@@ -488,9 +521,9 @@ public:
       }
       auto byte = [](double n) { return uint8_t(int64_t(n) & 255); };
       auto base = palette(0, elapsed);
-      out.global = scale(
-          {byte(base[0] + phase_), rising ? base[1] : byte(base[2] + phase_), byte(base[2] + phase_)},
-          brightness * std::min(1., level_ * 4));
+      out.global = scale({byte(base[0] + phase_), rising ? base[1] : byte(base[2] + phase_),
+                          byte(base[2] + phase_)},
+                         brightness * (a.analysis.ready ? level_ : std::min(1., level_ * 4)));
       out.direct = true;
       out.keys.fill(out.global);
     } else {
@@ -499,7 +532,13 @@ public:
         double nx = k.x / 16;
         double value = 0;
         auto color = palette(nx, elapsed);
-        if (config_.keyMode == 169) {
+        if (config_.keyMode >= 435 && config_.keyMode <= 438) {
+          if (analyzed) {
+            value = kickEffect(config_.keyMode, nx, k.y / 4., a.analysis, config_.response,
+                               config_.releaseMs, now);
+            color = palette(std::fmod(nx + value * .4, 1.), elapsed);
+          }
+        } else if (config_.keyMode == 169) {
           int ring = groupOf(positions[i], dazzlingRings);
           int count = int(level_ * dazzlingRings.size());
           value = ring >= 0 && ring < count ? 1 : 0;

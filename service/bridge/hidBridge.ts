@@ -42,6 +42,8 @@ export type NativeRhythmFramePayload = NativeFrameTotals & {
   gapMs: number;
   droppedFrames: number;
   audioLevel: number;
+  audioBands?: [number, number, number, number];
+  kick?: number;
   audioState: string;
   audioError: string;
   audioEndpoint: string;

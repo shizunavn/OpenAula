@@ -1,4 +1,5 @@
 import { getBoard, type HeroDeviceModelId } from './registry';
+import { rhythmTuning, type RhythmAnalysis, type RhythmTuning } from './rhythmAnalysis';
 export const RHYTHM_MODES = [
   {
     id: 169,
@@ -55,6 +56,30 @@ export const RHYTHM_MODES = [
     shape: 'rings'
   },
   {
+    id: 435,
+    name: 'Nation',
+    description: 'Bass expands from the center with each kick.',
+    shape: 'rings'
+  },
+  {
+    id: 436,
+    name: 'Bassquake',
+    description: 'Kick waves travel from the center to both sides.',
+    shape: 'rings'
+  },
+  {
+    id: 437,
+    name: 'Sidechain',
+    description: 'The background dims around each kick.',
+    shape: 'field'
+  },
+  {
+    id: 438,
+    name: 'Aftershock',
+    description: 'Delayed waves leave a fading trail.',
+    shape: 'stream'
+  },
+  {
     id: 180,
     name: 'Off',
     description: 'Clear the key LEDs while side rhythm continues.',
@@ -93,7 +118,31 @@ export const RHYTHM_SIDE_MODES = [
 ] as const;
 export type RhythmMode = (typeof RHYTHM_MODES)[number]['id'];
 export type RhythmSideMode = (typeof RHYTHM_SIDE_MODES)[number]['id'];
+export const nationStyles = ['elastic', 'punchy', 'cinematic'] as const;
+export type NationStyle = (typeof nationStyles)[number];
+export type RhythmResponse = RhythmTuning & {
+  nationStyle: NationStyle;
+  punch: number;
+  attackMs: number;
+  background: number;
+  ducking: number;
+  trailMs: number;
+  elasticity: number;
+  treble: number;
+};
+export const defaultRhythmResponse: RhythmResponse = {
+  ...rhythmTuning,
+  nationStyle: 'elastic',
+  punch: 1,
+  attackMs: 5,
+  background: 0.45,
+  ducking: 0.65,
+  trailMs: 160,
+  elasticity: 0.45,
+  treble: 0.35
+};
 export type RhythmConfiguration = {
+  response?: RhythmResponse;
   version: 1;
   keyMode: RhythmMode;
   sideMode: RhythmSideMode;
@@ -155,7 +204,48 @@ export function validateRhythm(input: unknown): RhythmConfiguration {
   ) {
     throw Error('Invalid rhythm configuration');
   }
+  const response = v.response;
+  if (
+    response &&
+    (!nationStyles.includes(response.nationStyle) ||
+      !range(response.punch, 0, 2) ||
+      !range(response.attackMs, 0, 50) ||
+      !range(response.background, 0, 1) ||
+      !range(response.ducking, 0, 1) ||
+      !range(response.trailMs, 30, 500) ||
+      !range(response.elasticity, 0, 1) ||
+      !range(response.treble, 0, 1) ||
+      !range(response.bassLow, 20, 140) ||
+      !range(response.bassHigh, 60, 300) ||
+      response.bassHigh - response.bassLow < 20 ||
+      !range(response.bassSensitivity, 0.25, 4) ||
+      !range(response.transient, 0.25, 4) ||
+      typeof response.adaptiveGain !== 'boolean' ||
+      !range(response.noiseGate, 0, 0.05))
+  ) {
+    throw Error('Invalid rhythm response');
+  }
   return {
+    ...(response
+      ? {
+          response: {
+            nationStyle: response.nationStyle,
+            punch: response.punch,
+            attackMs: response.attackMs,
+            background: response.background,
+            ducking: response.ducking,
+            trailMs: response.trailMs,
+            elasticity: response.elasticity,
+            treble: response.treble,
+            bassLow: response.bassLow,
+            bassHigh: response.bassHigh,
+            bassSensitivity: response.bassSensitivity,
+            transient: response.transient,
+            adaptiveGain: response.adaptiveGain,
+            noiseGate: response.noiseGate
+          }
+        }
+      : {}),
     version: 1,
     keyMode: v.keyMode,
     sideMode: v.sideMode,
@@ -190,6 +280,85 @@ export function restoreRhythm(input: unknown): RhythmConfiguration {
     return validateRhythm(patched);
   }
   return validateRhythm(input);
+}
+
+export function rhythmRelease(previous: number, target: number, dt: number, releaseMs: number) {
+  if (target >= previous || releaseMs === 0) return target;
+  const value = target + (previous - target) * Math.exp(-dt / releaseMs);
+  return value < 0.001 ? 0 : value;
+}
+
+function rhythmPulse(age: number, strength: number, response: RhythmResponse, releaseMs: number) {
+  if (age < 0 || age > 500) return 0;
+  const attack = response.attackMs;
+  const shape =
+    age < attack
+      ? (age + 5) / (attack + 5)
+      : Math.exp(-Math.max(0, age - attack) / Math.max(26, releaseMs));
+  return Math.min(1, strength * response.punch * shape);
+}
+
+function rhythmKickEffect(
+  mode: RhythmMode,
+  distance: number,
+  bass: number,
+  highs: number,
+  hits: RhythmAnalysis['hits'],
+  time: number,
+  response: RhythmResponse,
+  releaseMs: number,
+  x: number,
+  y: number
+) {
+  const style = response.nationStyle;
+  const floor = bass * response.background * (style === 'punchy' && mode === 435 ? 0.15 : 0.65);
+  let pulse = 0;
+  let wave = 0;
+  for (let i = 0; i < hits.length; i++) {
+    const hit = hits[i];
+    const age = time - hit.atMs;
+    const next = hits[i + 1];
+    const release = next
+      ? Math.min(releaseMs, Math.max(26, (next.atMs - hit.atMs) * 0.6))
+      : releaseMs;
+    const amount = rhythmPulse(
+      age,
+      hit.strength,
+      response,
+      style === 'punchy' && mode === 435 ? release * 0.55 : release
+    );
+    pulse = Math.max(pulse, amount);
+    if (mode === 436 || mode === 438 || (mode === 435 && style === 'cinematic')) {
+      const layers = mode === 436 ? 1 : 3;
+      for (let layer = 0; layer < layers; layer++) {
+        const tailAge = age - (layer * response.trailMs) / 4;
+        if (tailAge < 0 || tailAge > response.trailMs) continue;
+        const front = tailAge / (response.trailMs * 0.7);
+        const width = 0.16 + hit.strength * 0.13;
+        wave = Math.max(
+          wave,
+          (Math.max(0, 1 - Math.abs(distance - front) / width) *
+            Math.min(1, hit.strength * response.punch) *
+            (1 - tailAge / response.trailMs)) /
+            (1 + layer * 0.65)
+        );
+      }
+    }
+  }
+  if (mode === 437) {
+    return Math.min(
+      1,
+      floor * (1 - response.ducking * pulse) + pulse * Math.max(0, 1 - distance * 2) * 0.85
+    );
+  }
+  if (mode !== 435) return Math.min(1, floor * 0.3 + wave);
+  const reach = 0.12 + bass * 0.32 + pulse * (0.6 + response.elasticity * 0.25);
+  const core = Math.max(0, Math.min(1, (reach - distance) * (style === 'punchy' ? 12 : 5)));
+  const sparkle =
+    style === 'cinematic' && Math.sin(x * 88 + y * 19 + time / 25) > 0.9
+      ? highs * response.treble * 0.4
+      : 0;
+  return Math.min(1, core * (floor + pulse * (1 - floor)) + wave * 0.65 + sparkle);
 }
 
 /** Convert HSL (`h: 0..360`, `sPct: 0..100`, `lPct: 0..100`) to `#rrggbb` hex. */
@@ -277,7 +446,10 @@ export function renderRhythmAudioFrame(
   frequencyData?: Uint8Array | null,
   timeDomainData?: Uint8Array | null,
   model: HeroDeviceModelId = 'win68HeMax',
-  allowSynthFallback = false
+  allowSynthFallback = false,
+  analysis?: RhythmAnalysis,
+  releasedLevel?: number,
+  spectrum?: readonly number[]
 ) {
   const board = getBoard(model);
   const t = timeMs / 1000;
@@ -341,6 +513,14 @@ export function renderRhythmAudioFrame(
     }
   }
 
+  if (spectrum) {
+    const gain = 0.5 + config.spectrum.db / 25;
+    for (let i = 0; i < 16; i++) {
+      const energy = (spectrum[i] ?? 0) * gain;
+      colBins[i] = bands[i] = energy / (0.75 + energy);
+    }
+  }
+
   // Apply spatial smoothing across columns for Dynamic Spectrum (mode 428)
   const radius = Math.max(0, Math.min(8, Math.round(config.spectrum.spatialRadius / 2)));
   const smoothedBins = colBins.map((val, c) => {
@@ -367,6 +547,26 @@ export function renderRhythmAudioFrame(
     meter = 0;
   }
 
+  const response = config.response ?? defaultRhythmResponse;
+  const hits =
+    analysis?.hits ??
+    (allowSynthFallback
+      ? [
+          {
+            id: 0,
+            atMs: Math.floor(timeMs / 500) * 500,
+            strength: 0.85
+          }
+        ]
+      : []);
+  const pulse = hits.reduce(
+    (peak, hit) =>
+      Math.max(peak, rhythmPulse(timeMs - hit.atMs, hit.strength, response, config.releaseMs)),
+    0
+  );
+  if (analysis || releasedLevel !== undefined) {
+    level = Math.max(releasedLevel ?? analysis?.level ?? 0, pulse * 0.85);
+  }
   const keys: Record<string, string> = {};
   const rowCount = Math.max(1, board.rows.length);
   const maxRowIndex = Math.max(1, rowCount - 1);
@@ -375,7 +575,7 @@ export function renderRhythmAudioFrame(
       if (key.spacer) {
         return;
       }
-      if (config.keyMode === 180 || isSilentLive) {
+      if (config.keyMode === 180 || (isSilentLive && level <= 0)) {
         keys[key.id] = '#000000';
         return;
       }
@@ -388,6 +588,31 @@ export function renderRhythmAudioFrame(
       let value = 0;
       let colorCoord = nx;
       switch (config.keyMode) {
+        case 435:
+        case 436:
+        case 437:
+        case 438: {
+          const distance =
+            config.keyMode === 436
+              ? Math.abs(nx - 0.5) * 2
+              : Math.min(1, Math.hypot((nx - 0.5) * 2, (ny - 0.5) * 0.9));
+          const bass = analysis ? Math.max(analysis.bands[0], analysis.bands[1]) : level;
+          const highs = analysis?.bands[3] ?? 0;
+          value = rhythmKickEffect(
+            config.keyMode,
+            distance,
+            bass,
+            highs,
+            hits,
+            timeMs,
+            response,
+            config.releaseMs,
+            nx,
+            ny
+          );
+          colorCoord = (nx + Math.max(0, value) * 0.4) % 1;
+          break;
+        }
         case 169:
           value = Math.hypot((nx - 0.5) * 1.6, ny - 0.5) < level ? 1 : 0;
           break;

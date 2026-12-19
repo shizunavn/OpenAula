@@ -40,6 +40,8 @@ export type RgbServiceStatus = {
   supportedRhythmModes?: number[];
   supportedRhythmSideModes?: number[];
   rhythmConfiguration?: RhythmConfiguration;
+  rhythmEngineVersion?: number;
+  rhythmApplicationAudio?: boolean;
   audioState?: string;
   audioError?: string;
   audioLevel?: number;
@@ -61,6 +63,8 @@ export type RgbServiceFrame = {
   connected: boolean;
   keys?: Record<string, string>;
   side?: string[];
+  audioBands?: [number, number, number, number];
+  kick?: number;
   audioLevel?: number;
   mode?: 'onboard' | 'custom' | 'rhythm';
   sideOutput?: boolean;

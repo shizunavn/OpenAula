@@ -3,7 +3,7 @@ import {test} from 'node:test'
 import {readFileSync} from 'node:fs'
 import {rolldown} from 'rolldown'
 async function bundle(input){const b=await rolldown({input,external:/^node:/});try{const {output}=await b.generate({format:'esm'});return import(`data:text/javascript;base64,${Buffer.from(output[0].code).toString('base64')}`)}finally{await b.close()}}
-const {defaultRhythm,validateRhythm,restoreRhythm,rhythmDemo,renderRhythmAudioFrame,RHYTHM_MODES}=await bundle('src/keyboard/rhythm.ts')
+const {defaultRhythm,defaultRhythmResponse,validateRhythm,restoreRhythm,rhythmDemo,rhythmRelease,renderRhythmAudioFrame,RHYTHM_MODES}=await bundle('src/keyboard/rhythm.ts')
 const {nativeRhythmCommand}=await bundle('service/rhythm.ts')
 const {HERO68_KEY_POSITIONS}=await bundle('src/protocol/hero68/keyPositions.ts')
 test('rhythm defaults use low-latency controls and reject invalid persisted/API configuration',()=>{
@@ -26,13 +26,28 @@ test('saved removed Beat Pulse migrates to Spectrum and web-synth migrates to de
   assert.throws(()=>restoreRhythm({...old,keyMode:999}));assert.throws(()=>restoreRhythm({...old,brightness:101}))
   for(const mode of RHYTHM_MODES)assert.deepEqual(restoreRhythm({...defaultRhythm(),keyMode:mode.id}),validateRhythm({...defaultRhythm(),keyMode:mode.id}))
 })
+test('optional response settings survive migration and native encoding without overwriting the saved source',()=>{
+  const response={...defaultRhythmResponse,nationStyle:'cinematic',punch:1.65,noiseGate:0.012}
+  const saved={...defaultRhythm(),keyMode:435,endpoint:'app:C:\\Music\\player.exe',response}
+  assert.deepEqual(restoreRhythm(saved),saved)
+  const fields=nativeRhythmCommand(saved).slice(7).split(';')
+  assert.equal(fields.length,29)
+  assert.equal(Buffer.from(fields[13],'hex').toString('utf8'),saved.endpoint)
+  assert.deepEqual(fields.slice(14,17),['2','2','1.65'])
+  assert.throws(()=>validateRhythm({...saved,response:{...response,bassLow:100,bassHigh:105}}))
+})
+test('Release decreases with elapsed time and a longer setting preserves more of the previous level',()=>{
+  assert.equal(rhythmRelease(1,0,16,0),0)
+  assert.ok(rhythmRelease(1,0,16,80)>rhythmRelease(1,0,16,40))
+  assert.ok(Math.abs(rhythmRelease(rhythmRelease(1,0,16,80),0,16,80)-rhythmRelease(1,0,32,80)) < 1e-12)
+})
 test('native color order exactly matches all web key IDs and real POS, including AltRight',()=>{
   const header=readFileSync('service/native/rhythm_core.h','utf8'),body=header.match(/positions\s*=\s*\{([^}]+)\}/)[1]
   const positions=body.split(',').map(Number).filter(Number.isFinite)
   assert.deepEqual(positions,Object.values(HERO68_KEY_POSITIONS));assert.equal(positions.length,68);assert.equal(new Set(positions).size,68)
 })
 test('illustrative demo covers every mode and all keys without hardware or hidden 168',()=>{
-  assert.equal(RHYTHM_MODES.length,10);assert.ok(!RHYTHM_MODES.some(m=>m.id===430));assert.ok(!RHYTHM_MODES.some(m=>m.id===168))
+  assert.deepEqual(RHYTHM_MODES.map(mode=>mode.id),[169,170,171,172,173,428,429,432,434,435,436,437,438,180]);assert.ok(!RHYTHM_MODES.some(m=>m.id===430));assert.ok(!RHYTHM_MODES.some(m=>m.id===168))
   for(const mode of RHYTHM_MODES){const f=rhythmDemo({...defaultRhythm(),keyMode:mode.id},250);assert.deepEqual(Object.keys(f.keys),Object.keys(HERO68_KEY_POSITIONS));assert.equal(f.side.length,18);assert.ok(f.level>=0&&f.level<=1)}
   assert.ok(Object.values(rhythmDemo({...defaultRhythm(),keyMode:180,palette:'fixed'},0).keys).every(c=>c==='#000000'))
 })
