@@ -96,6 +96,26 @@ test('live spectrum modes lift on a kick and settle with unchanged FFT bins',()=
   }
 })
 
+test('Nation moves between hits, respects background and leaves room for the kick', () => {
+  const cfg={...defaultRhythm(),keyMode:435,palette:'fixed',color:'#ffffff'}
+  const base={level:.5,bassMotion:0,bassWeight:.3,density:.6,intensity:.8,phase:0,
+    bands:[0,0,.4,0],spectrum:Array(16).fill(.25),hits:[]}
+  function render(nationStyle, changes={}, background=.45) {
+    const response={...defaultRhythmResponse,nationStyle,background}
+    const frame=renderRhythmAudioFrame({...cfg,response},1015,null,null,'win68HeMax',false,{...base,...changes})
+    return Object.values(frame.keys).map(c=>parseInt(c.slice(1,3),16))
+  }
+  const sum=keys=>keys.reduce((a,b)=>a+b,0)
+  const normal=render('elastic')
+  assert.equal(sum(render('elastic',{},0)),0)
+  assert.ok(sum(normal)>sum(render('elastic',{intensity:.2})))
+  assert.notDeepEqual(normal,render('elastic',{phase:Math.PI}))
+  assert.ok(sum(render('punchy'))<sum(normal))
+  assert.ok(sum(render('cinematic'))>sum(normal))
+  const kick={hits:[{id:1,atMs:1000,strength:.9}]}
+  assert.ok(sum(render('elastic',kick))>sum(normal)*2)
+})
+
 test('Nation retracts faster during a roll while the bass bed moves independently',()=>{
   const cfg={...defaultRhythm(),keyMode:435,palette:'fixed',color:'#ffffff'}
   function light(t,bassMotion,hits){

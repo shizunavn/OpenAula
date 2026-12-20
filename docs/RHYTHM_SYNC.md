@@ -107,9 +107,18 @@ exclude quiet playback.
 
 The first crossing timestamps a hit. The next 15 ms can raise its strength
 without adding a second event. A 42 ms minimum interval keeps separate
-attacks in the frame history. Nation drives the background from smoothed
-bass energy and uses the preceding hit interval to shorten the release
-during rolls. Spectrum Bars and Dynamic Spectrum add kick height after
+attacks in the frame history. The lowest four bins estimate sustained bass
+weight independently of the selected onset range. This reduces strong flashes
+from short pitched notes while preserving isolated soft attacks.
+
+Nation shortens kick release during rolls. Between hits, recent loudness
+relative to the track, bass weight and the number of active upper bands
+control the width and brightness of a moving background. Changes in the
+upper bands advance the wave on the audio clock. Background scales the wave,
+with the most movement in Cinematic, less in Elastic and the least in Punchy.
+The wave only adds light where the kick leaves room.
+
+Spectrum Bars and Dynamic Spectrum add kick height after
 smoothing the 16 logarithmic bands of the separate 2,048-sample display FFT.
 
 Release defaults to 80 ms and ranges from 0–200 ms. It controls decay over real

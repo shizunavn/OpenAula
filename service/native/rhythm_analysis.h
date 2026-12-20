@@ -26,6 +26,10 @@ struct Analysis {
   bool ready = false;
   double level = 0;
   double bassMotion = 0;
+  double bassWeight = 0;
+  double intensity = 0;
+  double density = 0;
+  double phase = 0;
   std::array<double, 4> bands{};
   std::array<Hit, 16> hits{};
   std::array<double, 16> spectrum{};
@@ -44,6 +48,8 @@ class Spectrum {
 
 public:
   std::array<double, 16> values{};
+  double density = 0;
+  double breadth = 0;
   Spectrum(unsigned rate, int window) : rate_(rate) {
     for (size_t i = 0; i < size; ++i) {
       const double phase = tau * i / (size - 1);
@@ -88,13 +94,25 @@ public:
         }
       }
     }
+    // Track changes above the bass range on each new FFT, independent of display gain.
+    double rise = 0, total = 0, power = 0;
     for (size_t i = 0; i < values.size(); ++i) {
       double peak = 0;
       for (size_t j = edges_[i]; j < std::max(edges_[i] + 1, edges_[i + 1]); ++j) {
         peak = std::max(peak, real_[j] * real_[j] + imag_[j] * imag_[j]);
       }
-      values[i] = std::sqrt(peak) * (4. / size);
+      const double magnitude = std::sqrt(peak) * (4. / size);
+      if (i >= 4) {
+        rise += std::max(0., magnitude - values[i]);
+        total += magnitude;
+        power += magnitude * magnitude;
+      }
+      values[i] = magnitude;
     }
+    const double change = std::clamp((rise / std::max(.00001, total) - .035) * 3.4, 0., 1.);
+    density += (change - density) * (change > density ? .25 : .13);
+    // Effective number of active bands. A single sustained tone contributes little.
+    breadth = std::clamp((total * total / std::max(.00000001, power) - 2) / 8, 0., 1.);
   }
 };
 
@@ -114,6 +132,7 @@ class BassFlux {
 
 public:
   double motion = 0;
+  double weight = 0;
   BassFlux(const Tuning& tuning, unsigned hop, unsigned rate) : hop_(hop) {
     constexpr double tau = 6.283185307179586;
     for (size_t b = 0; b < 9; ++b) {
@@ -139,10 +158,10 @@ public:
     count_ = 0;
   }
   double score(double rms, double high, bool audible, const Tuning& tuning) {
-    double flux = 0, power = 0, lowPower = 0;
+    double flux = 0, power = 0, lowPower = 0, body = 0;
     const size_t slot = step_ % 4;
     for (size_t b = 0; b < 9; ++b) {
-      if (!weights_[b])
+      if (!weights_[b] && b >= 4)
         continue;
       double re = 0, im = 0;
       for (size_t i = 0; i < 60; ++i) {
@@ -150,7 +169,10 @@ public:
         re += x * cos_[b * 60 + i];
         im += x * sin_[b * 60 + i];
       }
-      const double magnitude = std::sqrt(re * re + im * im) * weights_[b];
+      const double raw = std::sqrt(re * re + im * im);
+      if (b < 4)
+        body += raw * raw;
+      const double magnitude = raw * weights_[b];
       const double past = std::max(history_[slot * 9 + b], history_[((slot + 1) % 4) * 9 + b]);
       history_[slot * 9 + b] = magnitude;
       const double rise = std::max(0., magnitude - past);
@@ -172,13 +194,20 @@ public:
         std::max(unit((contrast - .12) * 4.5), .85 * unit(1 - meanFlux_ / (.22 * ref)));
     const double change = std::sqrt(flux);
     const double novelty = change / (ref + 1.4 * meanFlux_);
+    // Preserve isolated soft attacks after a steady passage.
+    const double isolated = unit(1.5 - meanFlux_ / (.035 * ref));
     meanFlux_ += (change - meanFlux_) * .025;
     const double bass = audible ? unit(std::sqrt(power) / (ref * 1.6)) : 0;
     motion += (bass - motion) * (bass > motion ? .18 : .065);
+    // Short pitched notes can leak into a bass bin. Keep the body of the last
+    // few hops separate from the user-selected onset band.
+    const double bodyRatio = audible ? unit(std::sqrt(body) / (1.5 * ref)) : 0;
+    weight += (bodyRatio - weight) * (bodyRatio > weight ? .14 : .085);
+    const double confidence = std::max(isolated, unit((weight + .22 * bodyRatio - .17) / .36));
     // A bass-only drum roll has no high-frequency click to confirm its attacks.
     const double support = std::max(edge, unit(1.45 - contrast * 12));
     const double accents = novelty * (.4 + .6 * support) / (1.15 - .32 * support);
-    return std::max(accents, attack * (0.1 + 0.9 * edge * edge)) *
+    return confidence * std::max(accents, attack * (0.1 + 0.9 * edge * edge)) *
            std::sqrt(tuning.bassSensitivity);
   }
 };
@@ -194,6 +223,8 @@ class Analyzer {
   std::array<double, 5> sums_{};
   BassFlux flux_;
   double loudness_ = 0;
+  double recent_ = 0;
+  double intensity_ = 0;
   double lastHit_ = -1000;
   bool armed_ = true;
   Analysis analysis_{};
@@ -241,11 +272,30 @@ public:
     }
     const double score = flux_.score(rms, std::sqrt(sums_[3] / hop_), audible, tuning_);
     analysis_.bassMotion = flux_.motion;
+    analysis_.bassWeight = audible ? flux_.weight : 0;
+    // Compare the current phrase with a slowly falling level reference.
+    recent_ += (rms - recent_) * (rms > recent_ ? .09 : .04);
+    const double relative = std::clamp(
+        (recent_ / std::max({.00001, tuning_.noiseGate, loudness_}) - .45) * 1.8, 0., 1.);
+    const double drive =
+        audible
+            ? relative * (.46 * spectrum_.breadth + .32 * spectrum_.density + .22 * flux_.weight)
+            : 0;
+    intensity_ += (drive - intensity_) * (drive > intensity_ ? .075 : .028);
+    analysis_.intensity = audible ? intensity_ * std::min(1., relative * 2) : 0;
+    analysis_.density = audible ? spectrum_.density : 0;
+    if (audible) {
+      analysis_.phase =
+          std::fmod(analysis_.phase + (.008 + .086 * analysis_.density) * hop_ * 200. / rate_,
+                    6.283185307179586);
+    }
     const double threshold = .47 / tuning_.transient;
     const double elapsed = samples_ * 1000. / rate_;
     if (score < threshold * .57)
       armed_ = true;
-    const double strength = 1 - std::exp(-2.1 * std::max(score * .5, score - .17));
+    // Refine the initial accent as its low-frequency body develops.
+    const double strength = (1 - std::exp(-2.1 * std::max(score * .5, score - .17))) *
+                            std::clamp(.32 + 1.55 * flux_.weight, .32, 1.);
     if (audible && elapsed - lastHit_ <= 15) {
       auto& last = analysis_.hits.back();
       last.strength = std::max(last.strength, strength);
@@ -338,12 +388,21 @@ inline double kickEffect(int mode, double x, double y, const Analysis& a, const 
   }
   if (mode != 435)
     return std::min(1., floor * .3 + wave);
-  const double reach = .14 + bass * .28 + pulse * (.76 + r.elasticity * .25);
+  // Keep the kick in front. The moving background uses only the remaining headroom.
+  const double weight = a.bassWeight;
+  const double reach = .14 + bass * .28 + pulse * (.69 + r.elasticity * .25 + weight * .21);
   const double core = std::clamp((reach - distance) * (r.nationStyle == 1 ? 12 : 5), 0., 1.);
-  const double sparkle = r.nationStyle == 2 && std::sin(x * 88 + y * 19 + now / 25) > .9
-                             ? a.bands[3] * r.treble * .4
+  const double impact = std::min(1., core * (floor + pulse * (1 - floor)) + wave * .65);
+  const double spread = .29 + a.intensity * .82 + weight * .16;
+  const double coverage = std::clamp((spread - distance) * 5., 0., 1.);
+  const double ripple = .5 + .5 * std::cos(distance * 10 - a.phase);
+  const double style = r.nationStyle == 1 ? .26 : r.nationStyle == 2 ? 1. : .8;
+  const double bed = style * r.background * a.intensity * coverage * (.58 + .47 * a.intensity) *
+                     (.46 + .55 * weight + ripple * (.38 + r.treble * a.density));
+  const double sparkle = r.nationStyle == 2 && std::sin(x * 88 + y * 19 + a.phase * 2) > .9
+                             ? a.bands[3] * r.treble * .4 * a.density
                              : 0;
-  return std::min(1., core * (floor + pulse * (1 - floor)) + wave * .65 + sparkle);
+  return impact + (1 - impact) * std::min(.56, bed + sparkle);
 }
 
 } // namespace rhythm

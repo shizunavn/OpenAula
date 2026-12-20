@@ -53,6 +53,33 @@ test('the same dense bass track preserves three kick attacks over changes in pla
   }
 })
 
+test('fast upper notes move the field independently of bass and playback volume', () => {
+  function phrase(volume, moving, bass = 0) {
+    const analyzer = new RhythmAnalyzer(48000)
+    for (let i = 0; i < 48000; i++) {
+      const angle = 2 * Math.PI * i / 48000
+      const note = moving && Math.floor(i / 1920) % 2 ? 1600 : 600
+      analyzer.push(volume * (.3 * Math.sin(note * angle) + bass * Math.sin(60 * angle)))
+    }
+    const result = analyzer.snapshot()
+    for (let i = 0; i < 4800; i++) analyzer.push(0)
+    const quiet = analyzer.snapshot()
+    assert.equal(quiet.intensity, 0)
+    assert.equal(quiet.density, 0)
+    assert.equal(quiet.bassWeight, 0)
+    assert.equal(quiet.phase, result.phase)
+    return result
+  }
+  const held = phrase(1, false)
+  const notes = phrase(1, true)
+  const soft = phrase(.1, true)
+  assert.deepEqual(notes.hits, [])
+  assert.ok(notes.density > held.density + .25)
+  assert.ok(notes.intensity > held.intensity + .08)
+  assert.ok(Math.abs(notes.intensity - soft.intensity) < .01)
+  assert.ok(phrase(1, true, .4).bassWeight > notes.bassWeight + .5)
+})
+
 function rampTrack(rate, volume) {
   const analyzer = new RhythmAnalyzer(rate)
   const hits = new Map()

@@ -2,6 +2,10 @@ export type RhythmHit = { id: number; atMs: number; strength: number };
 export type RhythmAnalysis = {
   level: number;
   bassMotion?: number;
+  bassWeight?: number;
+  intensity?: number;
+  density?: number;
+  phase?: number;
   bands: [number, number, number, number];
   hits: RhythmHit[];
   spectrum: number[];
@@ -29,6 +33,8 @@ const unit = (value: number) => Math.max(0, Math.min(1, value));
 const FFT_SIZE = 2048;
 
 class RhythmSpectrum {
+  density = 0;
+  breadth = 0;
   readonly values = new Array<number>(16).fill(0);
   private readonly samples = new Float64Array(FFT_SIZE);
   private readonly real = new Float64Array(FFT_SIZE);
@@ -96,13 +102,27 @@ class RhythmSpectrum {
         }
       }
     }
+    // Track changes above the bass range on each new FFT, independent of display gain.
+    let rise = 0,
+      total = 0,
+      power = 0;
     for (let i = 0; i < 16; i++) {
       let peak = 0;
       for (let j = this.edges[i]; j < Math.max(this.edges[i] + 1, this.edges[i + 1]); j++) {
         peak = Math.max(peak, this.real[j] * this.real[j] + this.imag[j] * this.imag[j]);
       }
-      this.values[i] = Math.sqrt(peak) * (4 / FFT_SIZE);
+      const magnitude = Math.sqrt(peak) * (4 / FFT_SIZE);
+      if (i >= 4) {
+        rise += Math.max(0, magnitude - this.values[i]);
+        total += magnitude;
+        power += magnitude * magnitude;
+      }
+      this.values[i] = magnitude;
     }
+    const change = unit((rise / Math.max(0.00001, total) - 0.035) * 3.4);
+    this.density += (change - this.density) * (change > this.density ? 0.25 : 0.13);
+    // Effective number of active bands. A single sustained tone contributes little.
+    this.breadth = unit(((total * total) / Math.max(0.00000001, power) - 2) / 8);
   }
 }
 
@@ -123,6 +143,7 @@ class BassFlux {
   private reference = 0;
   private meanFlux = 0;
   motion = 0;
+  weight = 0;
 
   constructor(
     private readonly tuning: RhythmTuning,
@@ -152,12 +173,13 @@ class BassFlux {
   }
 
   score(rms: number, high: number, audible: boolean) {
-    let flux = 0;
+    let flux = 0,
+      body = 0;
     let power = 0,
       lowPower = 0;
     const slot = this.step % 4;
     for (let b = 0; b < 9; b++) {
-      if (!this.weights[b]) continue;
+      if (!this.weights[b] && b >= 4) continue;
       let re = 0,
         im = 0;
       for (let i = 0; i < 60; i++) {
@@ -165,7 +187,9 @@ class BassFlux {
         re += x * this.cos[b * 60 + i];
         im += x * this.sin[b * 60 + i];
       }
-      const magnitude = Math.sqrt(re * re + im * im) * this.weights[b];
+      const raw = Math.sqrt(re * re + im * im);
+      if (b < 4) body += raw * raw;
+      const magnitude = raw * this.weights[b];
       // Compare with both 15 and 20 ms ago to reject short dips in a sustained note.
       const past = Math.max(this.history[slot * 9 + b], this.history[((slot + 1) % 4) * 9 + b]);
       this.history[slot * 9 + b] = magnitude;
@@ -191,14 +215,23 @@ class BassFlux {
     );
     const change = Math.sqrt(flux);
     const novelty = change / (ref + 1.4 * this.meanFlux);
+    // Preserve isolated soft attacks after a steady passage.
+    const isolated = unit(1.5 - this.meanFlux / (0.035 * ref));
     this.meanFlux += (change - this.meanFlux) * 0.025;
     const bass = audible ? unit(Math.sqrt(power) / (ref * 1.6)) : 0;
     this.motion += (bass - this.motion) * (bass > this.motion ? 0.18 : 0.065);
+    // Short pitched notes can leak into a bass bin. Keep the body of the last
+    // few hops separate from the user-selected onset band.
+    const bodyRatio = audible ? unit(Math.sqrt(body) / (1.5 * ref)) : 0;
+    this.weight += (bodyRatio - this.weight) * (bodyRatio > this.weight ? 0.14 : 0.085);
+    const confidence = Math.max(isolated, unit((this.weight + 0.22 * bodyRatio - 0.17) / 0.36));
     // A bass-only drum roll has no high-frequency click to confirm its attacks.
     const support = Math.max(edge, unit(1.45 - contrast * 12));
     const accents = (novelty * (0.4 + 0.6 * support)) / (1.15 - 0.32 * support);
     return (
-      Math.max(accents, attack * (0.1 + 0.9 * edge * edge)) * Math.sqrt(this.tuning.bassSensitivity)
+      confidence *
+      Math.max(accents, attack * (0.1 + 0.9 * edge * edge)) *
+      Math.sqrt(this.tuning.bassSensitivity)
     );
   }
 }
@@ -213,6 +246,11 @@ export class RhythmAnalyzer {
   private sample = 0;
   private readonly flux: BassFlux;
   private loudness = 0;
+  private recent = 0;
+  private intensity = 0;
+  private relative = 0;
+  private density = 0;
+  private phase = 0;
   private lastHit = -Infinity;
   private hitId = 0;
   private armed = true;
@@ -272,10 +310,28 @@ export class RhythmAnalyzer {
     }
     const atMs = (this.sample * 1000) / this.sampleRate;
     const score = this.flux.score(rms, Math.sqrt(this.sums[3] / this.hop), audible);
+    // Compare the current phrase with a slowly falling level reference.
+    this.recent += (rms - this.recent) * (rms > this.recent ? 0.09 : 0.04);
+    this.relative = unit(
+      (this.recent / Math.max(0.00001, this.tuning.noiseGate, this.loudness) - 0.45) * 1.8
+    );
+    this.density = audible ? this.spectrum.density : 0;
+    const drive = audible
+      ? this.relative *
+        (0.46 * this.spectrum.breadth + 0.32 * this.density + 0.22 * this.flux.weight)
+      : 0;
+    this.intensity += (drive - this.intensity) * (drive > this.intensity ? 0.075 : 0.028);
+    if (audible) {
+      this.phase =
+        (this.phase + ((0.008 + 0.086 * this.density) * this.hop * 200) / this.sampleRate) %
+        (2 * Math.PI);
+    }
     const threshold = 0.47 / this.tuning.transient;
     if (score < threshold * 0.57) this.armed = true;
     // Refine strength for 15 ms, without moving the first crossing or adding a second hit.
-    const strength = 1 - Math.exp(-2.1 * Math.max(score * 0.5, score - 0.17));
+    const strength =
+      (1 - Math.exp(-2.1 * Math.max(score * 0.5, score - 0.17))) *
+      Math.min(1, 0.32 + 1.55 * this.flux.weight);
     if (audible && atMs - this.lastHit <= 15) {
       const last = this.hits[this.hits.length - 1];
       if (strength > last.strength) this.hits[this.hits.length - 1] = { ...last, strength };
@@ -293,6 +349,10 @@ export class RhythmAnalyzer {
     return {
       level: this.level,
       bassMotion: this.flux.motion,
+      bassWeight: this.level > 0 ? this.flux.weight : 0,
+      intensity: this.level > 0 ? this.intensity * Math.min(1, this.relative * 2) : 0,
+      density: this.density,
+      phase: this.phase,
       bands: [...this.bands],
       hits: [...this.hits],
       spectrum:

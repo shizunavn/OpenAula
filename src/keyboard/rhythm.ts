@@ -308,7 +308,8 @@ function rhythmKickEffect(
   response: RhythmResponse,
   releaseMs: number,
   x: number,
-  y: number
+  y: number,
+  analysis?: RhythmAnalysis
 ) {
   const style = response.nationStyle;
   const floor = bass * response.background * (style === 'punchy' && mode === 435 ? 0.15 : 0.65);
@@ -355,13 +356,30 @@ function rhythmKickEffect(
     );
   }
   if (mode !== 435) return Math.min(1, floor * 0.3 + wave);
-  const reach = 0.14 + bass * 0.28 + pulse * (0.76 + response.elasticity * 0.25);
+  // Keep the kick in front. The moving background uses only the remaining headroom.
+  const weight = analysis?.bassWeight ?? 1 / 3;
+  const intensity = analysis?.intensity ?? 0;
+  const density = analysis?.density ?? 1;
+  const phase = analysis?.phase ?? time / 50;
+  const reach = 0.14 + bass * 0.28 + pulse * (0.69 + response.elasticity * 0.25 + weight * 0.21);
   const core = Math.max(0, Math.min(1, (reach - distance) * (style === 'punchy' ? 12 : 5)));
+  const impact = Math.min(1, core * (floor + pulse * (1 - floor)) + wave * 0.65);
+  const spread = 0.29 + intensity * 0.82 + weight * 0.16;
+  const coverage = Math.max(0, Math.min(1, (spread - distance) * 5));
+  const ripple = 0.5 + 0.5 * Math.cos(distance * 10 - phase);
+  const scale = style === 'punchy' ? 0.26 : style === 'cinematic' ? 1 : 0.8;
+  const bed =
+    scale *
+    response.background *
+    intensity *
+    coverage *
+    (0.58 + 0.47 * intensity) *
+    (0.46 + 0.55 * weight + ripple * (0.38 + response.treble * density));
   const sparkle =
-    style === 'cinematic' && Math.sin(x * 88 + y * 19 + time / 25) > 0.9
-      ? highs * response.treble * 0.4
+    style === 'cinematic' && Math.sin(x * 88 + y * 19 + phase * 2) > 0.9
+      ? highs * response.treble * 0.4 * density
       : 0;
-  return Math.min(1, core * (floor + pulse * (1 - floor)) + wave * 0.65 + sparkle);
+  return impact + (1 - impact) * Math.min(0.56, bed + sparkle);
 }
 
 /** Convert HSL (`h: 0..360`, `sPct: 0..100`, `lPct: 0..100`) to `#rrggbb` hex. */
@@ -613,7 +631,8 @@ export function renderRhythmAudioFrame(
             response,
             config.releaseMs,
             nx,
-            ny
+            ny,
+            analysis
           );
           colorCoord = (nx + Math.max(0, value) * 0.4) % 1;
           break;

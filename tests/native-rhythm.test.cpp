@@ -40,6 +40,36 @@ int main() {
       }
     }
   }
+  // Fast upper notes animate Nation without creating kick events.
+  {
+    Analyzer notes(48000), held(48000), soft(48000);
+    for (int i = 0; i < 48000; ++i) {
+      const double angle = 2 * pi * i / 48000;
+      const int note = (i / 1920) % 2 ? 1600 : 600;
+      const double at = (i + 1) / 48.;
+      notes.push(.3 * std::sin(note * angle), at);
+      soft.push(.03 * std::sin(note * angle), at);
+      held.push(.3 * std::sin(600 * angle), at);
+    }
+    auto a = notes.snapshot();
+    assert(!a.hits.back().id);
+    assert(a.density > held.snapshot().density + .25);
+    assert(a.intensity > held.snapshot().intensity + .08);
+    assert(std::abs(a.intensity - soft.snapshot().intensity) < .01);
+    for (int i = 0; i < 4800; ++i)
+      notes.push(0, 1000 + (i + 1) / 48.);
+    const auto& quiet = notes.snapshot();
+    assert(quiet.intensity == 0 && quiet.bassWeight == 0 && quiet.density == 0);
+    assert(quiet.phase == a.phase);
+    Response r;
+    a.intensity = .8;
+    a.phase = 0;
+    const double bed = kickEffect(435, .5, .5, a, r, 80, 1015);
+    a.phase = pi;
+    assert(bed > kickEffect(435, .5, .5, a, r, 80, 1015));
+    a.hits.back() = {1, 1000, .9};
+    assert(kickEffect(435, .5, .5, a, r, 80, 1015) > 2 * bed);
+  }
   // Dense upper-bass attacks over a constant sub, independent of playback gain.
   for (unsigned rate : {44100, 48000, 96000}) {
     for (double volume : {.1, 1.}) {
