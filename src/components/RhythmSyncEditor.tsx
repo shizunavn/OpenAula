@@ -706,16 +706,6 @@ export default function RhythmSyncEditor({
         inert={locked}
         aria-label="Rhythm Sync"
       >
-        <RhythmPreview
-          configuration={config}
-          demo={demo}
-          live={serviceLive}
-          xsydLive={xsydLive}
-          paused={locked || !visible}
-          sessionId={status?.sessionId}
-          advancedBindings={advancedBindings}
-          isWin68={isWin68}
-        />
         <div className="rhythm-layout">
           <div className="settings-card rhythm-modes">
             <h3>{tr('Key rhythm')}</h3>
@@ -1176,6 +1166,16 @@ export default function RhythmSyncEditor({
             </details>
           </section>
         </div>
+        <RhythmPreview
+          configuration={config}
+          demo={demo}
+          live={serviceLive}
+          xsydLive={xsydLive}
+          paused={locked || !visible}
+          sessionId={status?.sessionId}
+          advancedBindings={advancedBindings}
+          isWin68={isWin68}
+        />
       </section>
       {locked && (
         <div className="custom-rgb-lock-overlay">

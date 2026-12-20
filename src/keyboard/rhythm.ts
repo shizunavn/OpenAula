@@ -294,7 +294,7 @@ function rhythmPulse(age: number, strength: number, response: RhythmResponse, re
   const shape =
     age < attack
       ? (age + 5) / (attack + 5)
-      : Math.exp(-Math.max(0, age - attack) / Math.max(26, releaseMs));
+      : Math.exp(-Math.max(0, age - attack - 12) / Math.max(18, releaseMs * 0.55));
   return Math.min(1, strength * response.punch * shape);
 }
 
@@ -318,9 +318,12 @@ function rhythmKickEffect(
     const hit = hits[i];
     const age = time - hit.atMs;
     const next = hits[i + 1];
-    const release = next
-      ? Math.min(releaseMs, Math.max(26, (next.atMs - hit.atMs) * 0.6))
-      : releaseMs;
+    // Use the preceding gap so the latest hit retracts even before the next onset.
+    let release = releaseMs;
+    if (mode === 435 && i > 0) {
+      release = Math.min(release, Math.max(26, (hit.atMs - hits[i - 1].atMs) * 0.6));
+    }
+    if (next) release = Math.min(release, Math.max(26, (next.atMs - hit.atMs) * 0.6));
     const amount = rhythmPulse(
       age,
       hit.strength,
@@ -352,7 +355,7 @@ function rhythmKickEffect(
     );
   }
   if (mode !== 435) return Math.min(1, floor * 0.3 + wave);
-  const reach = 0.12 + bass * 0.32 + pulse * (0.6 + response.elasticity * 0.25);
+  const reach = 0.14 + bass * 0.28 + pulse * (0.76 + response.elasticity * 0.25);
   const core = Math.max(0, Math.min(1, (reach - distance) * (style === 'punchy' ? 12 : 5)));
   const sparkle =
     style === 'cinematic' && Math.sin(x * 88 + y * 19 + time / 25) > 0.9
@@ -584,7 +587,9 @@ export function renderRhythmAudioFrame(
       // Divide [0, 1] evenly across all rows (including y=0, the top number row, at rowFloor = 0.8 on 5-row boards)
       const rowFloor = (rowCount - 1 - y) / rowCount;
       const colIdx = Math.max(0, Math.min(15, Math.round(nx * 15)));
-      const colEnergy = smoothedBins[colIdx] ?? level;
+      // Add kick lift after smoothing so it falls away independently of the FFT peaks.
+      const lift = analysis ? pulse * (0.38 - 0.22 * nx) : 0;
+      const colEnergy = (smoothedBins[colIdx] ?? level) + lift;
       let value = 0;
       let colorCoord = nx;
       switch (config.keyMode) {
@@ -601,7 +606,7 @@ export function renderRhythmAudioFrame(
           value = rhythmKickEffect(
             config.keyMode,
             distance,
-            bass,
+            config.keyMode === 435 ? (analysis?.bassMotion ?? bass) : bass,
             highs,
             hits,
             timeMs,
@@ -649,7 +654,7 @@ export function renderRhythmAudioFrame(
           break;
         case 429: {
           const band = Math.max(0, Math.min(15, Math.floor(nx * 16)));
-          const energy = bands[band] ?? 0;
+          const energy = (bands[band] ?? 0) + lift;
           if (energy >= 0.012 && energy >= rowFloor) {
             const edge = Math.max(0, Math.min(1, (energy - rowFloor) * rowCount));
             value = 0.35 + 0.65 * edge;
@@ -729,7 +734,7 @@ export function renderRhythmAudioFrame(
               .map(i =>
                 Math.round(
                   (parseInt(config.color.slice(i, i + 2), 16) * value * config.brightness) /
-                    (fullBrightness ? 100 : 100 * 2)
+                    (fullBrightness || config.keyMode === 435 ? 100 : 200)
                 )
                   .toString(16)
                   .padStart(2, '0')

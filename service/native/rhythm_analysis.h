@@ -25,6 +25,7 @@ struct Hit {
 struct Analysis {
   bool ready = false;
   double level = 0;
+  double bassMotion = 0;
   std::array<double, 4> bands{};
   std::array<Hit, 16> hits{};
   std::array<double, 16> spectrum{};
@@ -97,6 +98,91 @@ public:
   }
 };
 
+// Keep in step with BassFlux in src/keyboard/rhythmAnalysis.ts.
+// Project only the bass bins of a 30 ms Hann window at 5 ms intervals.
+class BassFlux {
+  std::array<double, 60> window_{};
+  std::array<double, 540> cos_{}, sin_{};
+  std::array<double, 36> history_{};
+  std::array<double, 6> bassHistory_{};
+  std::array<double, 5> treble_{};
+  std::array<double, 9> weights_{};
+  unsigned hop_, offset_ = 0, count_ = 0;
+  uint64_t step_ = 0;
+  double sum_ = 0, reference_ = 0, meanFlux_ = 0;
+  static double unit(double x) { return std::clamp(x, 0., 1.); }
+
+public:
+  double motion = 0;
+  BassFlux(const Tuning& tuning, unsigned hop, unsigned rate) : hop_(hop) {
+    constexpr double tau = 6.283185307179586;
+    for (size_t b = 0; b < 9; ++b) {
+      const double hz = (b + 1) * double(rate) / (6 * hop);
+      const double outside = std::max({tuning.bassLow - hz, hz - tuning.bassHigh, 0.});
+      weights_[b] = unit(1 - outside / 34);
+      for (size_t i = 0; i < 60; ++i) {
+        const double w = (1 - std::cos(tau * i / 59)) / 30;
+        const double phase = tau * (b + 1) * i / 60;
+        cos_[b * 60 + i] = w * std::cos(phase);
+        sin_[b * 60 + i] = w * std::sin(phase);
+      }
+    }
+  }
+  void push(double x, unsigned frame) {
+    sum_ += x;
+    ++count_;
+    if ((frame + 1) * 10 < ((offset_ % 10) + 1) * hop_)
+      return;
+    window_[offset_] = sum_ / count_;
+    offset_ = (offset_ + 1) % 60;
+    sum_ = 0;
+    count_ = 0;
+  }
+  double score(double rms, double high, bool audible, const Tuning& tuning) {
+    double flux = 0, power = 0, lowPower = 0;
+    const size_t slot = step_ % 4;
+    for (size_t b = 0; b < 9; ++b) {
+      if (!weights_[b])
+        continue;
+      double re = 0, im = 0;
+      for (size_t i = 0; i < 60; ++i) {
+        const double x = window_[(offset_ + i) % 60];
+        re += x * cos_[b * 60 + i];
+        im += x * sin_[b * 60 + i];
+      }
+      const double magnitude = std::sqrt(re * re + im * im) * weights_[b];
+      const double past = std::max(history_[slot * 9 + b], history_[((slot + 1) % 4) * 9 + b]);
+      history_[slot * 9 + b] = magnitude;
+      const double rise = std::max(0., magnitude - past);
+      flux += rise * rise;
+      power += magnitude * magnitude;
+      if (b < 3)
+        lowPower += magnitude * magnitude;
+    }
+    reference_ += (rms - reference_) * (rms > reference_ ? .04 : .004);
+    const double ref = std::max({.00001, tuning.noiseGate, reference_, rms * .6});
+    // A softer kick may have no click. Compare energy below 110 Hz with 25-30 ms ago.
+    const double amplitude = std::sqrt(lowPower);
+    const double old = std::max(bassHistory_[step_ % 6], bassHistory_[(step_ + 1) % 6]);
+    bassHistory_[step_ % 6] = amplitude;
+    const double attack = (amplitude - old) / (ref * 0.34 + old * 1.08);
+    treble_[step_++ % 5] = high;
+    const double contrast = *std::max_element(treble_.begin(), treble_.end()) / ref;
+    const double edge =
+        std::max(unit((contrast - .12) * 4.5), .85 * unit(1 - meanFlux_ / (.22 * ref)));
+    const double change = std::sqrt(flux);
+    const double novelty = change / (ref + 1.4 * meanFlux_);
+    meanFlux_ += (change - meanFlux_) * .025;
+    const double bass = audible ? unit(std::sqrt(power) / (ref * 1.6)) : 0;
+    motion += (bass - motion) * (bass > motion ? .18 : .065);
+    // A bass-only drum roll has no high-frequency click to confirm its attacks.
+    const double support = std::max(edge, unit(1.45 - contrast * 12));
+    const double accents = novelty * (.4 + .6 * support) / (1.15 - .32 * support);
+    return std::max(accents, attack * (0.1 + 0.9 * edge * edge)) *
+           std::sqrt(tuning.bassSensitivity);
+  }
+};
+
 class Analyzer {
   unsigned rate_;
   unsigned hop_;
@@ -104,10 +190,9 @@ class Analyzer {
   uint64_t samples_ = 0;
   uint64_t hitId_ = 0;
   Tuning tuning_;
-  std::array<double, 6> poles_{}, filters_{}, sums_{};
-  double fast_ = 0;
-  double slow_ = 0;
-  double floor_ = 0;
+  std::array<double, 4> poles_{}, filters_{};
+  std::array<double, 5> sums_{};
+  BassFlux flux_;
   double loudness_ = 0;
   double lastHit_ = -1000;
   bool armed_ = true;
@@ -119,8 +204,8 @@ class Analyzer {
 public:
   explicit Analyzer(unsigned rate, Tuning tuning = {})
       : rate_(rate), hop_(std::max(1L, std::lround(rate / 200.))), tuning_(tuning),
-        spectrum_(rate, tuning.spectrumWindow) {
-    const std::array<double, 6> hz{25, 60, 180, 2500, tuning.bassLow, tuning.bassHigh};
+        flux_(tuning, hop_, rate), spectrum_(rate, tuning.spectrumWindow) {
+    const std::array<double, 4> hz{25, 60, 180, 2500};
     for (size_t i = 0; i < hz.size(); ++i) {
       poles_[i] = 1 - std::exp(-6.283185307179586 * hz[i] / rate);
     }
@@ -135,19 +220,14 @@ public:
     addPower(1, filters_[2] - filters_[1]);
     addPower(2, filters_[3] - filters_[2]);
     addPower(3, x - filters_[3]);
-    addPower(4, filters_[5] - filters_[4]);
-    addPower(5, x);
+    addPower(4, x);
+    flux_.push(x, frames_);
     spectrum_.push(x);
     ++samples_;
     if (++frames_ != hop_)
       return;
-    const double rms = std::sqrt(sums_[5] / hop_);
-    const double kick = std::sqrt(sums_[4] / hop_) * tuning_.bassSensitivity;
+    const double rms = std::sqrt(sums_[4] / hop_);
     loudness_ += (rms - loudness_) * (rms > loudness_ ? .016 : .003);
-    fast_ += (kick - fast_) * .55;
-    const double score = std::max(0., fast_ - slow_) / (.012 + slow_ * .65 + floor_ * .25);
-    slow_ += (kick - slow_) * .08;
-    floor_ += (kick - floor_) * .006;
     const bool audible = rms >= tuning_.noiseGate && rms > .00001;
     const double gain =
         tuning_.adaptiveGain ? std::clamp(.22 / std::max(.025, loudness_), .65, 4.) : 1.;
@@ -159,16 +239,20 @@ public:
     for (size_t i = 0; i < spectrum_.values.size(); ++i) {
       analysis_.spectrum[i] = audible ? std::min(1., std::sqrt(spectrum_.values[i] * gain)) : 0;
     }
-    const double threshold = .31 / tuning_.transient;
+    const double score = flux_.score(rms, std::sqrt(sums_[3] / hop_), audible, tuning_);
+    analysis_.bassMotion = flux_.motion;
+    const double threshold = .47 / tuning_.transient;
     const double elapsed = samples_ * 1000. / rate_;
-    if (score < threshold * .42)
+    if (score < threshold * .57)
       armed_ = true;
-    const double bassShare = std::sqrt(sums_[4] / hop_) / std::max(.025, rms);
-    if (audible && bassShare >= .08 && armed_ && score >= threshold && elapsed - lastHit_ >= 42) {
+    const double strength = 1 - std::exp(-2.1 * std::max(score * .5, score - .17));
+    if (audible && elapsed - lastHit_ <= 15) {
+      auto& last = analysis_.hits.back();
+      last.strength = std::max(last.strength, strength);
+    }
+    if (audible && armed_ && score >= threshold && elapsed - lastHit_ >= 42) {
       armed_ = false;
       lastHit_ = elapsed;
-      const double share = std::min(1., kick / std::max(.03, rms));
-      const double strength = std::min(1., (.48 + share * .45) * std::sqrt(score / (score + .3)));
       std::move(analysis_.hits.begin() + 1, analysis_.hits.end(), analysis_.hits.begin());
       analysis_.hits.back() = {++hitId_, atMs, strength};
     }
@@ -206,9 +290,10 @@ inline bool validResponse(const Response& r) {
 inline double kickPulse(double age, double strength, const Response& r, double release) {
   if (age < 0 || age > 500)
     return 0;
-  const double shape = age < r.attackMs
-                           ? (age + 5) / (r.attackMs + 5)
-                           : std::exp(-std::max(0., age - r.attackMs) / std::max(26., release));
+  const double shape =
+      age < r.attackMs
+          ? (age + 5) / (r.attackMs + 5)
+          : std::exp(-std::max(0., age - r.attackMs - 12) / std::max(18., release * .55));
   return std::min(1., strength * r.punch * shape);
 }
 
@@ -216,7 +301,7 @@ inline double kickEffect(int mode, double x, double y, const Analysis& a, const 
                          double release, double now) {
   const double distance =
       mode == 436 ? std::abs(x - .5) * 2 : std::min(1., std::hypot((x - .5) * 2, (y - .5) * .9));
-  const double bass = std::max(a.bands[0], a.bands[1]);
+  const double bass = mode == 435 ? a.bassMotion : std::max(a.bands[0], a.bands[1]);
   const double floor = bass * r.background * (r.nationStyle == 1 && mode == 435 ? .15 : .65);
   double pulse = 0;
   double wave = 0;
@@ -225,9 +310,13 @@ inline double kickEffect(int mode, double x, double y, const Analysis& a, const 
     if (!hit.id)
       continue;
     const double age = now - hit.atMs;
-    const double tail = i + 1 < a.hits.size()
-                            ? std::min(release, std::max(26., (a.hits[i + 1].atMs - hit.atMs) * .6))
-                            : release;
+    double tail = release;
+    if (mode == 435 && i > 0 && a.hits[i - 1].id) {
+      // Use the preceding gap so the latest hit can retract before another hit arrives.
+      tail = std::min(tail, std::max(26., (hit.atMs - a.hits[i - 1].atMs) * .6));
+    }
+    if (i + 1 < a.hits.size())
+      tail = std::min(tail, std::max(26., (a.hits[i + 1].atMs - hit.atMs) * .6));
     pulse = std::max(pulse, kickPulse(age, hit.strength, r,
                                       r.nationStyle == 1 && mode == 435 ? tail * .55 : tail));
     if (mode == 436 || mode == 438 || (mode == 435 && r.nationStyle == 2)) {
@@ -249,7 +338,7 @@ inline double kickEffect(int mode, double x, double y, const Analysis& a, const 
   }
   if (mode != 435)
     return std::min(1., floor * .3 + wave);
-  const double reach = .12 + bass * .32 + pulse * (.6 + r.elasticity * .25);
+  const double reach = .14 + bass * .28 + pulse * (.76 + r.elasticity * .25);
   const double core = std::clamp((reach - distance) * (r.nationStyle == 1 ? 12 : 5), 0., 1.);
   const double sparkle = r.nationStyle == 2 && std::sin(x * 88 + y * 19 + now / 25) > .9
                              ? a.bands[3] * r.treble * .4

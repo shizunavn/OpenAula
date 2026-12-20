@@ -52,3 +52,57 @@ test('the same dense bass track preserves three kick attacks over changes in pla
     }
   }
 })
+
+function rampTrack(rate, volume) {
+  const analyzer = new RhythmAnalyzer(rate)
+  const hits = new Map()
+  for (let i=0;i<rate*2;i++) {
+    const t=i/rate
+    let sample=.23*Math.sin(2*Math.PI*870*t)
+    for(const [onset,amp] of [[.5,.065],[.95,.55],[1.4,.4]]){
+      const age=t-onset
+      if(age>=0)sample+=amp*Math.exp(-7*age)*Math.sin(2*Math.PI*70*age)
+    }
+    if(analyzer.push(sample*volume))for(const hit of analyzer.snapshot().hits)hits.set(hit.id,hit)
+  }
+  return [...hits.values()].filter(h=>h.atMs>300)
+}
+
+function roll(rate, volume) {
+  const analyzer = new RhythmAnalyzer(rate)
+  const hits = new Map()
+  for (let i=0;i<rate*1.8;i++) {
+    const t=i/rate
+    let sample=.35*Math.sin(2*Math.PI*65*t)
+    if(t>=.6&&t<1.56) {
+      const age=(t-.6)%.08
+      sample+=.29*Math.exp(-27*age)*Math.sin(2*Math.PI*160*age)
+    }
+    if(analyzer.push(sample*volume))for(const hit of analyzer.snapshot().hits)hits.set(hit.id,hit)
+  }
+  return [...hits.values()].filter(h=>h.atMs>300)
+}
+
+test('the bass roll retains all twelve attacks on a held sub at 10% and full volume', () => {
+  for (const rate of [44100, 48000, 96000]) {
+    for (const volume of [.1, 1]) {
+      const hits = roll(rate, volume)
+      assert.equal(hits.length, 12, JSON.stringify({ rate, volume, hits }))
+      hits.forEach(({ atMs }, i) => {
+        const delay = atMs - (600 + 80*i)
+        assert.ok(delay >= 0 && delay <= 25, 'delay '+delay)
+      })
+    }
+  }
+})
+
+test('decaying bass leaves a single hit per attack and keeps quiet accents distinct', () => {
+  for (const rate of [44100, 48000, 96000]) {
+    const loud = rampTrack(rate, 1)
+    const soft = rampTrack(rate, .1)
+    assert.equal(loud.length, 3)
+    assert.deepEqual(soft.map(h=>h.atMs), loud.map(h=>h.atMs))
+    assert.ok(loud[1].strength > loud[0].strength + .15)
+    loud.forEach((h,i) => assert.ok(Math.abs(h.strength-soft[i].strength)<.01))
+  }
+})

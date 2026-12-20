@@ -40,6 +40,30 @@ int main() {
       }
     }
   }
+  // Dense upper-bass attacks over a constant sub, independent of playback gain.
+  for (unsigned rate : {44100, 48000, 96000}) {
+    for (double volume : {.1, 1.}) {
+      Analyzer analyzer(rate);
+      uint64_t last = 0;
+      int count = 0;
+      for (unsigned i = 0; i < unsigned(1.8 * rate); ++i) {
+        const double time = double(i) / rate;
+        double x = .35 * std::sin(2 * pi * 65 * time);
+        if (time >= .6 && time < 1.56) {
+          const double age = std::fmod(time - .6, .08);
+          x += .29 * std::exp(-27 * age) * std::sin(2 * pi * 160 * age);
+        }
+        analyzer.push(x * volume, (i + 1) * 1000. / rate);
+        const auto& hit = analyzer.snapshot().hits.back();
+        if (hit.id != last && hit.atMs > 300) {
+          const double delay = hit.atMs - (600 + 80 * count++);
+          assert(delay >= 0 && delay <= 25);
+        }
+        last = hit.id;
+      }
+      assert(count == 12);
+    }
+  }
   {
     Audio live;
     live.sequence = 1;
@@ -49,6 +73,29 @@ int main() {
     live.analysis.bands = {.5, .3, .45, .1};
     live.analysis.hits.back() = {1, 1000, .9};
     Engine engine;
+    for (int mode : {428, 429}) {
+      Config config;
+      config.keyMode = mode;
+      config.sensitivity = .8;
+      config.palette = 0;
+      config.color = {255, 255, 255};
+      engine.configure(config);
+      auto audio = live;
+      audio.samples.fill(.1f);
+      audio.analysis.spectrum.fill(.25);
+      auto light = [&](double now) {
+        audio.receivedMs = now;
+        ++audio.sequence;
+        const auto frame = engine.render(audio, now);
+        double sum = 0;
+        for (const auto& key : frame.keys)
+          sum += key[0];
+        return sum / frame.keys.size();
+      };
+      const double base = light(980);
+      assert(light(1016) > base + 10);
+      assert(light(1170) < base + 3);
+    }
     for (int mode : {435, 436, 437, 438}) {
       Config config;
       config.keyMode = mode;

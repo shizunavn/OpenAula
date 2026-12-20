@@ -97,14 +97,20 @@ visible even if a preview frame is skipped.
 
 ## Audio and rendering pipeline
 
-Windows WASAPI and the browser AudioWorklet process continuous PCM in short
-blocks. The detector compares a fast bass envelope with slower bass energy
-and checks the bass contribution before reporting a kick. A timestamped history
-keeps multiple attacks available between rendered frames. The spectrum modes
-use a 2,048-sample FFT with 16 logarithmic bands. The faster detector runs
-independently of that window. The reactivity profile uses a bounded adaptive
-gain to make a quieter stream visible while preserving a contrast between
-steady bass and a new attack.
+Windows WASAPI and the browser AudioWorklet process continuous PCM. Every
+5 ms the kick detector measures a 30 ms Hann window across nine bass bins
+up to 300 Hz. It combines positive spectral flux over 15–20 ms with changes
+in the lowest three bins over 25–30 ms. Recent treble can reinforce a bass
+attack. The detector normalizes against local loudness and average flux,
+while the noise gate remains an absolute cutoff. Raising the gate can still
+exclude quiet playback.
+
+The first crossing timestamps a hit. The next 15 ms can raise its strength
+without adding a second event. A 42 ms minimum interval keeps separate
+attacks in the frame history. Nation drives the background from smoothed
+bass energy and uses the preceding hit interval to shorten the release
+during rolls. Spectrum Bars and Dynamic Spectrum add kick height after
+smoothing the 16 logarithmic bands of the separate 2,048-sample display FFT.
 
 Release defaults to 80 ms and ranges from 0–200 ms. It controls decay over real
 elapsed time. The native helper handles audio, rendering, encoding and USB.

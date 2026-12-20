@@ -83,3 +83,30 @@ test('Spectrum Bars lights up top number row on strong bands and Audio Marquee /
     assert.ok(countLit(low)>0&&countLit(high)>countLit(low),`mode ${modeId} must light more keys on louder beats`)
   }
 })
+
+test('live spectrum modes lift on a kick and settle with unchanged FFT bins',()=>{
+  for(const keyMode of [428,429]){
+    const cfg={...defaultRhythm(),keyMode,sensitivity:.8,palette:'fixed',color:'#ffffff'}
+    const analysis={level:.4,bands:[.4,.4,.2,.1],spectrum:Array(16).fill(.25),hits:[{id:1,atMs:1000,strength:.9}]}
+    const light=t=>Object.values(renderRhythmAudioFrame(cfg,t,null,null,'win68HeMax',false,analysis,.04,analysis.spectrum).keys)
+      .reduce((sum,c)=>sum+parseInt(c.slice(1,3),16),0)/68
+    const base=light(980)
+    assert.ok(light(1016)>base+10)
+    assert.ok(light(1170)<base+3)
+  }
+})
+
+test('Nation retracts faster during a roll while the bass bed moves independently',()=>{
+  const cfg={...defaultRhythm(),keyMode:435,palette:'fixed',color:'#ffffff'}
+  function light(t,bassMotion,hits){
+    const analysis={level:.5,bassMotion,bands:[.5,.5,.2,.1],spectrum:Array(16).fill(.25),hits}
+    const frame=renderRhythmAudioFrame(cfg,t,null,null,'win68HeMax',false,analysis)
+    return Object.values(frame.keys).reduce((sum,c)=>sum+parseInt(c.slice(1,3),16),0)
+  }
+  const fast=[{id:1,atMs:940,strength:.9},{id:2,atMs:1000,strength:.9}]
+  const single=fast.slice(1)
+  assert.ok(light(1015,.6,fast)>68*102)
+  assert.equal(light(1015,.6,fast),light(1015,.6,single))
+  assert.ok(light(1050,.6,fast)<light(1050,.6,single))
+  assert.ok(light(1050,.6,[])>light(1050,0,[]))
+})

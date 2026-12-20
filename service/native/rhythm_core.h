@@ -501,8 +501,10 @@ public:
       auto& field = fields_[1 - fieldIndex_];
       for (int x = 0; x < 256; ++x) {
         auto c = scale(palette(double(x) / 255, elapsed, 120), config_.brightness / 100);
+        // Apply kick lift after smoothing, independently of the FFT peak decay.
+        const double height = display_[x] + pulse * (.38 - .22 * x / 255.);
         for (int y = 0; y < 64; ++y) {
-          field[y * 256 + x] = display_[x] > (64 - y) / 64. ? c : Color{};
+          field[y * 256 + x] = height > (64 - y) / 64. ? c : Color{};
         }
       }
       fieldIndex_ = 1 - fieldIndex_;
@@ -590,9 +592,11 @@ public:
         } else if (config_.keyMode == 429) {
           const int band = std::clamp(int(nx * 16), 0, 15);
           const double rowFloor = (4. - k.y) / 5.;
-          // Divide [0, 1] evenly into 5 rows (bottom k.y=4 at 0.0 up to top number row k.y=0 at 0.8).
-          if (bands_[band] > .001 && bands_[band] >= rowFloor) {
-            const double edge = std::clamp((bands_[band] - rowFloor) * 5., 0., 1.);
+          // Divide [0, 1] evenly into 5 rows (bottom k.y=4 at 0.0 up to top number row k.y=0 at
+          // 0.8).
+          const double energy = bands_[band] + pulse * (.38 - .22 * nx);
+          if (energy >= .012 && energy >= rowFloor) {
+            const double edge = std::clamp((energy - rowFloor) * 5., 0., 1.);
             value = .35 + .65 * edge;
           }
         } else if (config_.keyMode == 432) {
