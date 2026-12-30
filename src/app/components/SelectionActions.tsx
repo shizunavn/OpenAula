@@ -18,6 +18,7 @@ export interface SelectionActionsProps {
   onSelectAll: () => void;
   onDiscardSelection: () => void;
   enableShortcuts?: boolean;
+  deselectAllLabel?: boolean;
 }
 
 export function SelectionActions({
@@ -25,6 +26,7 @@ export function SelectionActions({
   allSelected,
   onSelectAll,
   onDiscardSelection,
+  deselectAllLabel = false,
   enableShortcuts = true
 }: SelectionActionsProps) {
   const { tr } = useI18n();
@@ -87,7 +89,7 @@ export function SelectionActions({
           aria-keyshortcuts="Escape"
           onClick={onDiscardSelection}
         >
-          {tr('Discard selection')}
+          {tr(deselectAllLabel ? 'Deselect all' : 'Discard selection')}
         </button>
       </span>
     </div>

@@ -260,6 +260,7 @@ test('ZeroWearHardwareExecutor: HERO68 slot-switch sends only CMD 0x10, and diff
   const sentPackets = [];
   const transport = {
     deviceModel: 'hero68',
+    async checkByteTechSwitches(model, profiles) { assert.equal(model, 'hero68'); assert.equal(profiles.length, 68); },
     async sendReport(pkt) {
       sentPackets.push(pkt);
     }
@@ -527,7 +528,7 @@ test('HERO75 service uses live units, retries failed frames and addresses all 84
   const transport={deviceModel:'hero75',async sendReport(p){sent.push(decodeReport(p))}}
   await assert.rejects(executor.executeAutoSwitch(profile,transport),/validation/)
   assert.equal(sent.length,0)
-  transport.checkHero75=async ids=>{assert.equal(ids.length,84);return {precisionMm:0.01,rtPrecisionMm:0.005}}
+  transport.checkByteTechSwitches=async (model, ids)=>{assert.equal(ids.length,84);return {precisionMm:0.01,rtPrecisionMm:0.005}}
   await assert.rejects(executor.executeAutoSwitch(profile,{...transport,async sendReport(){throw Error('offline')}}),/offline/)
   await executor.executeAutoSwitch(profile,transport)
   const records=(cmd,decode)=>sent.filter(p=>p.command===cmd).flatMap(p=>decode(p.data))
@@ -535,4 +536,22 @@ test('HERO75 service uses live units, retries failed frames and addresses all 84
   assert.equal(rt.length,84)
   assert.equal(rt.find(r=>r.keyId===2).pressUnits,30)
   assert.equal(records(0x13,heroCodecMod.decodeActuationRecords).find(r=>r.keyId===2).distanceUnits,160)
+})
+
+test('HERO68 and HERO84 service RAM switching aborts before any write if firmware rejects preset', async () => {
+  for (const model of ['hero68','hero84','hero68Xs']) {
+    const executor = new ZeroWearHardwareExecutor()
+    const profile = makeProfile('reject','reject',[],{createdFor:model,executionMode:'ram-stream',draft:{assignedSwitchesByKey:{KeyA:'switch-22'}}})
+    const sent = []
+    const transport = {deviceModel:model,async sendReport(packet){sent.push(packet)},async checkByteTechSwitches(target,profiles){assert.equal(target,model);assert.ok(profiles.includes('switch-22'));throw Error('unsupported switch')}}
+    await assert.rejects(executor.executeAutoSwitch(profile,transport),/unsupported switch/)
+    assert.equal(sent.length,0)
+  }
+})
+
+test('WIN68 MAX overflow profile with an unsupported switch is rejected before writing slot 3', async () => {
+  const profile = makeProfile('reject','reject',[],{createdFor:'win68HeMax',draft:{assignedSwitchesByKey:{KeyA:'switch-22'}}})
+  const sent = []
+  await assert.rejects(new ZeroWearHardwareExecutor().commitXsydSlot3Overflow(profile,{deviceModel:'win68HeMax',async sendReport(packet){sent.push(packet)}}),/unsupported switch/)
+  assert.equal(sent.length,0)
 })

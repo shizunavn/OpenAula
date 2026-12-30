@@ -1,3 +1,4 @@
+import { matchesByteTechModel, validateSwitchProfiles } from './hero68/switchCapabilities';
 import { checkHero75Performance, readHero75Units, setHero75Rate } from './hero68/hero75';
 import { switchFirmwareId } from './hero68/switchProfiles';
 import { setHero68DistanceUnitMm } from './hero68/precision';
@@ -152,12 +153,21 @@ function hero75Read(packet: Uint8Array, zone: number) {
 }
 
 async function prepareByteTechSave(snapshot: DeviceConfigurationSnapshot) {
-  if (snapshot.model !== 'hero75') return snapshot;
-  const units = await checkHero75Performance(
-    hero75Read,
-    snapshot.keys.map(key => key.switchProfile)
-  );
-  return { ...snapshot, ...units };
+  const device = hero68DeviceManager.getSnapshot();
+  const model =
+    snapshot.model ??
+    (device.detectedModel === 'hero68' && device.isXs ? 'hero68Xs' : device.detectedModel);
+  if (!model || !matchesByteTechModel(device, model)) {
+    throw Error('Could not verify the connected keyboard model. Reconnect it and try again.');
+  }
+  const profiles = snapshot.keys.map(key => key.switchProfile);
+  const units =
+    model === 'hero75'
+      ? await checkHero75Performance(hero75Read, profiles)
+      : (await validateSwitchProfiles(hero75Read, profiles), {});
+  if (hero68DeviceManager.getSnapshot() !== device)
+    throw Error('Keyboard changed during validation.');
+  return { ...snapshot, model, ...units };
 }
 
 export const bytetechDriver: KeyboardProtocolDriver = {
@@ -220,13 +230,13 @@ export const bytetechDriver: KeyboardProtocolDriver = {
       hero68DeviceManager,
       snapshot.profileSlot,
       snapshot.keys.map(key => key.keyId),
-      snapshot.model,
+      prepared.model,
       prepared.precisionMm,
       prepared.rtPrecisionMm
     );
     const near = (actual: number | undefined, wanted: number) =>
       actual !== undefined &&
-      Math.abs(actual - wanted) <= (snapshot.model === 'hero75' ? 0.00051 : 0.025);
+      Math.abs(actual - wanted) <= (prepared.model === 'hero75' ? 0.00051 : 0.025);
     for (const expected of snapshot.keys) {
       const actual = readback.get(expected.keyId);
       const expectedRelease = expected.rapidTriggerEnabled
@@ -245,10 +255,10 @@ export const bytetechDriver: KeyboardProtocolDriver = {
           !near(actual?.releaseSensitivityMm, expectedRelease));
       if (
         !actual ||
-        (snapshot.model === 'hero75' &&
-          (!actual.switchProfile ||
-            switchFirmwareId(actual.switchProfile) !== switchFirmwareId(expected.switchProfile) ||
-            actual.deadzoneEnabled !== expected.deadzoneEnabled ||
+        !actual.switchProfile ||
+        switchFirmwareId(actual.switchProfile) !== switchFirmwareId(expected.switchProfile) ||
+        (prepared.model === 'hero75' &&
+          (actual.deadzoneEnabled !== expected.deadzoneEnabled ||
             (expected.deadzoneEnabled &&
               (!near(actual.topDeadzoneMm, expected.topDeadzoneMm) ||
                 !near(actual.bottomDeadzoneMm, expected.bottomDeadzoneMm))))) ||

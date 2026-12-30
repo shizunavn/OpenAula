@@ -154,3 +154,34 @@ test('HERO75 all 84 keys round-trip split RT, AP, deadzones and raw switch IDs i
   }
   await assert.rejects(encoder.hydrateFromDevice({async request(){return {data:new Uint8Array()}}},2,hero75Ids,'hero75'),/incomplete performance/)
 })
+
+test('ByteTech support is specific to the connected UUID and XS variant', async () => {
+  const caps = await bundle('src/protocol/hero68/switchCapabilities.ts')
+  const device = {state:'connected', detectedModel:'hero68', detectedModelFromUuid:true, isXs:false}
+  assert.equal(caps.matchesByteTechModel(device,'hero68'),true)
+  assert.equal(caps.matchesByteTechModel(device,'hero84'),false)
+  assert.equal(caps.matchesByteTechModel({...device,isXs:true},'hero68Xs'),true)
+  assert.equal(caps.matchesByteTechModel({...device,detectedModelFromUuid:false},'hero68'),false)
+  const bitmap = new Uint8Array(30)
+  bitmap[0] = 0x12 // IDs 1, 4
+  bitmap[7] = 0x10 // ID 60
+  bitmap[29] = 0xff // padding is not a capability
+  const read = async (p,z) => {assert.equal(z,3); assert.equal(codec.decodeReport(p).command,0x82);return {data:bitmap}}
+  assert.deepEqual(await caps.readSupportedSwitchIds(read),[1,4,60])
+  await caps.validateSwitchProfiles(read,['jade-pro','switch-60'])
+  await assert.rejects(caps.validateSwitchProfiles(read,['white']),/switch ID 13/)
+  await assert.rejects(caps.readSupportedSwitchIds(async()=>({data:new Uint8Array(26)})),/did not report/)
+  await assert.rejects(caps.validateSwitchProfiles(async()=>{throw Error('offline')},['white']),/offline/)
+})
+
+test('WIN68 HE MAX rejects unsupported presets rather than silently mapping them to another curve', async () => {
+  const xsyd = await bundle('src/protocol/xsyd/commands.ts')
+  for (const [id, profile] of [[0,'switch-4'],[1,'switch-1'],[2,'black'],[3,'white']]) {
+    assert.equal(xsyd.xsydSwitchTypeId(profile),id)
+    assert.equal(xsyd.xsydSwitchProfileId(id),profile)
+  }
+  for (const profile of ['switch-5','switch-14','switch-22','switch-24','switch-60','clear','blue','switch-2','__proto__']) {
+    assert.throws(()=>xsyd.xsydSwitchTypeId(profile),/unsupported switch/)
+  }
+  assert.throws(()=>xsyd.xsydSwitchProfileId(4),/unknown firmware/)
+})

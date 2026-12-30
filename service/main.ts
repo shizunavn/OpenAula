@@ -1,3 +1,4 @@
+import { validateSwitchProfiles } from '../src/protocol/hero68/switchCapabilities';
 import { checkHero75Performance } from '../src/protocol/hero68/hero75';
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, mkdirSync } from 'node:fs';
@@ -127,10 +128,12 @@ bridge = new NativeBridge(ctx, __dirname, {
   onFatalExit: exitCode => void shutdown(exitCode),
 });
 
-ctx.checkHero75 = profiles => exclusive(async () => {
+ctx.checkByteTechSwitches = (model, profiles) => exclusive(async () => {
   if (!ctx.connected) await rgbController.connect();
-  if (ctx.deviceModel !== 'hero75') throw Error('HERO75: device changed');
-  return checkHero75Performance(packet => bridge.request(packet), profiles);
+  if (ctx.deviceModel !== model) throw Error('Keyboard changed during validation');
+  if (model === 'hero75') return checkHero75Performance(packet => bridge.request(packet), profiles);
+  await validateSwitchProfiles(packet => bridge.request(packet), profiles);
+  return undefined;
 });
 
 ctx.autoSwitchSendPacket = async packet => {

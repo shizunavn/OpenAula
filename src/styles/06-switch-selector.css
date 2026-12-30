@@ -170,7 +170,9 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .switch-assignment-card {
-  max-width: 980px;
+  min-width: 0;
+  width: 100%;
+  max-width: none;
 }
 .switch-toolbar {
   margin-top: 18px;
@@ -309,7 +311,7 @@
 .switch-profile-grid {
   margin-top: 16px;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(150px, (100% - 50px) / 6)), 1fr));
   gap: 10px;
 }
 .switch-profile-card {
@@ -372,6 +374,10 @@
   color: #8e99a0;
   font-size: 12px;
   margin-bottom: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-wrap: anywhere;
 }
 .switch-profile-card strong {
   font-size: 15px;
@@ -400,9 +406,6 @@
 @container switchpage (max-width: 520px) {
   .switch-page-actions {
     justify-content: flex-start;
-  }
-  .switch-assignment-card {
-    max-width: none;
   }
   .switch-profile-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

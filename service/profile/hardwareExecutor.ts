@@ -1,3 +1,4 @@
+import { xsydSwitchTypeId } from '../../src/protocol/xsyd/commands';
 import { performance } from 'node:perf_hooks';
 import type { HeroDeviceModelId } from '../../src/keyboard/devices';
 import { getBoard } from '../../src/keyboard/registry';
@@ -11,7 +12,6 @@ import {
 import { keyIdToPos } from '../../src/protocol/hero68/keyPositions';
 import {
   switchFirmwareId,
-  WIN68_SWITCH_PROFILES,
   type SwitchProfileId
 } from '../../src/protocol/hero68/switchProfiles';
 import type { ProfileSlot } from '../../src/protocol/hero68/types';
@@ -28,7 +28,7 @@ import type { SavedKeyboardProfile, StoredProfileRecord } from '../../src/state/
 import { validateAutoSwitchRequest, WriteBlockedError } from '../deviceRequests';
 
 export interface HardwareTransport {
-  checkHero75?: (profiles: string[]) => Promise<{ precisionMm: number; rtPrecisionMm: number }>;
+  checkByteTechSwitches?: (model: HeroDeviceModelId, profiles: string[]) => Promise<{ precisionMm: number; rtPrecisionMm: number } | undefined>;
   deviceModel?: HeroDeviceModelId | null;
   sendReport: (packet: Uint8Array) => Promise<Uint8Array | void>;
   lastManualSaveAt?: number;
@@ -115,11 +115,6 @@ export function computeProfileHallSignature(
     parts.push(`${keyId}:${sw},${act},${rt},${press},${rel},${dz},${topDz},${botDz}`);
   }
   return parts.join('|');
-}
-
-function xsydSwitchCurveId(switchId: SwitchProfileId): number {
-  const found = WIN68_SWITCH_PROFILES.find(s => s.id === switchId);
-  return found?.xsydFirmwareId ?? 3;
 }
 
 /**
@@ -286,14 +281,10 @@ export class ZeroWearHardwareExecutor {
     // Enforces strict write order: 0x15 (Switch) -> 0x13 (Actuation) -> 0x19 (RT) -> 0x16 (Deadzone)
     const keyIds = board.keyIds;
     const draft = profile.draft;
-    if (model === 'hero75' && !transport.checkHero75)
-      throw Error('HERO75: no live device validation');
-    const units =
-      model === 'hero75'
-        ? await transport.checkHero75!(
-            keyIds.map(id => draft.assignedSwitchesByKey?.[id] ?? 'white')
-          )
-        : undefined;
+    if (!transport.checkByteTechSwitches) throw Error('No live device switch validation');
+    const units = await transport.checkByteTechSwitches(
+      model, keyIds.map(id => draft.assignedSwitchesByKey?.[id] ?? 'white')
+    );
     const precisionMm = units?.precisionMm ?? board.performance.distanceUnitMm;
 
     const identity = [model, precisionMm, units?.rtPrecisionMm].join('/');
@@ -443,6 +434,10 @@ export class ZeroWearHardwareExecutor {
     }
 
     const packets: Uint8Array[] = [];
+    // Validate every switch before activating the scratch slot or writing fields.
+    for (const id of getBoard(transport.deviceModel ?? 'win68HeMax').keyIds) {
+      xsydSwitchTypeId(profile.draft.assignedSwitchesByKey?.[id] ?? 'white');
+    }
     // Ensure Slot 3 is active before writing diff fields
     const slot3Packet = xsydSelectProfileSlot(3);
     validateAutoSwitchRequest(slot3Packet, 'xsyd');
@@ -487,7 +482,7 @@ export class ZeroWearHardwareExecutor {
           {
             pos,
             field: XsydFeatureField.SwitchType,
-            value: xsydSwitchCurveId(nextState.switchId)
+            value: xsydSwitchTypeId(nextState.switchId)
           },
           {
             pos,

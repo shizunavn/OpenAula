@@ -640,19 +640,12 @@ export async function readXsydFieldTable(
 const XSYD_SWITCH_ID_BY_PROFILE: Readonly<Record<string, number>> = {
   'switch-4': 0,
   'wing-chun': 0,
-  clear: 0,
-  'switch-5': 0,
-  'switch-22': 0,
   'switch-1': 1,
   'jade-pro': 1,
-  'switch-14': 1,
-  blue: 1,
-  'switch-24': 1,
   black: 2,
   'switch-3': 2,
   uranus: 2,
-  white: 3,
-  'switch-2': 3
+  white: 3
 };
 
 const XSYD_PROFILE_BY_SWITCH_ID: Readonly<Record<number, string>> = {
@@ -663,11 +656,17 @@ const XSYD_PROFILE_BY_SWITCH_ID: Readonly<Record<number, string>> = {
 };
 
 export function xsydSwitchTypeId(switchProfile: string): number {
-  return XSYD_SWITCH_ID_BY_PROFILE[switchProfile] ?? 0;
+  const id = Object.hasOwn(XSYD_SWITCH_ID_BY_PROFILE, switchProfile)
+    ? XSYD_SWITCH_ID_BY_PROFILE[switchProfile]
+    : undefined;
+  if (id === undefined) throw Error(`WIN68 HE MAX: unsupported switch profile ${switchProfile}`);
+  return id;
 }
 
 export function xsydSwitchProfileId(switchType: number): string {
-  return XSYD_PROFILE_BY_SWITCH_ID[switchType] ?? 'white';
+  const profile = XSYD_PROFILE_BY_SWITCH_ID[switchType];
+  if (profile === undefined) throw Error(`WIN68 HE MAX: unknown firmware switch ID ${switchType}`);
+  return profile;
 }
 
 /**

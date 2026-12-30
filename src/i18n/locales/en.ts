@@ -10,6 +10,22 @@ export const EN_PROFILES_AND_SERVICE: Readonly<Record<string, string>> = {
   'Sync side lights with the keys': 'Sync side lights with the keys',
   'Side sync could not be verified. Refresh device settings.':
     'Side sync could not be verified. Refresh device settings.',
+  Retry: 'Retry',
+  'Could not connect to the keyboard.': 'Could not connect to the keyboard.',
+  'Deselect all': 'Deselect all',
+  'Could not read supported switches. No switch changes are allowed.':
+    'Could not read supported switches. No switch changes are allowed.',
+  'Reading supported switches from firmware…': 'Reading supported switches from firmware…',
+  'Four profiles verified in WIN68 HE MAX firmware v1.1.4.':
+    'Four profiles verified in WIN68 HE MAX firmware v1.1.4.',
+  'Showing the model catalog. Connect the keyboard to verify firmware support.':
+    'Showing the model catalog. Connect the keyboard to verify firmware support.',
+  'Switch changes for this model are saved locally only.':
+    'Switch changes for this model are saved locally only.',
+  'Read supported switches': 'Read supported switches',
+  'Switch selection is unavailable until firmware support is verified.':
+    'Switch selection is unavailable until firmware support is verified.',
+  'No known switch profiles match this firmware.': 'No known switch profiles match this firmware.',
   'Supported switch IDs': 'Supported switch IDs',
   'Waiting for HERO75 firmware data. Reconnect by USB if unavailable.':
     'Waiting for HERO75 firmware data. Reconnect by USB if unavailable.',

@@ -4,10 +4,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { bundleWitmod } from './witmod-bundle.mjs';
 
-const [{ runLiveHall, stopLiveHall }, registry, witmod] = await Promise.all([
+const [{ runLiveHall, stopLiveHall }, registry, witmod, {witmodDeviceManager}] = await Promise.all([
   bundleWitmod('liveHall'),
   bundleWitmod('../../keyboard/registry/index'),
-  bundleWitmod('../../keyboard/registry/models/witmod')
+  bundleWitmod('../../keyboard/registry/models/witmod'),
+  bundleWitmod('manager')
 ]);
 const fixtures = JSON.parse(readFileSync(new URL('./fixtures/witmod.json', import.meta.url)));
 const mixed = JSON.parse(readFileSync(new URL('./fixtures/witmod-hall-mixed.json', import.meta.url)));
@@ -63,6 +64,8 @@ function setup(identity = heIdentity, options = {}) {
       if (data[0] === 13) {
         if (options.failSend) throw new Error('transfer failed');
         emit(identity);
+      } else if (data[0] === 37) {
+        emit(fixtures.extra[54][0].hex ?? fixtures.extra[54][0]);
       } else if (sent.length !== options.silentAt) {
         emit(ack);
       }
@@ -195,3 +198,15 @@ test('stopLiveHall waits for the Hall stop command of the running session', asyn
   await stopLiveHall();
   release();
 });
+
+test('Switch support query uses only the dedicated read operation and rejects incorrect model', async () => {
+  const { sent } = setup()
+  try {
+    assert.equal(await witmodDeviceManager.connect(false),true)
+    await assert.rejects(witmodDeviceManager.readSupportedSwitches('win68HeKz'),/Select the connected/)
+    assert.deepEqual(await witmodDeviceManager.readSupportedSwitches('win68He'),[1,2,3,5])
+    assert.equal(sent.length,2)
+    assert.equal(sent[1], '25'+'00'.repeat(62))
+    await assert.rejects(witmodDeviceManager.send(Uint8Array.of(37,2)),/Blocked/)
+  } finally { await witmodDeviceManager.disconnect(); release() }
+})

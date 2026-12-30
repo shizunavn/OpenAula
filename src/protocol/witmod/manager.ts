@@ -4,7 +4,7 @@ import type {
   HIDInputReportEventLike,
   NavigatorHIDLike
 } from '../xsyd/commands';
-import { identifyWitmod, sample } from './driver';
+import { decodeSwitchList, identifyWitmod, sample } from './driver';
 import { isWitmodCandidate, witmodFilter } from './discovery';
 import { decodeHallSample } from './hallStream';
 import { WITMOD_USB } from '../../keyboard/registry/models/witmod';
@@ -230,6 +230,26 @@ class WitmodDeviceManager {
         WITMOD_USB.reportId,
         new Uint8Array(command) as Uint8Array<ArrayBuffer>
       );
+    });
+  }
+
+  /** Dedicated read-only operation; keep 0x25 writes outside the generic allowlist. */
+  async readSupportedSwitches(model: HeroDeviceModelId): Promise<number[]> {
+    const identity = this.#identity;
+    const device = this.#device;
+    if (!device || !identity || identity.board.id !== model) {
+      throw Error('Select the connected WIN68 model.');
+    }
+    return this.#enqueue(async () => {
+      if (this.#identity !== identity || this.#device !== device) throw Error('Keyboard changed.');
+      const reply = await this.#exchange(
+        sample('switches'),
+        p => p[0] === 37 && p[1] === 0,
+        DEFAULT_TIMEOUT_MS
+      );
+      const ids = decodeSwitchList(reply);
+      if (!ids.length) throw Error('Firmware did not report any supported switch IDs.');
+      return ids;
     });
   }
 

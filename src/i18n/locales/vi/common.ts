@@ -9,6 +9,23 @@ export const VI_COMMON: Record<string, string> = {
   'Sync side lights with the keys': 'Đồng bộ LED phụ với đèn phím',
   'Side sync could not be verified. Refresh device settings.':
     'Chưa xác nhận được đồng bộ LED phụ. Hãy đọc lại cài đặt thiết bị.',
+  Retry: 'Thử lại',
+  'Could not connect to the keyboard.': 'Không thể kết nối bàn phím.',
+  'Deselect all': 'Bỏ chọn tất cả',
+  'Could not read supported switches. No switch changes are allowed.':
+    'Không đọc được switch hỗ trợ. Không thể thay đổi switch.',
+  'Reading supported switches from firmware…': 'Đang đọc danh sách switch từ firmware…',
+  'Four profiles verified in WIN68 HE MAX firmware v1.1.4.':
+    'Bốn profile đã được xác minh trong firmware WIN68 HE MAX v1.1.4.',
+  'Showing the model catalog. Connect the keyboard to verify firmware support.':
+    'Đang hiển thị danh sách theo model. Kết nối bàn phím để xác minh firmware.',
+  'Switch changes for this model are saved locally only.':
+    'Thay đổi switch của model này chỉ lưu trong trình duyệt.',
+  'Read supported switches': 'Đọc danh sách switch hỗ trợ',
+  'Switch selection is unavailable until firmware support is verified.':
+    'Chưa thể chọn switch cho đến khi xác minh firmware.',
+  'No known switch profiles match this firmware.':
+    'Không có profile switch đã biết phù hợp với firmware này.',
   'Supported switch IDs': 'ID switch được hỗ trợ',
   'Waiting for HERO75 firmware data. Reconnect by USB if unavailable.':
     'Đang chờ dữ liệu HERO75. Nếu không đọc được, hãy kết nối lại bằng cáp USB.',

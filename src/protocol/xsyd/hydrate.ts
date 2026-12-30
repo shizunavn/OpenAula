@@ -29,6 +29,7 @@ import { xsydWrittenFieldCache } from './remap';
 
 export const xsydProtocolEncoder: Hero68ProtocolEncoder = {
   encodeSave(snapshot: DeviceConfigurationSnapshot): string[] {
+    for (const key of snapshot.keys) xsydSwitchTypeId(key.switchProfile);
     const frames: Uint8Array[] = [buildXsydSelectProfileFrame(snapshot.profileSlot)];
     const writes: XsydFieldWrite[] = [];
     for (const key of snapshot.keys) {

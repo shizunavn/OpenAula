@@ -1,6 +1,6 @@
-import { readPrecisionDistance, readPrecisionRt, readSwitchCapabilities } from './commands';
-import { buildReport, decodeSwitchCapabilities } from './codec';
-import { switchFirmwareId } from './switchProfiles';
+import { readPrecisionDistance, readPrecisionRt } from './commands';
+import { buildReport } from './codec';
+import { validateSwitchProfiles } from './switchCapabilities';
 
 type Read = (packet: Uint8Array, zone: number) => Promise<{ data: Uint8Array }>;
 
@@ -24,14 +24,7 @@ export async function readHero75Units(read: Read) {
 // A stored switch ID is a calibration preset, not a physical switch detector.
 export async function checkHero75Performance(read: Read, profiles: readonly string[]) {
   const units = await readHero75Units(read);
-  const bitmap = await read(readSwitchCapabilities(), 3);
-  const supported = new Set(decodeSwitchCapabilities(bitmap.data).supportedIds);
-  for (const profile of new Set(profiles)) {
-    const id = switchFirmwareId(profile);
-    if (!supported.has(id)) {
-      throw Error(`HERO75: firmware did not confirm switch ID ${id}. No performance changes sent.`);
-    }
-  }
+  await validateSwitchProfiles(read, profiles);
   return units;
 }
 

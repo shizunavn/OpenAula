@@ -1,10 +1,14 @@
 import { hero68DeviceManager, useHero68Device } from '../protocol/hero68/webhid';
-import { readSwitchCapabilities } from '../protocol/hero68/commands';
-import { decodeSwitchCapabilities } from '../protocol/hero68/codec';
+import {
+  matchesByteTechModel,
+  readSupportedSwitchIds
+} from '../protocol/hero68/switchCapabilities';
+import { getBoard } from '../keyboard/registry';
+import { witmodDeviceManager } from '../protocol/witmod/manager';
 import { switchFirmwareId } from '../protocol/hero68/switchProfiles';
 import { readHero75Units } from '../protocol/hero68/hero75';
 import { SelectionActions } from '../app/components/SelectionActions';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ChevronDown, Search } from 'lucide-react';
 import { SwitchSelectorBoard } from '../app/components/SwitchSelectorBoard';
 import { SwitchStemMenuIcon } from '../app/components/SwitchStemMenuIcon';
@@ -68,44 +72,79 @@ export function SwitchSelectorPage({
   const [brandMenuOpen, setBrandMenuOpen] = useState(false);
   const brandFilterRef = useRef<HTMLDivElement>(null);
   const device = useHero68Device();
-  const live75 =
-    model === 'hero75' && device.state === 'connected' && device.detectedModel === 'hero75';
+  const board = getBoard(model);
+  const isByteTech = board.protocol === 'bytetech';
+  const witmodIdentity = useSyncExternalStore(
+    listener => witmodDeviceManager.subscribe(listener),
+    () => witmodDeviceManager.identity,
+    () => undefined
+  );
+  const witmodStatus = useSyncExternalStore(
+    witmodDeviceManager.subscribe.bind(witmodDeviceManager),
+    () => witmodDeviceManager.status,
+    () => 'idle'
+  );
+  const isWitmod = board.protocol === 'witmod';
+  const byteTechConnected = isByteTech && device.state === 'connected';
+  const liveByteTech = byteTechConnected && matchesByteTechModel(device, model);
+  const liveWitmod = isWitmod && witmodIdentity?.board.id === board.id;
+  const wrongModel =
+    (byteTechConnected && !liveByteTech) || (isWitmod && !!witmodIdentity && !liveWitmod);
+  const live = liveByteTech || liveWitmod;
+  const source = liveByteTech ? device : liveWitmod ? witmodIdentity : null;
   const [caps, setCaps] = useState<{
-    source: typeof device;
+    source: unknown;
     ids: number[];
-    precisionMm: number;
-    rtPrecisionMm: number;
+    precisionMm?: number;
+    rtPrecisionMm?: number;
   } | null>(null);
+  const [failedSource, setFailedSource] = useState<unknown>(null);
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
-    if (!live75) return;
+    if (!source) return;
     let cancelled = false;
     async function load() {
       const read = (packet: Uint8Array, zone: number) =>
         hero68DeviceManager.request(packet, 0x82, zone, 900);
-      const units = await readHero75Units(read);
-      if (cancelled) return;
-      const reply = await read(readSwitchCapabilities(), 3);
-      if (!cancelled)
-        setCaps({
-          source: device,
-          ids: decodeSwitchCapabilities(reply.data).supportedIds,
-          ...units
-        });
+      const ids = liveWitmod
+        ? await witmodDeviceManager.readSupportedSwitches(model)
+        : await readSupportedSwitchIds(read);
+      const units = liveByteTech && model === 'hero75' ? await readHero75Units(read) : {};
+      if (!cancelled) {
+        setCaps({ source, ids, ...units });
+        setFailedSource(null);
+      }
     }
     void load().catch(() => {
-      if (!cancelled) setCaps(null);
+      if (!cancelled) {
+        setCaps(null);
+        setFailedSource(source);
+      }
     });
     return () => {
       cancelled = true;
     };
-  }, [live75, device]);
-  const current = live75 && caps?.source === device ? caps : null;
+  }, [source, liveByteTech, liveWitmod, model, retry]);
+  const current = source && caps?.source === source ? caps : null;
+  const blocked = wrongModel || (live && !current);
   const modelOptions = useMemo(() => {
     const options = switchOptionsForModel(model);
-    return live75
-      ? options.filter(option => current?.ids.includes(switchFirmwareId(option.id)))
+    if (blocked) return [];
+    return live
+      ? options.filter(option =>
+          current?.ids.includes(
+            isWitmod
+              ? (board.switches.switches.find(sw => sw.id === option.id)?.firmwareId ?? -1)
+              : switchFirmwareId(option.id)
+          )
+        )
       : options;
-  }, [model, live75, current]);
+  }, [model, live, current, blocked, isWitmod, board]);
+  const switchBrands = useMemo(
+    () => Array.from(new Set(modelOptions.map(option => option.brand))),
+    [modelOptions]
+  );
+  const activeBrand = switchBrands.includes(switchBrandFilter) ? switchBrandFilter : 'all';
   const filteredSwitchOptions = useMemo(
     () =>
       modelOptions.filter(option => {
@@ -113,16 +152,11 @@ export function SwitchSelectorPage({
           !switchSearch ||
           option.fullName.toLowerCase().includes(switchSearch.toLowerCase()) ||
           option.name.toLowerCase().includes(switchSearch.toLowerCase());
-        const matchesBrand = switchBrandFilter === 'all' || option.brand === switchBrandFilter;
-        return matchesSearch && matchesBrand;
+        return matchesSearch && (activeBrand === 'all' || option.brand === activeBrand);
       }),
-    [modelOptions, switchSearch, switchBrandFilter]
+    [modelOptions, switchSearch, activeBrand]
   );
-  const switchBrands = useMemo(
-    () => Array.from(new Set(modelOptions.map(option => option.brand))),
-    [modelOptions]
-  );
-  const brandFilterLabel = switchBrandFilter === 'all' ? 'Filter by brand' : switchBrandFilter;
+  const brandFilterLabel = activeBrand === 'all' ? 'Filter by brand' : activeBrand;
   useEffect(() => {
     if (!brandMenuOpen) {
       return;
@@ -152,7 +186,11 @@ export function SwitchSelectorPage({
             enableShortcuts
           />
         )}
-        <button className="apply-button" onClick={onSave} disabled={!canSave || profileBusy}>
+        <button
+          className="apply-button"
+          onClick={onSave}
+          disabled={!canSave || profileBusy || blocked}
+        >
           {saveState === 'sent' ? tr('Saved') : tr('Save')}
         </button>
       </div>
@@ -184,6 +222,7 @@ export function SwitchSelectorPage({
           allSelected={allSelected}
           onSelectAll={onSelectAll}
           onDiscardSelection={onDiscardSelection}
+          deselectAllLabel
         />
       </div>
 
@@ -191,15 +230,68 @@ export function SwitchSelectorPage({
         <article className="settings-card switch-assignment-card">
           <div className="settings-card-head">
             <h2>{tr('Assign Switch Profiles')}</h2>
-            {live75 && (
+            {wrongModel ? (
               <p>
+                {tr('Could not verify the connected keyboard model. Reconnect it and try again.')}
+              </p>
+            ) : live ? (
+              <p role="status">
                 {current ? (
                   <>
-                    HERO75 · AP {current.precisionMm} mm · RT {current.rtPrecisionMm} mm ·{' '}
-                    {tr('Supported switch IDs')} {current.ids.join(', ') || '—'}
+                    {board.label} ·{' '}
+                    {current.precisionMm !== undefined && (
+                      <>
+                        AP {current.precisionMm} mm · RT {current.rtPrecisionMm} mm ·{' '}
+                      </>
+                    )}
+                    {tr('Supported switch IDs')} {current.ids.join(', ')}
+                  </>
+                ) : failedSource === source ? (
+                  <>
+                    {tr('Could not read supported switches. No switch changes are allowed.')}{' '}
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      onClick={() => {
+                        setCaps(null);
+                        setFailedSource(null);
+                        setRetry(value => value + 1);
+                      }}
+                    >
+                      {tr('Retry')}
+                    </button>
                   </>
                 ) : (
-                  tr('Waiting for HERO75 firmware data. Reconnect by USB if unavailable.')
+                  tr('Reading supported switches from firmware…')
+                )}
+              </p>
+            ) : (
+              <p>
+                {tr(
+                  board.protocol === 'xsyd'
+                    ? 'Four profiles verified in WIN68 HE MAX firmware v1.1.4.'
+                    : 'Showing the model catalog. Connect the keyboard to verify firmware support.'
+                )}
+              </p>
+            )}
+            {isWitmod && (
+              <p>
+                {tr('Switch changes for this model are saved locally only.')}
+                {(witmodStatus === 'error' || witmodStatus === 'unsupported') && (
+                  <> {tr('Could not connect to the keyboard.')}</>
+                )}
+                {!witmodIdentity && (
+                  <>
+                    {' '}
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      disabled={witmodStatus === 'connecting'}
+                      onClick={() => void witmodDeviceManager.connect()}
+                    >
+                      {tr('Read supported switches')}
+                    </button>
+                  </>
                 )}
               </p>
             )}
@@ -242,8 +334,8 @@ export function SwitchSelectorPage({
                   <button
                     type="button"
                     role="option"
-                    aria-selected={switchBrandFilter === 'all'}
-                    className={switchBrandFilter === 'all' ? 'is-selected' : ''}
+                    aria-selected={activeBrand === 'all'}
+                    className={activeBrand === 'all' ? 'is-selected' : ''}
                     onClick={() => {
                       onSwitchBrandFilterChange('all');
                       setBrandMenuOpen(false);
@@ -256,8 +348,8 @@ export function SwitchSelectorPage({
                       key={brand}
                       type="button"
                       role="option"
-                      aria-selected={switchBrandFilter === brand}
-                      className={switchBrandFilter === brand ? 'is-selected' : ''}
+                      aria-selected={activeBrand === brand}
+                      className={activeBrand === brand ? 'is-selected' : ''}
                       onClick={() => {
                         onSwitchBrandFilterChange(brand);
                         setBrandMenuOpen(false);
@@ -294,14 +386,21 @@ export function SwitchSelectorPage({
                   )}
                 </span>
                 <span className="switch-profile-brand">
-                  {option.note ? `${tr(option.brand)} · ${option.note}` : tr(option.brand)}
+                  <span>{tr(option.brand)}</span>
+                  {option.note && <span>{option.note.replace(/ mm/g, '\u00a0mm')}</span>}
                 </span>
                 <strong>{option.fullName}</strong>
               </button>
             ))}
             {!filteredSwitchOptions.length && (
               <div className="switch-profile-empty">
-                {tr('No switch profiles match the current search.')}
+                {tr(
+                  blocked
+                    ? 'Switch selection is unavailable until firmware support is verified.'
+                    : !modelOptions.length
+                      ? 'No known switch profiles match this firmware.'
+                      : 'No switch profiles match the current search.'
+                )}
               </div>
             )}
           </div>
