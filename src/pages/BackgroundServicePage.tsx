@@ -18,7 +18,11 @@ import {
   refreshRgbService,
   useRgbServiceState
 } from '../protocol/rgbServiceState';
-import { setAutoProfileDebounce, useBgService } from '../protocol/bgServiceClient';
+import {
+  setAutoProfileDebounce,
+  setAutoProfileDwell,
+  useBgService
+} from '../protocol/bgServiceClient';
 import { gamepadService, VIGEMBUS_DOWNLOAD, VIGEMBUS_RELEASE } from '../protocol/gamepadService';
 import { useLocalServiceAccess } from '../protocol/localServiceAccess';
 import { useHero68Device } from '../protocol/hero68/webhid';
@@ -28,8 +32,11 @@ import { useServiceUpdate, updateMessage } from '../protocol/serviceUpdates';
 import '../components/RgbSettingsPage.css';
 import {
   DEFAULT_AUTO_SWITCH_DEBOUNCE_MS,
-  MAX_AUTO_SWITCH_DEBOUNCE_MS
-} from '../state/autoProfileDebounce';
+  MAX_AUTO_SWITCH_DEBOUNCE_MS,
+  DEFAULT_AUTO_SWITCH_DWELL_MS,
+  MIN_AUTO_SWITCH_DWELL_MS,
+  MAX_AUTO_SWITCH_DWELL_MS
+} from '../state/autoProfileTiming';
 import './BackgroundServicePage.css';
 const VI: Record<string, string> = {
   'Custom RGB, Rhythm Sync and Gamepad keep running when you close the browser.':
@@ -138,6 +145,24 @@ export default function BackgroundServicePage({
       setDebounceError(true);
     } finally {
       setDebounceSaving(false);
+    }
+  }
+  const [dwellDraft, setDwellDraft] = useState<number | null>(null);
+  const [dwellSaving, setDwellSaving] = useState(false);
+  const [dwellError, setDwellError] = useState(false);
+  const minDwellMs = autoProfile.minDwellMs ?? DEFAULT_AUTO_SWITCH_DWELL_MS;
+  const dwellValue = dwellDraft ?? minDwellMs;
+  const canSetDwell = online && autoProfile.minDwellMs !== undefined;
+  async function saveDwell() {
+    setDwellSaving(true);
+    setDwellError(false);
+    try {
+      await setAutoProfileDwell(dwellValue);
+      setDwellDraft(null);
+    } catch {
+      setDwellError(true);
+    } finally {
+      setDwellSaving(false);
     }
   }
   const blocked = permission === 'denied';
@@ -317,7 +342,7 @@ export default function BackgroundServicePage({
             {online
               ? isServiceOutdated
                 ? `UPDATE REQUIRED (v${serviceVersion} → v${requiredServiceVersion})`
-                : `v${serviceVersion || requiredServiceVersion} · 400ms Poll · ${debounceMs}ms Debounce · 3000ms Dwell`
+                : `v${serviceVersion || requiredServiceVersion} · 400ms Poll · ${debounceMs}ms Debounce · ${minDwellMs}ms Dwell`
               : `OFFLINE (Requires v${requiredServiceVersion}+)`}
           </span>
         </div>
@@ -413,14 +438,44 @@ export default function BackgroundServicePage({
               {tr('Save')}
             </button>
           </div>
-          <p className="bs-debounce-help">
+          {!canSetDebounce && (
+            <p className="bs-debounce-help">
+              {tr('Update the Windows background service to change the debounce delay.')}
+            </p>
+          )}
+          {debounceError && <p role="alert">{tr('Could not save debounce delay.')}</p>}
+          <div className="bs-debounce">
+            <label htmlFor="auto-profile-dwell-range">{tr('Minimum time between switches')}</label>
+            <input
+              id="auto-profile-dwell-range"
+              type="range"
+              min={MIN_AUTO_SWITCH_DWELL_MS}
+              max={MAX_AUTO_SWITCH_DWELL_MS}
+              step={1}
+              disabled={!canSetDwell || dwellSaving}
+              value={dwellValue}
+              onChange={event => setDwellDraft(Number(event.target.value))}
+            />
+            <output htmlFor="auto-profile-dwell-range">{dwellValue / 1000} s</output>
+            <button
+              type="button"
+              className="secondary-button"
+              disabled={!canSetDwell || dwellSaving || dwellValue === minDwellMs}
+              onClick={() => void saveDwell()}
+            >
+              {tr('Save')}
+            </button>
+          </div>
+          <p
+            className={`bs-debounce-help ${canSetDwell && dwellValue < DEFAULT_AUTO_SWITCH_DWELL_MS ? 'bs-timing-warning' : ''}`}
+          >
             {tr(
-              canSetDebounce
-                ? 'The service still waits at least 3 seconds between switches.'
-                : 'Update the Windows background service to change the debounce delay.'
+              canSetDwell
+                ? 'A shorter interval can make profiles switch back and forth when you Alt-Tab.'
+                : 'Update the Windows background service to change the minimum switch interval.'
             )}
           </p>
-          {debounceError && <p role="alert">{tr('Could not save debounce delay.')}</p>}
+          {dwellError && <p role="alert">{tr('Could not save switch interval.')}</p>}
         </div>
 
         <div

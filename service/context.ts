@@ -27,7 +27,7 @@ import { RgbFrameEncoder } from './frame';
 import { FrameDelivery } from './frameTelemetry';
 import { HallBroker } from './hallBroker';
 import type { latestSse } from './latestSse';
-import { DEFAULT_AUTO_SWITCH_DEBOUNCE_MS, normalizeAutoSwitchDebounceMs } from '../src/state/autoProfileDebounce';
+import { DEFAULT_AUTO_SWITCH_DEBOUNCE_MS, DEFAULT_AUTO_SWITCH_DWELL_MS, normalizeAutoSwitchDebounceMs, normalizeAutoSwitchDwellMs } from '../src/state/autoProfileTiming';
 import { AutoProfileSwitcher } from './profile/autoProfileSwitcher';
 import { ZeroWearHardwareExecutor } from './profile/hardwareExecutor';
 import { normalizeProfile } from './rgb/profileNormalizer';
@@ -139,6 +139,7 @@ export function createServiceContext(options: ServiceContextOptions) {
   let initialRevertToDefault = true;
   let initialNotifyOnSwitch = true;
   let initialAutoProfileDebounceMs = DEFAULT_AUTO_SWITCH_DEBOUNCE_MS;
+  let initialAutoProfileDwellMs = DEFAULT_AUTO_SWITCH_DWELL_MS;
   let initialDefaultProfileUid: string | null = 'onboard-0';
   let initialRgbProfileBindings = loadRgbProfileBindings(undefined);
   let initialRgbToggleHotkey: string | null = null;
@@ -162,6 +163,7 @@ export function createServiceContext(options: ServiceContextOptions) {
     if (savedProfiles.debounceMs !== undefined) {
       initialAutoProfileDebounceMs = normalizeAutoSwitchDebounceMs(savedProfiles.debounceMs);
     }
+    initialAutoProfileDwellMs = normalizeAutoSwitchDwellMs(savedProfiles.minDwellMs);
     initialRgbProfileBindings = loadRgbProfileBindings(savedProfiles.rgbProfileBindings);
     if (isRgbToggleHotkey(savedProfiles.rgbToggleHotkey)) {
       initialRgbToggleHotkey = savedProfiles.rgbToggleHotkey;
@@ -406,6 +408,7 @@ export function createServiceContext(options: ServiceContextOptions) {
           revertToDefault: telemetry.revertToDefault,
           notifyOnSwitch: telemetry.notifyOnSwitch,
           debounceMs: telemetry.debounceMs,
+          minDwellMs: telemetry.minDwellMs,
           defaultProfileUid: telemetry.revertToDefault ? 'onboard-0' : null,
           profiles: ctx.autoProfileSwitcher.getProfiles(),
           rgbProfileBindings: ctx.rgbProfileBindings,
@@ -476,6 +479,7 @@ export function createServiceContext(options: ServiceContextOptions) {
     revertToDefault: initialRevertToDefault,
     notifyOnSwitch: initialNotifyOnSwitch,
     debounceMs: initialAutoProfileDebounceMs,
+    minDwellMs: initialAutoProfileDwellMs,
   });
 
   ctx.tachyonLighting = new TachyonLighting(initialTachyonSnapshot, snapshot => {

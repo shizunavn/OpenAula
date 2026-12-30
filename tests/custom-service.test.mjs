@@ -97,6 +97,11 @@ test('Custom service revisions, persistence and unchanged onboard restoration us
   assert.equal(result.value.autoProfile.debounceMs,200)
   result=await post('/profiles/sync',{notifyOnSwitch:false});assert.equal(result.value.autoProfile.debounceMs,200)
   assert.equal((await post('/profiles/debounce',{debounceMs:'0'})).code,400)
+  assert.equal(result.value.autoProfile.minDwellMs,3000)
+  const dwell=await post('/profiles/dwell',{minDwellMs:0});assert.equal(dwell.code,200)
+  assert.equal(dwell.value.autoProfile.minDwellMs,1000)
+  assert.equal(dwell.value.autoProfile.debounceMs,200)
+  assert.equal((await post('/profiles/dwell',{minDwellMs:'1000'})).code,400)
  })
  await t.test('physical slot readback selects saved RGB, preserves fallback and isolates stale editors',async()=>{
   const configure=input=>post('/rgb/profile-links',input)
@@ -157,6 +162,7 @@ test('Custom service revisions, persistence and unchanged onboard restoration us
    await wait(50)
   }
   assert.equal(status.autoProfile.debounceMs,200)
+  assert.equal(status.autoProfile.minDwellMs,1000)
   assert.deepEqual(status.rgbProfileLinks.models.hero68,{enabled:true,savedSlots:[0,1]})
   assert.equal(JSON.parse(await readFile(fixture,'utf8')).rgbHotkey,'Ctrl+Alt+L')
   const shutdown=await post('/shutdown');assert.equal(shutdown.code,200);await new Promise(r=>service.once('exit',r))

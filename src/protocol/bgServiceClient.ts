@@ -55,6 +55,7 @@ export interface AutoProfileServiceState {
   revertToDefault: boolean;
   notifyOnSwitch: boolean;
   debounceMs?: number;
+  minDwellMs?: number;
   activeApp: OpenWindowApp | null;
   activeProfileUid: string | null;
   candidateProfileUid: string | null;
@@ -191,18 +192,28 @@ export async function syncProfilesToBgService(payload: {
   }
 }
 
-export async function setAutoProfileDebounce(debounceMs: number) {
+export function setAutoProfileDebounce(debounceMs: number) {
+  return saveAutoProfileTiming('debounce', { debounceMs });
+}
+
+export function setAutoProfileDwell(minDwellMs: number) {
+  return saveAutoProfileTiming('dwell', { minDwellMs });
+}
+
+async function saveAutoProfileTiming(setting: 'debounce' | 'dwell', body: Record<string, number>) {
   const response = await fetchLocalService(
-    `${SERVICE_BASE_URL}/profiles/debounce`,
+    `${SERVICE_BASE_URL}/profiles/${setting}`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ debounceMs })
+      body: JSON.stringify(body)
     },
     3000
   );
   if (!response.ok) {
-    throw Error('Could not save debounce delay.');
+    throw Error(
+      setting === 'dwell' ? 'Could not save switch interval.' : 'Could not save debounce delay.'
+    );
   }
   const { autoProfile } = (await response.json()) as { autoProfile: AutoProfileServiceState };
   currentSnapshot = { ...currentSnapshot, autoProfile, lastUpdated: Date.now() };

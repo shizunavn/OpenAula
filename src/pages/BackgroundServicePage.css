@@ -336,3 +336,7 @@
   font-size: 12px;
   color: var(--woot-text-subtle);
 }
+
+.bs-timing-warning {
+  color: #f0bf65;
+}

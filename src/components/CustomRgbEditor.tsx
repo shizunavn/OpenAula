@@ -743,6 +743,7 @@ export default function CustomRgbEditor({
         savedNotice={savedNotice}
       />
       <div className={`custom-rgb-content ${locked ? 'is-locked' : ''}`} inert={locked}>
+        {profileControls}
         <CustomRgbPreviewSection
           demo={demo}
           live={live}
@@ -949,7 +950,6 @@ export default function CustomRgbEditor({
                     onApply={onApplySavedPreset}
                     onDelete={onDeleteSavedPreset}
                   />
-                  {profileControls}
                   {active === 'base' && !customBase && (
                     <details className="service-details">
                       <summary>{tr('Advanced')}</summary>

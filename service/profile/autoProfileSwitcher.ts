@@ -1,4 +1,4 @@
-import { DEFAULT_AUTO_SWITCH_DEBOUNCE_MS, normalizeAutoSwitchDebounceMs } from '../../src/state/autoProfileDebounce';
+import { DEFAULT_AUTO_SWITCH_DEBOUNCE_MS, DEFAULT_AUTO_SWITCH_DWELL_MS, normalizeAutoSwitchDebounceMs, normalizeAutoSwitchDwellMs } from '../../src/state/autoProfileTiming';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
@@ -34,6 +34,7 @@ export interface AutoSwitchTelemetry {
   revertToDefault: boolean;
   notifyOnSwitch: boolean;
   debounceMs: number;
+  minDwellMs: number;
   activeApp: ForegroundAppInfo | null;
   activeProfileUid: string | null;
   candidateProfileUid: string | null;
@@ -119,7 +120,7 @@ export class AutoProfileSwitcher {
   // Timing constants
   public readonly pollIntervalMs = 400;
   private debounceMs = DEFAULT_AUTO_SWITCH_DEBOUNCE_MS;
-  public readonly minDwellMs = 3000;
+  private minDwellMs = DEFAULT_AUTO_SWITCH_DWELL_MS;
   /** Continuous active game session dwell before committing a new overflow profile into XSYD Slot 3 */
   public readonly xsydSlot3WarmupDwellMs = 12_000;
   private readonly backoffScheduleMs = [2000, 5000, 15000, 60000];
@@ -151,6 +152,7 @@ export class AutoProfileSwitcher {
     revertToDefault?: boolean;
     notifyOnSwitch?: boolean;
     debounceMs?: number;
+    minDwellMs?: number;
   }) {
     this.profiles = options.profiles;
     if (options.defaultProfileUid !== undefined) {
@@ -168,6 +170,9 @@ export class AutoProfileSwitcher {
     if (options.debounceMs !== undefined) {
       this.debounceMs = normalizeAutoSwitchDebounceMs(options.debounceMs, this.debounceMs);
     }
+    if (options.minDwellMs !== undefined) {
+      this.minDwellMs = normalizeAutoSwitchDwellMs(options.minDwellMs, this.minDwellMs);
+    }
   }
 
   public getProfiles(): StoredProfileRecord[] {
@@ -180,6 +185,7 @@ export class AutoProfileSwitcher {
       revertToDefault: this.revertToDefault,
       notifyOnSwitch: this.notifyOnSwitch,
       debounceMs: this.debounceMs,
+      minDwellMs: this.minDwellMs,
       activeApp: this.currentApp,
       activeProfileUid: this.activeProfileUid,
       candidateProfileUid: this.candidateProfileUid,
@@ -299,7 +305,7 @@ export class AutoProfileSwitcher {
       return false;
     }
 
-    // 4. Enforce Minimum Dwell time (>= 3000ms since last switch to prevent ping-pong)
+    // 4. Enforce the configured interval since the last successful switch
     if (this.lastSwitchAt > 0 && now - this.lastSwitchAt < this.minDwellMs) {
       return false;
     }

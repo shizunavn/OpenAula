@@ -1,14 +1,18 @@
 // English baseline dictionary for Profile UI & Auto-Profile strings
 export const EN_PROFILES_AND_SERVICE: Readonly<Record<string, string>> = {
   'Debounce delay': 'Debounce delay',
-  'The service still waits at least 3 seconds between switches.':
-    'The service still waits at least 3 seconds between switches.',
+  'Minimum time between switches': 'Minimum time between switches',
+  'A shorter interval can make profiles switch back and forth when you Alt-Tab.':
+    'A shorter interval can make profiles switch back and forth when you Alt-Tab.',
+  'Update the Windows background service to change the minimum switch interval.':
+    'Update the Windows background service to change the minimum switch interval.',
+  'Could not save switch interval.': 'Could not save switch interval.',
   'Update the Windows background service to change the debounce delay.':
     'Update the Windows background service to change the debounce delay.',
   'Could not save debounce delay.': 'Could not save debounce delay.',
   'Profile & Hotkey': 'Profile & Hotkey',
   'Follow keyboard profile': 'Follow keyboard profile',
-  'Active keyboard profile': 'Active keyboard profile',
+  Active: 'Active',
   'Save Custom RGB to profile': 'Save Custom RGB to profile',
   'Toggle Custom / Onboard hotkey': 'Toggle Custom / Onboard hotkey',
   'Press shortcut…': 'Press shortcut…',

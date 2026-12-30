@@ -556,7 +556,7 @@ test('WIN68 MAX overflow profile with an unsupported switch is rejected before w
   assert.equal(sent.length,0)
 })
 
-test('custom debounce supports immediate switching and retains the minimum dwell', async () => {
+test('custom debounce and minimum dwell honor the default and the one-second floor', async () => {
   let now = 100;
   const rule = exe => ({ matchType: 'AllMatches', filters: [{ kind: 'processName', value: exe }] });
   const one = makeProfile('one', 'One', [rule('one.exe')]);
@@ -575,4 +575,11 @@ test('custom debounce supports immediate switching and retains the minimum dwell
   now++;
   assert.equal(await switcher.onForegroundPoll(app('two.exe')), true);
   assert.deepEqual(applied, ['one', 'two']);
+  switcher.updateConfiguration({ profiles: [one, two], minDwellMs: 50 });
+  assert.equal(switcher.getTelemetry().minDwellMs, 1000);
+  now += 999;
+  assert.equal(await switcher.onForegroundPoll(app('one.exe')), false);
+  now++;
+  assert.equal(await switcher.onForegroundPoll(app('one.exe')), true);
+  assert.deepEqual(applied, ['one', 'two', 'one']);
 });

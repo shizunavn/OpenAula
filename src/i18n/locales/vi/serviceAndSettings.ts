@@ -269,8 +269,12 @@ export const VI_SERVICE_AND_SETTINGS: Record<string, string> = {
   'Start from standard baseline settings (1.6 mm) and customize every key yourself.':
     'Bắt đầu từ cấu hình cơ bản (1.6 mm) và tự do tùy biến sâu từng phím bấm.',
   'Debounce delay': 'Độ trễ chuyển (debounce)',
-  'The service still waits at least 3 seconds between switches.':
-    'Dịch vụ vẫn chờ ít nhất 3 giây giữa hai lần chuyển.',
+  'Minimum time between switches': 'Thời gian tối thiểu giữa hai lần chuyển',
+  'A shorter interval can make profiles switch back and forth when you Alt-Tab.':
+    'Đặt thời gian quá ngắn có thể làm profile đổi qua lại liên tục khi Alt-Tab.',
+  'Update the Windows background service to change the minimum switch interval.':
+    'Hãy cập nhật dịch vụ Windows để chỉnh khoảng cách giữa hai lần chuyển.',
+  'Could not save switch interval.': 'Không lưu được khoảng cách giữa hai lần chuyển.',
   'Update the Windows background service to change the debounce delay.':
     'Hãy cập nhật dịch vụ Windows để chỉnh độ trễ chuyển profile.',
   'Could not save debounce delay.': 'Không lưu được độ trễ chuyển profile.'

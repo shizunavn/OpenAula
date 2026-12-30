@@ -370,7 +370,7 @@ export const VI_LIGHTING: Record<string, string> = {
   'Connect the keyboard first.': 'Hãy kết nối bàn phím trước.',
   'Profile & Hotkey': 'Profile và phím tắt',
   'Follow keyboard profile': 'Tự đổi theo profile bàn phím',
-  'Active keyboard profile': 'Profile đang dùng',
+  Active: 'Đang dùng',
   'Save Custom RGB to profile': 'Lưu Custom RGB vào profile',
   'Toggle Custom / Onboard hotkey': 'Phím tắt chuyển Custom RGB và đèn trên bàn phím',
   'Press shortcut…': 'Nhấn tổ hợp phím…',

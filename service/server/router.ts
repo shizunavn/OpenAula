@@ -408,6 +408,7 @@ export function createServiceServer({
         '/gamepad/toggle',
         '/profiles/sync',
         '/profiles/debounce',
+        '/profiles/dwell',
         '/rgb/profile-links',
         '/tachyon',
         '/start',
@@ -470,17 +471,19 @@ export function createServiceServer({
         return;
       }
 
-      if (req.url === '/profiles/debounce') {
-        if (typeof input.debounceMs !== 'number' || !Number.isFinite(input.debounceMs)) {
-          throw Error('Invalid debounce delay');
+      if (req.url === '/profiles/debounce' || req.url === '/profiles/dwell') {
+        const key = req.url === '/profiles/dwell' ? 'minDwellMs' : 'debounceMs';
+        const value = input[key];
+        if (typeof value !== 'number' || !Number.isFinite(value)) {
+          throw Error(key === 'minDwellMs' ? 'Invalid switch interval' : 'Invalid debounce delay');
         }
         const profiles = ctx.autoProfileSwitcher.getProfiles();
-        const previous = ctx.autoProfileSwitcher.getTelemetry().debounceMs;
-        ctx.autoProfileSwitcher.updateConfiguration({ profiles, debounceMs: input.debounceMs });
+        const previous = ctx.autoProfileSwitcher.getTelemetry()[key];
+        ctx.autoProfileSwitcher.updateConfiguration({ profiles, [key]: value });
         try {
           ctx.persistProfiles();
         } catch (error) {
-          ctx.autoProfileSwitcher.updateConfiguration({ profiles, debounceMs: previous });
+          ctx.autoProfileSwitcher.updateConfiguration({ profiles, [key]: previous });
           throw error;
         }
         ctx.publishProfileEvent('profiles-synced');
