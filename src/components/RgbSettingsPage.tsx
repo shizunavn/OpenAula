@@ -57,7 +57,7 @@ import { TachyonContext } from '../app/TachyonContext';
 import { DeviceModelContext } from '../app/DeviceModelContext';
 import { useRgbServiceState } from '../protocol/rgbServiceState';
 import { witmodDeviceManager } from '../protocol/witmod/manager';
-import { hasVerifiedWitmodRgbMode } from '../protocol/witmod/rgbApply';
+import { verifiedWitmodRgbCatalog } from '../protocol/witmod/rgbApply';
 import type { BoardDescriptor } from '../keyboard/registry/types';
 const colorHex = (color: RgbColor) =>
   '#' + color.map(v => v.toString(16).padStart(2, '0')).join('');
@@ -108,7 +108,7 @@ function WitmodOnboardPage({ board, ...props }: RgbSettingsProps & { board: Boar
   const [applying, setApplying] = useState(false);
   const [applyFeedback, setApplyFeedback] = useState<{ zone: RgbZone; text: string }>();
   const zone = props.value.keys;
-  const applyEnabled = hasVerifiedWitmodRgbMode(board.id, zone.mode);
+  const applyEnabled = Boolean(verifiedWitmodRgbCatalog(board.id, zone.mode));
 
   async function apply() {
     setApplying(true);

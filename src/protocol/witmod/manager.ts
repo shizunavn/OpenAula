@@ -10,7 +10,7 @@ import { decodeHallSample } from './hallStream';
 import { WITMOD_USB } from '../../keyboard/registry/models/witmod';
 import type { HeroDeviceModelId } from '../../keyboard/registry/types';
 import type { RgbZone } from '../hero68/rgb';
-import { applyWitmodRgb, hasVerifiedWitmodRgbMode } from './rgbApply';
+import { applyWitmodRgb, verifiedWitmodRgbCatalog } from './rgbApply';
 
 export type WitmodSample = NonNullable<ReturnType<typeof decodeHallSample>>;
 export type WitmodIdentity = NonNullable<ReturnType<typeof identifyWitmod>>;
@@ -255,7 +255,8 @@ class WitmodDeviceManager {
 
   async applyRgb(model: HeroDeviceModelId, zone: RgbZone): Promise<'unchanged' | 'verified'> {
     const target = structuredClone(zone);
-    if (!hasVerifiedWitmodRgbMode(model, target.mode)) {
+    const catalog = verifiedWitmodRgbCatalog(model, target.mode);
+    if (!catalog) {
       throw new Error('RGB hardware verification is pending for this effect.');
     }
     if (!(await this.connect())) {
@@ -263,12 +264,8 @@ class WitmodDeviceManager {
     }
     const device = this.#device;
     const identity = this.#identity;
-    if (
-      !device ||
-      identity?.board.id !== model ||
-      !hasVerifiedWitmodRgbMode(model, target.mode, identity.version)
-    ) {
-      throw new Error('This keyboard or firmware is not verified for the selected RGB effect.');
+    if (!device || identity?.board.id !== model) {
+      throw new Error('The connected keyboard does not match the selected RGB model.');
     }
 
     const checkSession = () => {
@@ -288,7 +285,8 @@ class WitmodDeviceManager {
             await device.sendReport(WITMOD_USB.reportId, new Uint8Array(payload));
           }
         },
-        target
+        target,
+        catalog
       )
     );
   }

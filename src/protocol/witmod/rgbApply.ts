@@ -4,27 +4,25 @@ import type { RgbColor, RgbZone } from '../hero68/rgb';
 import { sample } from './driver';
 import { decodeLight, encodeLight, type Light } from './lighting';
 
-type RgbHardwareEvidence = {
-  model: HeroDeviceModelId;
-  version: string;
+type RgbCatalog = {
   modes: readonly number[];
+  maxSpeed: number;
+  maxBrightness: number;
 };
 
-// Entries require a successful hardware test for this exact model, firmware, and mode.
-// Firmware emulation alone does not authorize a WebHID write.
+type RgbHardwareEvidence = {
+  model: HeroDeviceModelId;
+  modes: readonly number[];
+  catalog: RgbCatalog;
+};
+
+// Record catalogs and modes from physical tests on each model. A later firmware
+// must report the same catalog and a valid light state before any write.
 const RGB_HARDWARE_EVIDENCE: readonly RgbHardwareEvidence[] = [];
 
-export function hasVerifiedWitmodRgbMode(
-  model: HeroDeviceModelId,
-  mode: number,
-  version?: string
-): boolean {
-  return RGB_HARDWARE_EVIDENCE.some(
-    entry =>
-      entry.model === model &&
-      (version === undefined || entry.version === version) &&
-      entry.modes.includes(mode)
-  );
+export function verifiedWitmodRgbCatalog(model: HeroDeviceModelId, mode: number) {
+  return RGB_HARDWARE_EVIDENCE.find(entry => entry.model === model && entry.modes.includes(mode))
+    ?.catalog;
 }
 
 function decodeModeList(reply: Uint8Array) {
@@ -79,7 +77,8 @@ type RgbTransaction = {
 /** Used by the guarded device manager and offline fixtures. One write at most, with readback. */
 export async function applyWitmodRgb(
   transaction: RgbTransaction,
-  zone: RgbZone
+  zone: RgbZone,
+  verifiedCatalog: RgbCatalog
 ): Promise<'unchanged' | 'verified'> {
   const mode = getWitmodRgbMode(zone.mode);
   if (!mode || mode.perKey) {
@@ -88,6 +87,14 @@ export async function applyWitmodRgb(
   const capabilities = decodeModeList(
     await transaction.request(sample('effects'), reply => reply[0] === 0x0a)
   );
+  if (
+    capabilities.maxSpeed !== verifiedCatalog.maxSpeed ||
+    capabilities.maxBrightness !== verifiedCatalog.maxBrightness ||
+    capabilities.modes.length !== verifiedCatalog.modes.length ||
+    !capabilities.modes.every((id, index) => id === verifiedCatalog.modes[index])
+  ) {
+    throw new Error('The keyboard RGB catalog differs from the tested catalog.');
+  }
   const readLight = async () =>
     decodeLight(
       await transaction.request(sample('light'), reply => reply[0] === 7 && reply[4] === 12)
