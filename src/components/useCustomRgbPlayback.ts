@@ -51,6 +51,25 @@ export function useCustomRgbPlayback(
     error: null
   });
   const [busy, setBusy] = useState(false);
+  const [loadingLinkedDraft, setLoadingLinkedDraft] = useState(false);
+  const linkedDraftLoaded = useRef(false);
+  const supportsLinkedProfileRead = links?.supportsProfileRead === true;
+  const activeLinkedDraft =
+    links?.model === linkModel && links?.activeSlot === slot
+      ? status?.customConfiguration
+      : undefined;
+  const fallbackLinkedDraft = supportsLinkedProfileRead ? undefined : activeLinkedDraft;
+  const fallbackDraftRef = useRef(fallbackLinkedDraft);
+  fallbackDraftRef.current = fallbackLinkedDraft;
+  const readLinkedDraft = Boolean(
+    editing &&
+    linkModel &&
+    isRgbProfileSlot(slot) &&
+    links?.models[linkModel]?.enabled &&
+    links.models[linkModel]?.savedSlots.includes(slot) &&
+    (!canJoin || status?.mode !== 'custom') &&
+    (supportsLinkedProfileRead || fallbackLinkedDraft)
+  );
   const [error, setError] = useState<string | null>(null);
   const [previewOnly, setPreviewOnly] = useState(false);
   const xsydLive = useSyncExternalStore(subscribeXsydCustomRgb, isXsydCustomRgbActive, () => false);
@@ -88,6 +107,7 @@ export function useCustomRgbPlayback(
   }, [value, xsydLive]);
   useEffect(() => {
     let active = true;
+    linkedDraftLoaded.current = false;
     const key = `${BRAND.storagePrefix}:custom-recovery:${slot}`;
     try {
       setBackup(JSON.parse(localStorage.getItem(key) ?? 'null'));
@@ -154,12 +174,53 @@ export function useCustomRgbPlayback(
     }
     previousEditing.current = editing;
   }, [editableStatus, busy, slot, editing]);
+  useEffect(() => {
+    if (!readLinkedDraft || linkedDraftLoaded.current || !linkModel || !isRgbProfileSlot(slot)) {
+      setLoadingLinkedDraft(false);
+      return;
+    }
+    let active = true;
+    setLoadingLinkedDraft(true);
+    const read = supportsLinkedProfileRead
+      ? rgbService.readLinkedProfile(linkModel, slot)
+      : Promise.resolve({ profile: fallbackDraftRef.current });
+    void read
+      .then(({ profile }) => {
+        if (!active) return;
+        linkedDraftLoaded.current = true;
+        if (!profile || customSignature(profile) === customSignature(current.current)) return;
+        const previous = current.current;
+        if (previous.custom) {
+          setBackup(previous);
+          try {
+            localStorage.setItem(
+              `${BRAND.storagePrefix}:custom-recovery:${slot}`,
+              JSON.stringify(previous)
+            );
+          } catch {} /* Keep recovery in memory. */
+        }
+        const merged = mergeRunningCustom(previous, profile);
+        current.current = merged;
+        previousSignature.current = customSignature(merged);
+        callbacks.current(merged);
+      })
+      .catch(error => {
+        if (active) setError(error instanceof Error ? error.message : String(error));
+      })
+      .finally(() => {
+        if (active) setLoadingLinkedDraft(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [readLinkedDraft, linkModel, slot, supportsLinkedProfileRead]);
+
   function demo(enabled: boolean) {
     queue.current?.setSuspended(enabled);
     setPreviewOnly(enabled);
   }
   async function start(): Promise<boolean> {
-    if (busy) {
+    if (busy || loadingLinkedDraft) {
       return false;
     }
     const isXsydContext =
@@ -353,7 +414,7 @@ export function useCustomRgbPlayback(
     reconnecting,
     session: state.session,
     applied,
-    busy,
+    busy: busy || loadingLinkedDraft,
     error: error ?? state.error,
     conflict: state.conflict,
     syncing: state.syncing,

@@ -112,6 +112,15 @@ test('Custom service revisions, persistence and unchanged onboard restoration us
    const saved=await configure({model,slot,profile:entry});assert.equal(saved.code,200,saved.value.error);
   }
   assert.equal((await configure({model,slot:3,profile})).code,400)
+  for (const [slot, brightness] of [[0,6],[1,16],[2,null]]) {
+   const response = await fetch(base+`/rgb/profile-links?model=${model}&slot=${slot}`)
+   assert.equal(response.status,200)
+   const {profile:saved}=await response.json()
+   assert.equal(saved?.custom.base.brightness ?? null,brightness)
+  }
+  const separate = await configure({model:'hero84',enabled:true,initialProfile:slot0})
+  assert.equal(separate.code,200,separate.value.error)
+  assert.deepEqual(separate.value.rgbProfileLinks.models.hero84.savedSlots,[0,1,2])
   const start=await post('/mode',{mode:'custom',linkModel:model,slot:0,profile:slot0})
   assert.equal(start.code,200,start.value.error);assert.equal(start.value.rgbProfileLinks.activeSlot,0)
   const changeSlot=async slot=>{

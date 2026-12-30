@@ -1,4 +1,5 @@
 import { Play, Save, Square } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { RgbToolbarSlot } from '../RgbWorkspace';
 import { UndoRedoButtons } from '../../app/components/UndoRedoButtons';
 import { useI18n } from '../../i18n';
@@ -21,6 +22,7 @@ type CustomRgbToolbarProps = {
   onStartCustom: () => void;
   onSaveRgbPreset?: () => void;
   savedNotice?: string | null;
+  profileSelector?: ReactNode;
 };
 
 export function CustomRgbToolbar({
@@ -39,7 +41,8 @@ export function CustomRgbToolbar({
   onRedo,
   onStartCustom,
   onSaveRgbPreset,
-  savedNotice
+  savedNotice,
+  profileSelector
 }: CustomRgbToolbarProps) {
   const { tr } = useI18n();
   const { status, checking, applied, updateRequired } = playback;
@@ -110,27 +113,27 @@ export function CustomRgbToolbar({
             disabled={disabled}
             onClick={onSaveRgbPreset}
           >
-            <Save size={15} /> {savedNotice ?? tr('Save')}
+            <Save size={15} /> {savedNotice ?? tr('Save RGB preset')}
           </button>
         )}
       </RgbToolbarSlot>
       <RgbToolbarSlot visible={visible} notice>
-        {playback.backup && (
-          <div className="rgb-draft-recovery">
-            <span>
-              {tr(
-                playback.conflict
-                  ? 'Changes paused · restore your draft to continue'
-                  : 'Your previous draft is available.'
-              )}
-            </span>
-            <button
-              className="secondary-button"
-              disabled={disabled}
-              onClick={playback.restoreDraft}
-            >
-              {tr('Restore draft')}
-            </button>
+        {(profileSelector || playback.backup) && (
+          <div className="rgb-toolbar-profile-row">
+            {profileSelector}
+            {playback.backup && (
+              <div className="rgb-draft-recovery">
+                {!profileSelector && <span>{tr('Your previous draft is available.')}</span>}
+                <button
+                  type="button"
+                  className="secondary-button"
+                  disabled={disabled}
+                  onClick={playback.restoreDraft}
+                >
+                  {tr('Restore draft')}
+                </button>
+              </div>
+            )}
           </div>
         )}
         {(playback.error || previewError) && (

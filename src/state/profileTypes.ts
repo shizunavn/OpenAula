@@ -350,6 +350,10 @@ export function clampUtf8String(value: string, maxBytes = MAX_PROFILE_NAME_BYTES
   return out;
 }
 
+export function displayOnboardProfileName(name: string, slot: ProfileSlot, fallback: string) {
+  return !name || name === `Onboard Profile ${slot}` ? fallback : name;
+}
+
 export function createDefaultOnboardMetadata(
   slot: ProfileSlot,
   name: string,

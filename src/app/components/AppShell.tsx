@@ -35,6 +35,7 @@ import { getBoard } from '../../keyboard/registry';
 import { useBgService } from '../../protocol/bgServiceClient';
 import type { ProfileSlot } from '../../protocol/hero68/types';
 import {
+  displayOnboardProfileName,
   createDefaultOnboardMetadata,
   type ProfileNamespace,
   type StoredProfileRecord,
@@ -157,23 +158,22 @@ export function AppShell({
   const showKeyboardArea = activeRail === 'keyboard';
   const maxOnboardSlots: 3 | 4 = getBoard(deviceModel).profiles.slots.length >= 4 ? 4 : 3;
 
-  const resolvedOnboardMeta = useMemo<Record<ProfileSlot, WootProfileMetadata>>(
-    () => ({
-      0:
-        onboardMetadata?.[0] ??
-        createDefaultOnboardMetadata(0, profileNames[0] || 'Onboard Profile 0', deviceModel),
-      1:
-        onboardMetadata?.[1] ??
-        createDefaultOnboardMetadata(1, profileNames[1] || 'Onboard Profile 1', deviceModel),
-      2:
-        onboardMetadata?.[2] ??
-        createDefaultOnboardMetadata(2, profileNames[2] || 'Onboard Profile 2', deviceModel),
-      3:
-        onboardMetadata?.[3] ??
-        createDefaultOnboardMetadata(3, profileNames[3] || 'Onboard Profile 3', deviceModel)
-    }),
-    [deviceModel, onboardMetadata, profileNames]
-  );
+  const resolvedOnboardMeta = useMemo<Record<ProfileSlot, WootProfileMetadata>>(() => {
+    const display = (slot: ProfileSlot) => {
+      const metadata =
+        onboardMetadata?.[slot] ??
+        createDefaultOnboardMetadata(slot, profileNames[slot], deviceModel);
+      return {
+        ...metadata,
+        name: displayOnboardProfileName(
+          metadata.name,
+          slot,
+          tr('Keyboard profile {slot}', { slot: slot + 1 })
+        )
+      };
+    };
+    return { 0: display(0), 1: display(1), 2: display(2), 3: display(3) };
+  }, [deviceModel, onboardMetadata, profileNames, tr]);
 
   const currentProfileMeta = useMemo<WootProfileMetadata>(() => {
     if (activeProfileUid && !activeProfileUid.startsWith('onboard-')) {
@@ -198,6 +198,12 @@ export function AppShell({
   }, [inactiveProfiles, linkedProfiles, maxOnboardSlots, resolvedOnboardMeta]);
 
   const canSave = canSaveAll && deviceConnected;
+  const showKeyboardSave =
+    activePage !== 'rgb' ||
+    activeRgbTab !== 'custom' ||
+    canSaveAll ||
+    profileBusy ||
+    saveState === 'sent';
 
   // Global Ctrl+S / Cmd+S shortcut for Save
   useEffect(() => {
@@ -508,35 +514,37 @@ export function AppShell({
                       enableShortcuts
                     />
                   )}
-                  <button
-                    type="button"
-                    className={`woot-save-btn apply-button ${saveButtonState}`}
-                    onClick={onSaveAll}
-                    disabled={!canSave || profileBusy}
-                    title="Ctrl+S"
-                  >
-                    {profileBusy ? (
-                      <>
-                        <Loader2 size={15} className="bs-spinning" />
-                        {tr('Saving…')}
-                      </>
-                    ) : saveState === 'sent' ? (
-                      <>
-                        <Check size={15} />
-                        {tr('Changes saved')}
-                      </>
-                    ) : (
-                      <>
-                        {canSave && <span className="woot-save-dot" />}
-                        <Save size={15} />
-                        {localMode
-                          ? tr('Save locally')
-                          : activeProfileNamespace === 'inactive'
-                            ? tr('Save profile')
-                            : tr('Save to keyboard')}
-                      </>
-                    )}
-                  </button>
+                  {showKeyboardSave && (
+                    <button
+                      type="button"
+                      className={`woot-save-btn apply-button ${saveButtonState}`}
+                      onClick={onSaveAll}
+                      disabled={!canSave || profileBusy}
+                      title="Ctrl+S"
+                    >
+                      {profileBusy ? (
+                        <>
+                          <Loader2 size={15} className="bs-spinning" />
+                          {tr('Saving…')}
+                        </>
+                      ) : saveState === 'sent' ? (
+                        <>
+                          <Check size={15} />
+                          {tr('Changes saved')}
+                        </>
+                      ) : (
+                        <>
+                          {canSave && <span className="woot-save-dot" />}
+                          <Save size={15} />
+                          {localMode
+                            ? tr('Save locally')
+                            : activeProfileNamespace === 'inactive'
+                              ? tr('Save profile')
+                              : tr('Save keyboard settings')}
+                        </>
+                      )}
+                    </button>
+                  )}
                 </>
               )}
             </div>

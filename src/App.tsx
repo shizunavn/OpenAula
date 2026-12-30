@@ -10,6 +10,7 @@ import { GamepadToggleTracker } from './keyboard/gamepad';
 import { heroLayout } from './keyboard/layout';
 import { getBoard, isBoardModelId } from './keyboard/registry';
 import { gamepadService } from './protocol/gamepadService';
+import { useRgbServiceState } from './protocol/rgbServiceState';
 import { defaultRemapLayers, remapLayersForModel } from './protocol/hero68/remap';
 import { hero68HallStream, useHero68HallStream } from './protocol/hero68/hallStream';
 import { useHero68Device, type Hero68ConnectionState } from './protocol/hero68/webhid';
@@ -374,6 +375,49 @@ function App() {
     deviceSettings.setDeviceActionError
   ]);
   const deviceConnected = localMode || deviceConnectionState === 'connected';
+  const { status: rgbServiceStatus } = useRgbServiceState();
+  const rgbProfileLinks = rgbServiceStatus?.rgbProfileLinks;
+  const observedRgbSlot =
+    activePage === 'rgb' &&
+    activeRgbTab === 'custom' &&
+    deviceConnected &&
+    rgbServiceStatus?.connected &&
+    rgbProfileLinks?.model === deviceModel &&
+    rgbProfileLinks.models[deviceModel]?.enabled
+      ? rgbProfileLinks.activeSlot
+      : null;
+  const followProfileRef = useRef(sync.followActiveProfile);
+  followProfileRef.current = sync.followActiveProfile;
+  const setWorkspaceProfileRef = useRef({
+    setNamespace: workspace.setActiveProfileNamespace,
+    setUid: workspace.setActiveProfileUid
+  });
+  setWorkspaceProfileRef.current = {
+    setNamespace: workspace.setActiveProfileNamespace,
+    setUid: workspace.setActiveProfileUid
+  };
+  const lastObservedRgbSlot = useRef<string | null>(null);
+  useEffect(() => {
+    if (observedRgbSlot === null || observedRgbSlot === workspace.profileSlot) {
+      lastObservedRgbSlot.current = null;
+      return;
+    }
+    const key = `${deviceModel}:${observedRgbSlot}:${rgbServiceStatus?.sessionId ?? ''}`;
+    if (workspace.profileBusy || lastObservedRgbSlot.current === key) return;
+    lastObservedRgbSlot.current = key;
+    void followProfileRef.current(observedRgbSlot).then(loaded => {
+      if (loaded) {
+        setWorkspaceProfileRef.current.setNamespace('onboard');
+        setWorkspaceProfileRef.current.setUid(`onboard-${observedRgbSlot}`);
+      }
+    });
+  }, [
+    deviceModel,
+    observedRgbSlot,
+    rgbServiceStatus?.sessionId,
+    workspace.profileSlot,
+    workspace.profileBusy
+  ]);
   const customRgbPending =
     isWin68HeMaxModel(deviceModel) &&
     JSON.stringify(workspace.rgb.custom ?? null) !==
@@ -382,6 +426,7 @@ function App() {
     deviceConnected &&
     (!isHp || supportsHpWrites(hpDevice.identity)) &&
     workspace.loadedProfileSlot === workspace.profileSlot &&
+    (observedRgbSlot === null || observedRgbSlot === workspace.profileSlot) &&
     (perf.dirtyKeys.size > 0 ||
       workspace.dirtyRemaps.size > 0 ||
       workspace.rgbPending > 0 ||
@@ -446,7 +491,11 @@ function App() {
       checkingConnection={sync.checkingConnection}
       onConnectOrDisconnect={() => void sync.handleDeviceConnection()}
       profileSlot={workspace.profileSlot}
-      onSelectProfileSlot={slot => void sync.selectOnboardProfile(slot)}
+      onSelectProfileSlot={slot => {
+        workspace.setActiveProfileNamespace('onboard');
+        workspace.setActiveProfileUid(`onboard-${slot}`);
+        void sync.selectOnboardProfile(slot);
+      }}
       onReadFromDevice={() => void sync.handleReadFromDevice()}
       profileBusy={workspace.profileBusy}
       deviceReadState={deviceSettings.deviceReadState}
@@ -847,11 +896,16 @@ function App() {
                       ui.setActiveSettingsPage('background-service');
                       ui.setActiveRail('settings');
                     }}
-                    initialCustom={ui.rgbCustomEntry}
+                    initialCustom={ui.rgbCustomEntry || activeRgbTab === 'custom'}
                     onEntered={() => ui.setRgbCustomEntry(false)}
                     onTabChange={ui.setActiveRgbTab}
                     advancedBindings={workspace.advancedBindings}
                     profileSlot={workspace.profileSlot}
+                    onSelectProfileSlot={slot => {
+                      workspace.setActiveProfileNamespace('onboard');
+                      workspace.setActiveProfileUid(`onboard-${slot}`);
+                      void sync.selectOnboardProfile(slot);
+                    }}
                     rgb={workspace.rgb}
                     profileBusy={workspace.profileBusy}
                     setRgb={workspace.setRgb}

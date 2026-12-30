@@ -1,5 +1,20 @@
 // English baseline dictionary for Profile UI & Auto-Profile strings
 export const EN_PROFILES_AND_SERVICE: Readonly<Record<string, string>> = {
+  'Custom RGB profile': 'Custom RGB profile',
+  'Profile {slot}': 'Profile {slot}',
+  'Linked to keyboard P{slot}': 'Linked to keyboard P{slot}',
+  'Lighting for Profile {slot}': 'Lighting for Profile {slot}',
+  'Lighting changes save automatically to this profile.':
+    'Lighting changes save automatically to this profile.',
+  'Save lighting for Profile {slot}': 'Save lighting for Profile {slot}',
+  'Turn on Follow keyboard profile to use different lighting for each profile.':
+    'Turn on Follow keyboard profile to use different lighting for each profile.',
+  'Save RGB preset': 'Save RGB preset',
+  'Keyboard profile': 'Keyboard profile',
+  'Keyboard profile {slot}': 'Keyboard profile {slot}',
+  'Save keyboard settings': 'Save keyboard settings',
+  'The active keyboard profile changed during readback.':
+    'The active keyboard profile changed during readback.',
   'Debounce delay': 'Debounce delay',
   'Minimum time between switches': 'Minimum time between switches',
   'A shorter interval can make profiles switch back and forth when you Alt-Tab.':
@@ -12,8 +27,6 @@ export const EN_PROFILES_AND_SERVICE: Readonly<Record<string, string>> = {
   'Could not save debounce delay.': 'Could not save debounce delay.',
   'Profile & Hotkey': 'Profile & Hotkey',
   'Follow keyboard profile': 'Follow keyboard profile',
-  Active: 'Active',
-  'Save Custom RGB to profile': 'Save Custom RGB to profile',
   'Toggle Custom / Onboard hotkey': 'Toggle Custom / Onboard hotkey',
   'Press shortcut…': 'Press shortcut…',
   'Click to set hotkey': 'Click to set hotkey',

@@ -14,6 +14,7 @@ export interface RgbPageProps {
   onTabChange: (tab: import('../components/RgbSettingsPage').RgbTab) => void;
   advancedBindings: AdvancedBinding[];
   profileSlot: ProfileSlot;
+  onSelectProfileSlot: (slot: ProfileSlot) => void;
   rgb: RgbProfile;
   profileBusy: boolean;
   setRgb: React.Dispatch<React.SetStateAction<RgbProfile>>;
@@ -32,6 +33,7 @@ function RgbPage({
   onTabChange,
   advancedBindings,
   profileSlot,
+  onSelectProfileSlot,
   rgb,
   profileBusy,
   setRgb,
@@ -47,6 +49,7 @@ function RgbPage({
     <Suspense fallback={<div className="page settings-page">{tr('Loading RGB preview…')}</div>}>
       <RgbSettingsPage
         slot={profileSlot}
+        onSelectProfileSlot={onSelectProfileSlot}
         onTabChange={onTabChange}
         onSetup={onSetup}
         initialCustom={initialCustom}

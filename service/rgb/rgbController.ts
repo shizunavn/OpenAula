@@ -813,6 +813,7 @@ export function createRgbController({
 
   function profileLinksStatus(): RgbProfileLinksStatus {
     return {
+      supportsProfileRead: true,
       model: ctx.deviceModel,
       models: Object.fromEntries(
         Object.entries(ctx.rgbProfileBindings).map(([model, entry]) => [
@@ -908,6 +909,12 @@ export function createRgbController({
       };
       if (typeof enabled === 'boolean') {
         next.enabled = enabled;
+        if (enabled && input.initialProfile !== undefined) {
+          const initial = ctx.globalCustomProfile ?? normalizeProfile(input.initialProfile);
+          for (const linkedSlot of RGB_PROFILE_SLOTS) {
+            next.profiles[linkedSlot] ??= structuredClone(initial);
+          }
+        }
       } else if (isRgbProfileSlot(slot)) {
         if (!next.enabled) throw Error('Enable profile-linked Custom RGB first.');
         next.profiles[slot] = normalizeProfile(input.profile);

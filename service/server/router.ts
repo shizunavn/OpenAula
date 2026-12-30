@@ -3,6 +3,8 @@ import { release } from 'node:os';
 import { performance } from 'node:perf_hooks';
 import { CUSTOM_RGB_EFFECTS } from '../../src/keyboard/customRgb';
 import { isTachyonLightingWrite } from '../../src/protocol/hero68/tachyonLighting';
+import { getBoard, isBoardModelId } from '../../src/keyboard/registry';
+import { isRgbProfileSlot } from '../../src/protocol/hero68/rgbProfileLinks';
 import type { StoredProfileRecord } from '../../src/state/profileTypes';
 import { BRAND } from '../brand';
 import type { DeviceLock } from '../bridge/deviceLock';
@@ -319,6 +321,17 @@ export function createServiceServer({
       }
       if (req.method === 'GET' && req.url === '/status') {
         json(200, status());
+        return;
+      }
+      if (req.method === 'GET' && req.url?.startsWith('/rgb/profile-links?')) {
+        const { searchParams } = new URL(req.url, 'http://localhost');
+        const model = searchParams.get('model');
+        const slotParam = searchParams.get('slot');
+        const slot = slotParam === null ? NaN : Number(slotParam);
+        if (!isBoardModelId(model) || getBoard(model).protocol !== 'bytetech' || !isRgbProfileSlot(slot)) {
+          throw Error('Invalid RGB profile setting.');
+        }
+        json(200, { profile: ctx.rgbProfileBindings[model]?.profiles[slot] ?? null });
         return;
       }
       if (req.method === 'GET' && req.url === '/hp/status') {

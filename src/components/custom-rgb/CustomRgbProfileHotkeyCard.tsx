@@ -5,7 +5,6 @@ import type { HeroDeviceModelId } from '../../keyboard/registry/types';
 import type { RgbProfile } from '../../protocol/hero68/rgb';
 import {
   isRgbToggleHotkey,
-  RGB_PROFILE_SLOTS,
   type RgbProfileLinksStatus,
   type RgbProfileSlot
 } from '../../protocol/hero68/rgbProfileLinks';
@@ -17,20 +16,24 @@ type Props = {
   slot: RgbProfileSlot;
   profile: RgbProfile;
   links?: RgbProfileLinksStatus;
+  live: boolean;
   disabled: boolean;
 };
 
-export function CustomRgbProfileHotkeyCard({ model, slot, profile, links, disabled }: Props) {
+export function CustomRgbProfileHotkeyCard({ model, slot, profile, links, live, disabled }: Props) {
   const { tr } = useI18n();
   const titleId = useId();
-  const [target, setTarget] = useState(slot);
   const [recording, setRecording] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState(false);
   const settings = links?.models[model];
-  const active = links?.model === model ? links.activeSlot : null;
+  const matchingSlot = links?.model === model && links.activeSlot === slot;
   const unavailable = disabled || saving || !links;
+  const currentLighting = {
+    ...profile,
+    custom: { ...restoreCustomRgb(profile.custom, profile), enabled: true }
+  };
 
   async function save(
     input: Parameters<typeof rgbService.configureProfileLinks>[0],
@@ -92,7 +95,13 @@ export function CustomRgbProfileHotkeyCard({ model, slot, profile, links, disabl
             type="checkbox"
             checked={settings?.enabled ?? false}
             disabled={unavailable}
-            onChange={event => void save({ model, enabled: event.target.checked })}
+            onChange={event =>
+              void save(
+                event.target.checked
+                  ? { model, enabled: true, initialProfile: currentLighting }
+                  : { model, enabled: false }
+              )
+            }
           />
           {tr('Follow keyboard profile')}
         </label>
@@ -102,65 +111,41 @@ export function CustomRgbProfileHotkeyCard({ model, slot, profile, links, disabl
       )}
       <div className="rgb-profile-controls">
         <div className="rgb-profile-slots-panel">
-          <h3>{tr('Save Custom RGB to profile')}</h3>
-          <div className="rgb-profile-save-row">
-            <div
-              className="rgb-profile-slots"
-              role="group"
-              aria-label={tr('Save Custom RGB to profile')}
-            >
-              {RGB_PROFILE_SLOTS.map(id => (
-                <button
-                  key={id}
-                  type="button"
-                  className="secondary-button rgb-profile-slot"
-                  aria-pressed={target === id}
-                  disabled={unavailable || !settings?.enabled}
-                  onClick={() => {
-                    setTarget(id);
-                    setNotice(false);
-                  }}
-                >
-                  <span>
-                    {tr('Profile')} {id + 1}
-                  </span>
-                  {(active === id || settings?.savedSlots.includes(id)) && (
-                    <small>
-                      {[
-                        active === id && tr('Active'),
-                        settings?.savedSlots.includes(id) && tr('Saved')
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </small>
-                  )}
-                </button>
-              ))}
-            </div>
+          <h3>{tr('Lighting for Profile {slot}', { slot: slot + 1 })}</h3>
+          {settings?.enabled && (
             <div className="rgb-profile-actions">
-              <button
-                type="button"
-                className="secondary-button"
-                disabled={unavailable || !settings?.enabled}
-                onClick={() =>
-                  void save(
-                    {
-                      model,
-                      slot: target,
-                      profile: {
-                        ...profile,
-                        custom: { ...restoreCustomRgb(profile.custom, profile), enabled: true }
-                      }
-                    },
-                    true
-                  )
-                }
-              >
-                {tr('Save to profile {slot}').replace('{slot}', String(target + 1))}
-              </button>
+              {live && matchingSlot ? (
+                <p>{tr('Lighting changes save automatically to this profile.')}</p>
+              ) : (
+                <button
+                  type="button"
+                  className="secondary-button"
+                  disabled={
+                    unavailable ||
+                    (links?.model === model && links.activeSlot !== null && !matchingSlot)
+                  }
+                  onClick={() =>
+                    void save(
+                      {
+                        model,
+                        slot,
+                        profile: currentLighting
+                      },
+                      true
+                    )
+                  }
+                >
+                  {tr('Save lighting for Profile {slot}', { slot: slot + 1 })}
+                </button>
+              )}
               {notice && <span role="status">{tr('Saved')}</span>}
             </div>
-          </div>
+          )}
+          {!settings?.enabled && links && (
+            <p>
+              {tr('Turn on Follow keyboard profile to use different lighting for each profile.')}
+            </p>
+          )}
         </div>
         <div className="rgb-profile-hotkey-panel">
           <h3>{tr('Toggle Custom / Onboard hotkey')}</h3>

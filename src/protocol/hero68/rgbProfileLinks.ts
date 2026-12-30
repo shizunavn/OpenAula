@@ -8,6 +8,7 @@ export function isRgbProfileSlot(slot: unknown): slot is RgbProfileSlot {
 }
 
 export type RgbProfileLinksStatus = {
+  supportsProfileRead?: boolean;
   model: HeroDeviceModelId | null;
   models: Partial<Record<HeroDeviceModelId, { enabled: boolean; savedSlots: RgbProfileSlot[] }>>;
   activeSlot: RgbProfileSlot | null;

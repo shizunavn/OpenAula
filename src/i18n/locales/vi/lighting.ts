@@ -1,5 +1,8 @@
 // RGB Settings, Custom RGB Editor, and Rhythm Sync Editor.
 export const VI_LIGHTING: Record<string, string> = {
+  'Custom RGB profile': 'Hồ sơ RGB tùy chỉnh',
+  'Profile {slot}': 'Hồ sơ {slot}',
+  'Linked to keyboard P{slot}': 'Gắn với hồ sơ bàn phím {slot}',
   'Choose a profile, edit your keys, then use Save to profile. Wait for readback confirmation; a failed save keeps your edits available for retry.':
     'Chọn hồ sơ, chỉnh các phím rồi nhấn Lưu vào hồ sơ. Đợi xác nhận đọc lại; nếu lưu thất bại, các thay đổi được giữ lại để thử lại.',
   'Custom Effects, Rhythm Sync and Gamepad need the Windows background service. Open Settings > Background Service for setup. Gamepad also requires ViGEmBus.':
@@ -370,8 +373,6 @@ export const VI_LIGHTING: Record<string, string> = {
   'Connect the keyboard first.': 'Hãy kết nối bàn phím trước.',
   'Profile & Hotkey': 'Profile và phím tắt',
   'Follow keyboard profile': 'Tự đổi theo profile bàn phím',
-  Active: 'Đang dùng',
-  'Save Custom RGB to profile': 'Lưu Custom RGB vào profile',
   'Toggle Custom / Onboard hotkey': 'Phím tắt chuyển Custom RGB và đèn trên bàn phím',
   'Press shortcut…': 'Nhấn tổ hợp phím…',
   'Click to set hotkey': 'Nhấn để đặt phím tắt',
@@ -385,5 +386,12 @@ export const VI_LIGHTING: Record<string, string> = {
     'Windows không đăng ký được phím tắt này. Hãy chọn tổ hợp khác.',
   'Could not configure the RGB hotkey.': 'Không thiết lập được phím tắt RGB.',
   'Select the active keyboard profile before editing its lighting.':
-    'Hãy chọn profile đang dùng trên bàn phím trước khi chỉnh đèn.'
+    'Hãy chọn profile đang dùng trên bàn phím trước khi chỉnh đèn.',
+  'Lighting for Profile {slot}': 'Đèn của hồ sơ {slot}',
+  'Lighting changes save automatically to this profile.':
+    'Thay đổi đèn được tự động lưu vào hồ sơ này.',
+  'Save lighting for Profile {slot}': 'Lưu đèn cho hồ sơ {slot}',
+  'Turn on Follow keyboard profile to use different lighting for each profile.':
+    'Bật Tự đổi theo profile bàn phím để dùng đèn riêng cho từng hồ sơ.',
+  'Save RGB preset': 'Lưu preset RGB'
 };

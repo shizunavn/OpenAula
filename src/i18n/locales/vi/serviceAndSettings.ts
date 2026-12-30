@@ -277,5 +277,10 @@ export const VI_SERVICE_AND_SETTINGS: Record<string, string> = {
   'Could not save switch interval.': 'Không lưu được khoảng cách giữa hai lần chuyển.',
   'Update the Windows background service to change the debounce delay.':
     'Hãy cập nhật dịch vụ Windows để chỉnh độ trễ chuyển profile.',
-  'Could not save debounce delay.': 'Không lưu được độ trễ chuyển profile.'
+  'Could not save debounce delay.': 'Không lưu được độ trễ chuyển profile.',
+  'Keyboard profile': 'Hồ sơ bàn phím',
+  'Keyboard profile {slot}': 'Hồ sơ bàn phím {slot}',
+  'Save keyboard settings': 'Ghi cài đặt vào bàn phím',
+  'The active keyboard profile changed during readback.':
+    'Hồ sơ đang dùng đã đổi trong lúc đọc dữ liệu.'
 };

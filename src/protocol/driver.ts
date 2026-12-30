@@ -107,7 +107,8 @@ export interface KeyboardProtocolDriver {
     slot: ProfileSlot,
     keyIds?: readonly string[],
     model?: HeroDeviceModelId,
-    precisionMm?: number
+    precisionMm?: number,
+    alreadyActive?: boolean
   ): Promise<Map<string, HydratedKeySettings>>;
   saveConfiguration(snapshot: DeviceConfigurationSnapshot): Promise<SaveConfigurationOutcome>;
   savePerformanceAndVerify(
@@ -207,7 +208,7 @@ export const bytetechDriver: KeyboardProtocolDriver = {
       await hero68DeviceManager.send(liveIdle()).catch(() => {});
     }
   },
-  hydrate: async (slot, keyIds, model, precisionMm) => {
+  hydrate: async (slot, keyIds, model, precisionMm, alreadyActive) => {
     if (model === 'hero75') {
       const units = await readHero75Units(hero75Read);
       setHero68DistanceUnitMm(units.precisionMm);
@@ -217,10 +218,19 @@ export const bytetechDriver: KeyboardProtocolDriver = {
         keyIds,
         model,
         units.precisionMm,
-        units.rtPrecisionMm
+        units.rtPrecisionMm,
+        alreadyActive
       );
     }
-    return hydrateFromDevice(hero68DeviceManager, slot, keyIds, model, precisionMm);
+    return hydrateFromDevice(
+      hero68DeviceManager,
+      slot,
+      keyIds,
+      model,
+      precisionMm,
+      undefined,
+      alreadyActive
+    );
   },
   saveConfiguration: async snapshot => saveDeviceConfiguration(await prepareByteTechSave(snapshot)),
   savePerformanceAndVerify: async snapshot => {

@@ -684,7 +684,8 @@ export function useDeviceSyncController({
   async function readAndApplyProfile(
     slot: ProfileSlot,
     draft?: ProfileDraft,
-    targetModel: HeroDeviceModelId = deviceModel
+    targetModel: HeroDeviceModelId = deviceModel,
+    alreadyActive = false
   ) {
     suppressHistoryRef.current = true;
     setDeviceActionError(null);
@@ -713,7 +714,13 @@ export function useDeviceSyncController({
         if (!activeDriver.pausesHallStreamDuringProfileIo) {
           await activeDriver.syncPrecision();
         }
-        const hydrated = await activeDriver.hydrate(slot, activeKeyIds, targetModel);
+        const hydrated = await activeDriver.hydrate(
+          slot,
+          activeKeyIds,
+          targetModel,
+          undefined,
+          alreadyActive
+        );
         const mappings = await activeDriver.readRemapLayers(activeKeyIds, targetModel);
         const hydratedRgb = await activeDriver.readRgbProfile(slot, activeKeyIds, targetModel, {
           rgb: draft?.rgb,
@@ -735,25 +742,29 @@ export function useDeviceSyncController({
         ) {
           throw new Error('WIN60 SE profile or connection changed while reading');
         }
-        if (activeDriver.readAdvancedBindings) {
+        const freshAdvanced = activeDriver.readAdvancedBindings
+          ? await activeDriver.readAdvancedBindings(targetModel).then(
+              bindings => ({ bindings }),
+              error => ({ error: error instanceof Error ? error.message : String(error) })
+            )
+          : null;
+        if (alreadyActive && (await activeDriver.readProfileSlot()) !== slot) {
+          throw Error('The active keyboard profile changed during readback.');
+        }
+        if (freshAdvanced && 'bindings' in freshAdvanced) {
+          setAdvancedBindings(
+            mergeAdvanced(freshAdvanced.bindings, draft?.advancedBindings, draft?.advancedBaseline)
+          );
+          setAdvancedBaseline(freshAdvanced.bindings);
+          setAdvancedHydratedSlot(slot);
+          setAdvancedReadError(null);
+        } else if (freshAdvanced) {
           setAdvancedHydratedSlot(null);
-          try {
-            const freshAdvanced = await activeDriver.readAdvancedBindings(targetModel);
-            setAdvancedBindings(
-              mergeAdvanced(freshAdvanced, draft?.advancedBindings, draft?.advancedBaseline)
-            );
-            setAdvancedBaseline(freshAdvanced);
-            setAdvancedHydratedSlot(slot);
-            setAdvancedReadError(null);
-          } catch (error) {
-            setAdvancedReadError(error instanceof Error ? error.message : String(error));
-          }
+          setAdvancedReadError(freshAdvanced.error);
         } else {
           setAdvancedHydratedSlot(slot);
           setAdvancedReadError(null);
-          if (draft?.advancedBindings) {
-            setAdvancedBindings(draft.advancedBindings);
-          }
+          if (draft?.advancedBindings) setAdvancedBindings(draft.advancedBindings);
         }
         setRgbBaseline(hydratedRgb.baseline);
         setRgb(hydratedRgb.current);
@@ -806,6 +817,31 @@ export function useDeviceSyncController({
     }
   }
 
+  async function followActiveProfile(slot: ProfileSlot) {
+    if (profileBusyRef.current || slot === profileSlot) return false;
+    const driver = getActiveConnectedDriver();
+    if (driver?.family !== 'bytetech' || !driver.viaService) return false;
+
+    const currentDraft = currentProfileDraft();
+    profileBusyRef.current = true;
+    setProfileBusy(true);
+    try {
+      if ((await driver.readProfileSlot()) !== slot) return false;
+      const loaded = await readAndApplyProfile(slot, profileDrafts[slot], deviceModel, true);
+      if (loaded) {
+        setProfileDrafts(previous => ({ ...previous, [profileSlot]: currentDraft }));
+        setProfileSlot(slot);
+      }
+      return loaded;
+    } catch (error) {
+      setDeviceActionError(error instanceof Error ? error.message : String(error));
+      return false;
+    } finally {
+      profileBusyRef.current = false;
+      setProfileBusy(false);
+    }
+  }
+
   async function selectOnboardProfile(slot: ProfileSlot) {
     if (profileBusyRef.current || slot === profileSlot) {
       return;
@@ -843,7 +879,16 @@ export function useDeviceSyncController({
       return;
     }
     if (activeDriver?.viaService) {
-      await gamepadService.profile(slot).catch(e => setDeviceActionError(String(e)));
+      profileBusyRef.current = true;
+      setProfileBusy(true);
+      try {
+        await gamepadService.profile(slot);
+      } catch (error) {
+        setDeviceActionError(String(error));
+      } finally {
+        profileBusyRef.current = false;
+        setProfileBusy(false);
+      }
     }
     setProfileDrafts(previous => ({
       ...previous,
@@ -1113,6 +1158,7 @@ export function useDeviceSyncController({
     handleDeviceConnection,
     handleReadFromDevice,
     selectOnboardProfile,
+    followActiveProfile,
     renameProfile,
     exportProfile,
     resetProfileToDefaults,

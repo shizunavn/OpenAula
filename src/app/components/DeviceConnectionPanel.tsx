@@ -106,7 +106,7 @@ export function DeviceConnectionPanel({
           localMode
             ? 'Profile {slot} loaded from this browser.'
             : 'Profile {slot} loaded from keyboard.',
-          { slot: profileSlot }
+          { slot: profileSlot + 1 }
         )
       : null);
 
@@ -207,8 +207,8 @@ export function DeviceConnectionPanel({
         )}
 
         <div className="profile-slot-row">
-          <span>{tr('Profile slot')}</span>
-          <div className="profile-slot-buttons" role="group" aria-label={tr('Profile slot')}>
+          <span>{tr('Keyboard profile')}</span>
+          <div className="profile-slot-buttons" role="group" aria-label={tr('Keyboard profile')}>
             {onboardSlots.map(slot => (
               <button
                 type="button"
@@ -218,7 +218,7 @@ export function DeviceConnectionPanel({
                 disabled={profileBusy}
                 onClick={() => onSelectProfileSlot(slot)}
               >
-                {slot}
+                {slot + 1}
               </button>
             ))}
           </div>

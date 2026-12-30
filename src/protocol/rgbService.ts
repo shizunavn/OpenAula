@@ -102,7 +102,7 @@ function setOnline(value: boolean) {
   online = value;
   availability.forEach(listener => listener(value));
 }
-async function request(path: string, value?: unknown): Promise<RgbServiceStatus> {
+async function request<T = RgbServiceStatus>(path: string, value?: unknown): Promise<T> {
   let response: Response;
   try {
     response = await fetchLocalService(
@@ -157,9 +157,13 @@ async function request(path: string, value?: unknown): Promise<RgbServiceStatus>
 type RgbEditTarget = { linkModel: HeroDeviceModelId; slot: RgbProfileSlot };
 
 export const rgbService = {
+  readLinkedProfile: (model: HeroDeviceModelId, slot: RgbProfileSlot) =>
+    request<{ profile: RgbProfile | null }>(
+      '/rgb/profile-links?' + new URLSearchParams({ model, slot: String(slot) })
+    ),
   configureProfileLinks: (
     settings:
-      | { model: HeroDeviceModelId; enabled: boolean }
+      | { model: HeroDeviceModelId; enabled: boolean; initialProfile?: RgbProfile }
       | { model: HeroDeviceModelId; slot: RgbProfileSlot; profile: RgbProfile }
       | { hotkey: string | null }
   ) => request('/rgb/profile-links', settings),

@@ -90,3 +90,19 @@ test('HERO75 all 252 remaps round trip, reject invalid edits before profile sele
  assert.equal(data.size,252)
  assert.deepEqual(await remap.readRemapLayers(dev,ids,'hero75'),layers)
 })
+
+test('observing a ByteTech profile reads it without issuing a slot-select command', async () => {
+  const bundle = await rolldown({ input: 'src/protocol/hero68/hero68Encoder.ts' });
+  try {
+    const { output } = await bundle.generate({ format: 'esm', codeSplitting: false });
+    const { hydrateFromDevice } = await import('data:text/javascript;base64,' + Buffer.from(output[0].code).toString('base64'));
+    const commands = [];
+    const requester = { async request(_packet, command) { commands.push(command); } };
+    await hydrateFromDevice(requester, 1, [], 'hero68', undefined, undefined, true);
+    assert.deepEqual(commands, []);
+    await hydrateFromDevice(requester, 1, [], 'hero68');
+    assert.deepEqual(commands, [0x10]);
+  } finally {
+    await bundle.close();
+  }
+});

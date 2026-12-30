@@ -154,10 +154,10 @@ export async function hydrateFromDevice(
   keyIds: readonly string[] = HERO68_KEY_IDS,
   model?: HeroDeviceModelId,
   precisionMm: number = getHero68DistanceUnitMm() || HERO68_DISTANCE_UNIT_MM,
-  rtPrecisionMm = precisionMm
+  rtPrecisionMm = precisionMm,
+  alreadyActive = false
 ): Promise<Map<string, HydratedKeySettings>> {
-  // Profile is session state: select it first, then read layer 0.
-  await requester.request(selectProfile(profileSlot), 0x10, 0);
+  if (!alreadyActive) await requester.request(selectProfile(profileSlot), 0x10, 0);
   const positions = keyIds.map(keyId => keyIdToPos(keyId, model));
   const hydrated = new Map<string, HydratedKeySettings>();
   const settingsForPos = (pos: number) => {
