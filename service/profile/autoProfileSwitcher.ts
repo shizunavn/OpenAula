@@ -1,3 +1,4 @@
+import { DEFAULT_AUTO_SWITCH_DEBOUNCE_MS, normalizeAutoSwitchDebounceMs } from '../../src/state/autoProfileDebounce';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
@@ -32,6 +33,7 @@ export interface AutoSwitchTelemetry {
   enabled: boolean;
   revertToDefault: boolean;
   notifyOnSwitch: boolean;
+  debounceMs: number;
   activeApp: ForegroundAppInfo | null;
   activeProfileUid: string | null;
   candidateProfileUid: string | null;
@@ -116,7 +118,7 @@ export class AutoProfileSwitcher {
 
   // Timing constants
   public readonly pollIntervalMs = 400;
-  public readonly debounceMs = 800;
+  private debounceMs = DEFAULT_AUTO_SWITCH_DEBOUNCE_MS;
   public readonly minDwellMs = 3000;
   /** Continuous active game session dwell before committing a new overflow profile into XSYD Slot 3 */
   public readonly xsydSlot3WarmupDwellMs = 12_000;
@@ -148,6 +150,7 @@ export class AutoProfileSwitcher {
     enabled?: boolean;
     revertToDefault?: boolean;
     notifyOnSwitch?: boolean;
+    debounceMs?: number;
   }) {
     this.profiles = options.profiles;
     if (options.defaultProfileUid !== undefined) {
@@ -162,6 +165,9 @@ export class AutoProfileSwitcher {
     if (typeof options.notifyOnSwitch === 'boolean') {
       this.notifyOnSwitch = options.notifyOnSwitch;
     }
+    if (options.debounceMs !== undefined) {
+      this.debounceMs = normalizeAutoSwitchDebounceMs(options.debounceMs, this.debounceMs);
+    }
   }
 
   public getProfiles(): StoredProfileRecord[] {
@@ -173,6 +179,7 @@ export class AutoProfileSwitcher {
       enabled: this.enabled,
       revertToDefault: this.revertToDefault,
       notifyOnSwitch: this.notifyOnSwitch,
+      debounceMs: this.debounceMs,
       activeApp: this.currentApp,
       activeProfileUid: this.activeProfileUid,
       candidateProfileUid: this.candidateProfileUid,
@@ -221,9 +228,19 @@ export class AutoProfileSwitcher {
     return null; // Keep current active profile on the keyboard
   }
 
+  private clearCandidate() {
+    this.candidateProfileUid = null;
+    if (this.pendingSlot3WarmupProfile) {
+      this.pendingSlot3WarmupProfile = null;
+      this.pendingSlot3WarmupSince = 0;
+      this.flashWritesSaved += 5;
+    }
+  }
+
   public async onForegroundPoll(app: ForegroundAppInfo | null): Promise<boolean> {
     this.currentApp = app;
     if (!this.enabled || !app || !app.exe) {
+      this.clearCandidate();
       return false;
     }
 
@@ -234,6 +251,7 @@ export class AutoProfileSwitcher {
 
     const target = this.resolveTargetProfile(app);
     if (!target) {
+      this.clearCandidate();
       return false;
     }
 
@@ -249,7 +267,6 @@ export class AutoProfileSwitcher {
         this.pendingSlot3WarmupSince = 0;
         this.flashWritesSaved += 5;
       }
-      return false;
     }
 
     // 2. If the target profile is already active on the keyboard, check if a pending XSYD Slot 3
@@ -277,7 +294,7 @@ export class AutoProfileSwitcher {
       return false;
     }
 
-    // 3. Enforce Debounce window (window must hold focus continuously for >= 800ms)
+    // 3. Enforce Debounce window (window must hold focus for the configured time)
     if (now - this.candidateSince < this.debounceMs) {
       return false;
     }

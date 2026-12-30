@@ -1,6 +1,8 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { RotateCcw, Save } from 'lucide-react';
 import CustomRgbEditor from './CustomRgbEditor';
+import { CustomRgbProfileHotkeyCard } from './custom-rgb/CustomRgbProfileHotkeyCard';
+import { isRgbProfileSlot } from '../protocol/hero68/rgbProfileLinks';
 import RhythmSyncEditor from './RhythmSyncEditor';
 import Hero68Preview from './Hero68Preview';
 import { RgbEffectLibraryPanel } from './rgb/RgbEffectLibraryPanel';
@@ -213,7 +215,15 @@ function ActiveRgbSettingsPage({
   useEffect(() => {
     onTabChange?.(tab);
   }, [tab, onTabChange]);
-  const playback = useCustomRgbPlayback(value, onChange, onSetup, slot, tab === 'custom');
+  const linkModel = board.protocol === 'bytetech' ? model : undefined;
+  const playback = useCustomRgbPlayback(
+    value,
+    onChange,
+    onSetup,
+    slot,
+    tab === 'custom',
+    linkModel
+  );
   const engineRef = useRef<FirmwareRgbPreview | XsydFirmwareRgbPreview | null>(null);
   const replayRef = useRef(replay);
   const internalEditRef = useRef(false);
@@ -666,6 +676,19 @@ function ActiveRgbSettingsPage({
         visible={customMode}
         onSetup={onSetup}
         playback={playback}
+        profileControls={
+          linkModel &&
+          isRgbProfileSlot(slot) && (
+            <CustomRgbProfileHotkeyCard
+              key={`${linkModel}:${slot}`}
+              model={linkModel}
+              slot={slot}
+              profile={value}
+              links={status?.rgbProfileLinks}
+              disabled={busy || playback.busy || playback.syncing || playback.reconnecting}
+            />
+          )
+        }
         savedPresets={savedPresets}
         onSaveRgbPreset={handleSaveRgbPreset}
         onApplySavedPreset={handleApplySavedPreset}

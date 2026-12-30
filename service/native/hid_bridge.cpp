@@ -16,6 +16,7 @@
 #include "hid_packet_policy.h"
 #include "ipc_output.h"
 #include "rhythm_audio.h"
+#include "rgb_hotkey_core.h"
 #include <array>
 #include <chrono>
 #include <cmath>
@@ -32,11 +33,15 @@
 
 ipc::Output* ipcOutput = nullptr;
 std::atomic<bool> powerSuspended{false};
+std::atomic<HWND> rawInputWindow{nullptr};
+constexpr UINT ConfigureRgbHotkey = WM_APP + 10;
+constexpr int FirstRgbHotkey = 1;
+constexpr int SecondRgbHotkey = 2;
 std::atomic<gamepad::Output*> powerGamepad{nullptr};
 
 void emitLine(const std::string& value) {
   auto& queue = ipcOutput->queue;
-  if (value.rfind("key:", 0) == 0 || value.rfind("raw:", 0) == 0) {
+  if (value.rfind("key:", 0) == 0 || value.rfind("raw:", 0) == 0 || value == "rgb-hotkey!") {
     queue.key(value);
     return;
   }
@@ -74,6 +79,46 @@ void emitReport(const Report& report) {
 }
 
 LRESULT CALLBACK rawWindow(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
+  // This window and its shortcuts are owned by the raw input message thread.
+  static int hotkeyId = 0;
+  static UINT hotkeyModifiers = 0;
+  static UINT hotkeyKey = 0;
+  if (message == ConfigureRgbHotkey) {
+    const auto modifiers = static_cast<UINT>(wparam);
+    const auto key = static_cast<UINT>(lparam);
+    if (!key) {
+      if (hotkeyId)
+        UnregisterHotKey(window, hotkeyId);
+      hotkeyId = 0;
+      hotkeyKey = 0;
+      hotkeyModifiers = 0;
+      return 1;
+    }
+    if (hotkeyKey == key && hotkeyModifiers == modifiers)
+      return 1;
+    const int next = hotkeyId == FirstRgbHotkey ? SecondRgbHotkey : FirstRgbHotkey;
+    if (!RegisterHotKey(window, next, modifiers, key))
+      return 0;
+    if (hotkeyId)
+      UnregisterHotKey(window, hotkeyId);
+    hotkeyId = next;
+    hotkeyModifiers = modifiers;
+    hotkeyKey = key;
+    return 1;
+  }
+  if (message == WM_HOTKEY && hotkeyId && wparam == static_cast<WPARAM>(hotkeyId)) {
+    if (!powerSuspended.load() && HIWORD(lparam) == hotkeyKey &&
+        LOWORD(lparam) == (hotkeyModifiers & ~rgb_hotkey::kModNoRepeat)) {
+      emitLine("rgb-hotkey!");
+    }
+    return 0;
+  }
+  if (message == WM_DESTROY && hotkeyId) {
+    UnregisterHotKey(window, hotkeyId);
+    hotkeyId = 0;
+    hotkeyKey = 0;
+    hotkeyModifiers = 0;
+  }
   if (message == WM_POWERBROADCAST) {
     if (wparam == PBT_APMSUSPEND) {
       powerSuspended = true;
@@ -117,7 +162,7 @@ LRESULT CALLBACK rawWindow(HWND window, UINT message, WPARAM wparam, LPARAM lpar
   return DefWindowProcW(window, message, wparam, lparam);
 }
 
-DWORD WINAPI rawThread(LPVOID) {
+DWORD WINAPI rawThread(LPVOID readyEvent) {
   HINSTANCE module = GetModuleHandleW(nullptr);
   WNDCLASSW wc{};
   wc.hInstance = module;
@@ -138,9 +183,12 @@ DWORD WINAPI rawThread(LPVOID) {
       module,
       nullptr);
   if (!window) {
+    SetEvent(readyEvent);
     emitLine("raw:unavailable");
     return 1;
   }
+  rawInputWindow = window;
+  SetEvent(readyEvent);
   RAWINPUTDEVICE input{};
   input.usUsagePage = 1;
   input.usUsage = 6;
@@ -152,6 +200,7 @@ DWORD WINAPI rawThread(LPVOID) {
     TranslateMessage(&message);
     DispatchMessageW(&message);
   }
+  rawInputWindow = nullptr;
   DestroyWindow(window);
   return 0;
 }
@@ -1421,6 +1470,25 @@ struct BridgeSession {
       emitReport(reply);
       return;
     }
+    if (line.rfind("rgb-hotkey:", 0) == 0) {
+      const auto value = line.substr(11);
+      const auto binding = rgb_hotkey::parse_binding(value);
+      if (!value.empty() && !binding.valid) {
+        emitLine("error:Choose a supported key with Ctrl, Alt, Shift or Win.");
+        return;
+      }
+      DWORD_PTR registered = 0;
+      const auto window = rawInputWindow.load();
+      if (!window || !SendMessageTimeoutW(window, ConfigureRgbHotkey, binding.modifiers, binding.vk,
+                                          SMTO_ABORTIFHUNG, 300, &registered)) {
+        emitLine("error:The Windows hotkey service is unavailable.");
+      } else if (!registered) {
+        emitLine("error:Windows could not register this hotkey. Try a different shortcut.");
+      } else {
+        emitLine("rgb-hotkey-ready");
+      }
+      return;
+    }
     if (line == "foreground-app") {
       emitLine("foreground-app:" + foreground::toJson(foreground::getForegroundApp()));
       return;
@@ -1646,7 +1714,10 @@ int main() {
   ipcOutput = &output;
   DWORD schedulingTask = 0;
   HANDLE scheduling = AvSetMmThreadCharacteristicsW(L"Playback", &schedulingTask);
-  HANDLE rawWorker = CreateThread(nullptr, 0, rawThread, nullptr, 0, nullptr);
+  HANDLE rawReady = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+  HANDLE rawWorker = rawReady ? CreateThread(nullptr, 0, rawThread, rawReady, 0, nullptr) : nullptr;
+  if (rawWorker)
+    WaitForSingleObject(rawReady, 500);
   HANDLE timer = CreateWaitableTimerExW(
       nullptr, nullptr, 0x00000002, TIMER_MODIFY_STATE | SYNCHRONIZE);
   if (!timer) {
@@ -1712,10 +1783,12 @@ int main() {
   if (timer) {
     CloseHandle(timer);
   }
-  output.stop();
   if (rawWorker) {
     PostThreadMessageW(GetThreadId(rawWorker), WM_QUIT, 0, 0);
     WaitForSingleObject(rawWorker, 1000);
     CloseHandle(rawWorker);
   }
+  if (rawReady)
+    CloseHandle(rawReady);
+  output.stop();
 }

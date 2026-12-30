@@ -14,6 +14,11 @@ child.spawn=function(file,...args){
  const command=line=>{
   if(line==='gamepad-status'){emit('gamepad-state:'+JSON.stringify(status()));return}
   if(line==='device-identity'){emit('device-identity:0066006900780074007500720065');return}
+  if(line.startsWith('rgb-hotkey:')){
+   const binding=line.slice(11);
+   if(binding==='Ctrl+Alt+F12'){emit('error:Windows could not register this hotkey. Try a different shortcut.');return}
+   saved.rgbHotkey=binding;persist();emit('rgb-hotkey-ready');return
+  }
   if(line==='custom-start'){saved.customStarts=(saved.customStarts??0)+1;persist();emit('custom-ready');return}
   if(line.startsWith('rhythm:')){emit('rhythm-ready');return}
   const commands={'gamepad-start':'gamepad-ready','gamepad-stop':'gamepad-stopped','gamepad-pause':'gamepad-paused','gamepad-resume':'gamepad-resumed','rhythm-pause':'rhythm-paused','rhythm-resume':'rhythm-resumed','custom-stop':'custom-stopped','rhythm-stop':'rhythm-stopped','close':'closed'};
@@ -32,7 +37,10 @@ child.spawn=function(file,...args){
   if(/^[a-f0-9]{128}$/.test(line)){
    const b=Buffer.from(line,'hex'),data=[];
    if(b[1]===0x82)data.push(17,0,0,0,0,3);
-   if(b[1]===0x90)data.push(saved.slot);
+   if(b[1]===0x90){
+    const physicalSlot=path.join(dir,'fixture-profile-slot.json');
+    data.push(fs.existsSync(physicalSlot)?JSON.parse(fs.readFileSync(physicalSlot,'utf8')):saved.slot);
+   }
    if(b[1]===0x10){saved.slot=b[7];persist()}
    const settingCommands={0x93:[0x13,5,[0,200,1]],0x99:[0x19,8,[1,0,20,0,10,1]],0x96:[0x16,8,[0,5,0,10,1,1]]};
    if(settingCommands[b[1]]){const [command,bytes,fallback]=settingCommands[b[1]];for(let i=7;i<7+b[6];i+=2){const pos=b.readUInt16BE(i);data.push(pos>>8,pos&255,...(saved.settings?.[`${saved.slot}:${command}:${pos}`]??fallback))}}

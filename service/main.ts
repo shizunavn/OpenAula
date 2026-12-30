@@ -119,6 +119,7 @@ bridge = new NativeBridge(ctx, __dirname, {
   },
   onGamepadStatusChanged: () => hallController.scheduleHallSync(),
   onCustomTick: () => rgbController.onCustomTick(),
+  onRgbHotkey: () => void rgbController.toggleFromHotkey(),
   onCustomFrame: payload => rgbController.onCustomFrame(payload),
   onRhythmFrame: payload => rgbController.onNativeFrame(payload),
   onRgbKey: (keyId, pressed) => rgbController.onRgbKey(keyId, pressed),
@@ -164,10 +165,16 @@ const { server } = createServiceServer({
 
 let timer: ReturnType<typeof setTimeout>;
 let lastForegroundPollAt = 0;
+let lastRgbProfilePollAt = 0;
+let startupHotkeyPending = Boolean(ctx.rgbToggleHotkey);
 let startupRgbPending = !ctx.tachyon && (ctx.mode === 'custom' || ctx.mode === 'rhythm');
 
 async function loop() {
   const now = performance.now();
+  if (startupHotkeyPending && !ctx.closing) {
+    startupHotkeyPending = false;
+    await exclusive(rgbController.restoreRgbHotkey);
+  }
   if (startupRgbPending && !ctx.tachyon && !ctx.closing && now >= ctx.reconnectAt) {
     if (ctx.mode === 'custom' || ctx.mode === 'rhythm') {
       ctx.reconnectAt = now + 1000;
@@ -211,6 +218,10 @@ async function loop() {
       // Ignore transient foreground poll contention
     }
   }
+  if (now - lastRgbProfilePollAt >= 750) {
+    lastRgbProfilePollAt = now;
+    await rgbController.pollProfileLinks();
+  }
   if (now - ctx.windowStart >= 1000) {
     ctx.fps = (ctx.windowFrames * 1000) / (now - ctx.windowStart);
     ctx.renderFps = (ctx.windowRendered * 1000) / (now - ctx.windowStart);
@@ -253,6 +264,11 @@ async function shutdown(exitCode = 0) {
   }
   for (const client of ctx.profileEventClients) {
     client.end();
+  }
+  try {
+    ctx.profilesSave.flush();
+  } catch (error) {
+    log('Profiles save failed: ' + String(error));
   }
   await exclusive(() => bridge.close()).catch(() => {});
   bridge.end();

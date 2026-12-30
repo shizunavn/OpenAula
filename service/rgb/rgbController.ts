@@ -3,10 +3,18 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { performance } from 'node:perf_hooks';
 import { rgbHallKeys } from '../../src/keyboard/customRgb';
 import { detectHeroDeviceModelFromUuid, heroDeviceModel } from '../../src/keyboard/devices';
-import { getBoard } from '../../src/keyboard/registry';
+import { getBoard, isBoardModelId } from '../../src/keyboard/registry';
 import { HERO68_KEY_IDS } from '../../src/keyboard/hero68Layout';
 import { HERO84_COLOR_SOURCES } from '../../src/keyboard/hero84Layout';
 import { buildReport } from '../../src/protocol/hero68/codec';
+import { readActiveProfile } from '../../src/protocol/hero68/commands';
+import type { RgbProfile } from '../../src/protocol/hero68/rgb';
+import {
+  isRgbProfileSlot,
+  isRgbToggleHotkey,
+  RGB_PROFILE_SLOTS,
+  type RgbProfileLinksStatus,
+} from '../../src/protocol/hero68/rgbProfileLinks';
 import type {
   NativeBridge,
   NativeCustomFramePayload,
@@ -16,6 +24,7 @@ import type { ServiceContext } from '../context';
 import type { NativeFrameTotals } from '../frameTelemetry';
 import { latestSse } from '../latestSse';
 import { nativeRhythmCommand, validateRhythm } from '../rhythm';
+import { linkedRgbProfile } from './profileLinks';
 import { normalizeProfile } from './profileNormalizer';
 
 export type RhythmRequestInput = {
@@ -148,6 +157,10 @@ export function createRgbController({
       } catch {}
     }
     const resolvedModel = detected === 'hero68' && isXs ? 'hero68Xs' : detected;
+    const previousProfile = ctx.profile;
+    const previousSlot = ctx.activeRgbSlot;
+    const previousModel = ctx.deviceModel;
+    ctx.activeRgbSlot = null;
     ctx.deviceModel = resolvedModel;
     ctx.frameEncoder.setModel(detected);
     await bridge.syncModel();
@@ -155,10 +168,16 @@ export function createRgbController({
     ctx.lastError = null;
     ctx.hallSamples.clear();
     ctx.frameEncoder.reset();
+    if (bindings()?.enabled) await refreshActiveRgbSlot().catch(() => {});
+    ctx.profile = linkedRgbProfile(bindings(), ctx.activeRgbSlot, ctx.globalCustomProfile);
     ctx.engine = ctx.playback.start(ctx.profile, ctx.deviceModel ?? undefined);
     ctx.outputHeld.clear();
     ctx.pendingInputs.length = 0;
     ctx.lastFrameAt = 0;
+    if (ctx.mode === 'custom' && (previousProfile !== ctx.profile ||
+        (bindings()?.enabled && (previousSlot !== ctx.activeRgbSlot || previousModel !== resolvedModel)))) {
+      publishLinkedSession();
+    }
     if (ctx.tachyon) {
       try {
         await ctx.tachyonLighting.disable(lightingTransport);
@@ -224,15 +243,14 @@ export function createRgbController({
    * the quantized 64-byte HID packets to the native bridge scheduler.
    */
   async function tick() {
-    if (ctx.mode !== 'custom' || !ctx.profile || !ctx.engine || ctx.closing) {
-      return;
-    }
+    if (ctx.mode !== 'custom' || ctx.closing) return;
     if (!ctx.connected) {
       if (performance.now() < ctx.reconnectAt) {
         return;
       }
       await connect();
     }
+    if (!ctx.profile || !ctx.engine) return;
     const started = performance.now();
     ctx.playback.advance();
     if (needsAnalogHall()) {
@@ -648,104 +666,120 @@ export function createRgbController({
    * custom presets guarded by `sessionId` and optimistic `expectedRevision`
    * checks (returning HTTP 409 on concurrent editor conflicts).
    */
-  async function handleRgbModeRequest(url: string, input: RgbModeRequestInput) {
+  function handleRgbModeRequest(url: string, input: RgbModeRequestInput) {
+    return exclusive(() => runRgbModeRequest(url, input));
+  }
+
+  async function runRgbModeRequest(url: string, input: RgbModeRequestInput) {
     const bridge = getBridge();
-    await exclusive(async () => {
-      if (url === '/stop' || (url === '/mode' && input.mode === 'onboard')) {
-        await stop({ persist: true });
-        return;
-      }
-      if (ctx.tachyon) {
-        throw Error('Turn off Tachyon Mode before starting RGB effects.');
-      }
-      if (url === '/mode' && input.mode !== 'custom') {
-        throw Error('Expected onboard or custom mode');
-      }
-      if (url === '/preset' && input.sessionId !== ctx.sessionId) {
-        throw Error('Stale RGB editor session; preset was not applied');
-      }
-      if (url === '/preset' && ctx.mode !== 'custom') {
-        throw Error('Custom RGB is not running');
-      }
-      if (url === '/preset' && input.expectedRevision !== undefined) {
-        if (
-          typeof input.expectedRevision !== 'number' ||
-          !Number.isInteger(input.expectedRevision) ||
-          input.expectedRevision < 0
-        ) {
-          throw Error('Invalid custom revision');
-        }
-        if (input.expectedRevision !== ctx.customRevision) {
-          throw Object.assign(
-            Error('Custom configuration changed in another editor. Your draft was preserved.'),
-            { status: 409 },
-          );
-        }
-      }
+    if (url === '/stop' || (url === '/mode' && input.mode === 'onboard')) {
+      await stop({ persist: true });
+      return;
+    }
+    if (ctx.tachyon) {
+      throw Error('Turn off Tachyon Mode before starting RGB effects.');
+    }
+    if (url === '/mode' && input.mode !== 'custom') {
+      throw Error('Expected onboard or custom mode');
+    }
+    if (url !== '/preset' && isBoardModelId(input.linkModel) && ctx.rgbProfileBindings[input.linkModel]?.enabled) {
+      if (!ctx.connected || ctx.deviceModel !== input.linkModel) await connect();
+      if (ctx.deviceModel !== input.linkModel) throw Error('The connected keyboard does not match the selected model.');
+      await syncLinkedProfile();
+    }
+    const assigned = bindings();
+    if (assigned?.enabled &&
+        (url === '/preset' || input.profile !== undefined) &&
+        (ctx.activeRgbSlot === null || input.slot !== ctx.activeRgbSlot || input.linkModel !== ctx.deviceModel)) {
+      throw Object.assign(Error('Select the active keyboard profile before editing its lighting.'), {
+        status: 409,
+      });
+    }
+    if (url === '/preset' && input.sessionId !== ctx.sessionId) {
+      throw Error('Stale RGB editor session; preset was not applied');
+    }
+    if (url === '/preset' && input.profile === undefined) throw Error('Expected RGB profile');
+    if (url === '/preset' && ctx.mode !== 'custom') {
+      throw Error('Custom RGB is not running');
+    }
+    if (url === '/preset' && input.expectedRevision !== undefined) {
       if (
-        url === '/preset' ||
-        (url === '/start' && Object.keys(input).length) ||
-        (url === '/mode' && input.profile)
+        typeof input.expectedRevision !== 'number' ||
+        !Number.isInteger(input.expectedRevision) ||
+        input.expectedRevision < 0
       ) {
-        ctx.profile = normalizeProfile(
-          url === '/mode' || url === '/preset' ? input.profile : input,
+        throw Error('Invalid custom revision');
+      }
+      if (input.expectedRevision !== ctx.customRevision) {
+        throw Object.assign(
+          Error('Custom configuration changed in another editor. Your draft was preserved.'),
+          { status: 409 },
         );
-        ctx.customRevision++;
-        if (ctx.engine) {
-          ctx.engine.configure(ctx.profile);
-        } else {
-          ctx.engine = ctx.playback.start(ctx.profile, ctx.deviceModel ?? undefined);
-        }
-        if (url === '/preset') {
-          ctx.presetSave.schedule();
-        } else {
-          ctx.persist();
-        }
       }
-      if (url === '/start' || url === '/mode') {
-        if (ctx.mode === 'rhythm') {
-          await bridge.stopRhythm();
-        }
-        if (!ctx.profile) {
-          throw Error('Send a preset first');
-        }
-        if (ctx.mode !== 'custom') {
-          ctx.engine = ctx.playback.start(ctx.profile, ctx.deviceModel ?? undefined);
-          ctx.outputHeld.clear();
-          ctx.pendingInputs.length = 0;
-        }
-        ctx.mode = 'custom';
-        ctx.savedMode = 'custom';
-        ctx.customFrames.clear();
-        ctx.reusedFrames = 0;
-        ctx.windowRendered = 0;
-        ctx.renderFps = 0;
-        await bridge.startCustom();
-        ctx.frameEncoder.reset();
-        ctx.sessionId = randomUUID();
-        ctx.frameSequence = 0;
-        publishFrame({
-          enabled: true,
-          connected: ctx.connected,
-          sessionId: ctx.sessionId,
-          sequence: 0,
-        });
-        ctx.reconnectAt = 0;
-        ctx.frames = 0;
-        ctx.packets = 0;
-        ctx.hallSnapshots = 0;
-        ctx.timeouts = 0;
-        ctx.maxGapMs = 0;
-        ctx.gapsOver100 = 0;
-        ctx.lastLongGapAt = null;
-        ctx.frameGaps.length = 0;
-        ctx.eventLoopDelay.reset();
-        ctx.lastFrameAt = 0;
-        ctx.persist();
-        ctx.log('Custom RGB started');
+    }
+    const startsPlayback = url === '/start' || url === '/mode';
+    const source = url === '/start' && Object.keys(input).length
+      ? input
+      : input.profile;
+    const nextProfile = source === undefined ? undefined : normalizeProfile(source);
+    if (startsPlayback) {
+      if (!nextProfile && !ctx.profile) throw Error('Send a preset first');
+      if (ctx.mode === 'rhythm') await bridge.stopRhythm();
+      await bridge.startCustom();
+    }
+    if (nextProfile) {
+      ctx.profile = nextProfile;
+      if (assigned?.enabled && ctx.activeRgbSlot !== null) {
+        assigned.profiles[ctx.activeRgbSlot] = nextProfile;
+        ctx.profilesSave.schedule();
+      } else {
+        ctx.globalCustomProfile = nextProfile;
       }
-      await syncHall();
-    });
+      ctx.customRevision++;
+      if (ctx.engine) {
+        ctx.engine.configure(nextProfile);
+      } else {
+        ctx.engine = ctx.playback.start(nextProfile, ctx.deviceModel ?? undefined);
+      }
+      if (!startsPlayback) ctx.presetSave.schedule();
+    }
+    if (startsPlayback) {
+      if (ctx.mode !== 'custom') {
+        ctx.engine = ctx.playback.start(ctx.profile, ctx.deviceModel ?? undefined);
+        ctx.outputHeld.clear();
+        ctx.pendingInputs.length = 0;
+      }
+      ctx.globalCustomProfile ??= ctx.profile;
+      ctx.mode = 'custom';
+      ctx.savedMode = 'custom';
+      ctx.customFrames.clear();
+      ctx.reusedFrames = 0;
+      ctx.windowRendered = 0;
+      ctx.renderFps = 0;
+      ctx.frameEncoder.reset();
+      ctx.sessionId = randomUUID();
+      ctx.frameSequence = 0;
+      publishFrame({
+        enabled: true,
+        connected: ctx.connected,
+        sessionId: ctx.sessionId,
+        sequence: 0,
+      });
+      ctx.reconnectAt = 0;
+      ctx.frames = 0;
+      ctx.packets = 0;
+      ctx.hallSnapshots = 0;
+      ctx.timeouts = 0;
+      ctx.maxGapMs = 0;
+      ctx.gapsOver100 = 0;
+      ctx.lastLongGapAt = null;
+      ctx.frameGaps.length = 0;
+      ctx.eventLoopDelay.reset();
+      ctx.lastFrameAt = 0;
+      ctx.persist();
+      ctx.log('Custom RGB started');
+    }
+    await syncHall();
   }
 
   function subscribeFrames(req: IncomingMessage, res: ServerResponse) {
@@ -773,6 +807,172 @@ export function createRgbController({
     });
   }
 
+  function bindings() {
+    return ctx.deviceModel ? ctx.rgbProfileBindings[ctx.deviceModel] : undefined;
+  }
+
+  function profileLinksStatus(): RgbProfileLinksStatus {
+    return {
+      model: ctx.deviceModel,
+      models: Object.fromEntries(
+        Object.entries(ctx.rgbProfileBindings).map(([model, entry]) => [
+          model, { enabled: entry.enabled, savedSlots: RGB_PROFILE_SLOTS.filter(slot => entry.profiles[slot]) }
+        ]),
+      ),
+      activeSlot: ctx.connected ? ctx.activeRgbSlot : null,
+      hotkey: ctx.rgbToggleHotkey,
+      hotkeyError: ctx.rgbHotkeyError,
+    };
+  }
+
+  async function refreshActiveRgbSlot() {
+    ctx.activeRgbSlot = null;
+    const { data } = await getBridge().request(readActiveProfile());
+    if (!isRgbProfileSlot(data[0])) throw Error('Keyboard did not report an onboard profile.');
+    ctx.activeRgbSlot = data[0];
+  }
+
+  async function selectLinkedProfile(force = false) {
+    const next = linkedRgbProfile(bindings(), ctx.activeRgbSlot, ctx.globalCustomProfile);
+    if (ctx.profile === next && !force) return;
+    ctx.profile = next;
+    if (ctx.mode !== 'custom') return;
+    ctx.engine = ctx.playback.start(next, ctx.deviceModel ?? undefined);
+    ctx.outputHeld.clear();
+    ctx.pendingInputs.length = 0;
+    ctx.customFrames.clear();
+    ctx.frameEncoder.reset();
+    publishLinkedSession();
+    await syncHall();
+  }
+
+  function publishLinkedSession() {
+    ctx.customRevision++;
+    ctx.sessionId = randomUUID();
+    ctx.frameSequence = 0;
+    publishFrame({
+      enabled: true,
+      connected: ctx.connected,
+      mode: 'custom',
+      sessionId: ctx.sessionId,
+      sequence: 0,
+    });
+  }
+
+  async function syncLinkedProfile() {
+    if (!ctx.connected || !bindings()?.enabled) return;
+    const previous = ctx.activeRgbSlot;
+    await refreshActiveRgbSlot();
+    if (previous !== ctx.activeRgbSlot) await selectLinkedProfile(true);
+  }
+
+  function pollProfileLinks() {
+    if (!ctx.connected || !bindings()?.enabled || ctx.tachyon || ctx.configurationBusy ||
+        ctx.updating || ctx.closing || ctx.mode === 'rhythm') return;
+    return exclusive(syncLinkedProfile).catch(() => {
+      // On the next poll a fresh readback is required before using a slot again.
+      ctx.activeRgbSlot = null;
+    });
+  }
+
+  function configureProfileLinks(input: Record<string, unknown>) {
+    return exclusive(async () => {
+      if (input.hotkey !== undefined) {
+        if (input.hotkey !== null && !isRgbToggleHotkey(input.hotkey)) {
+          throw Error('Choose a supported key with Ctrl, Alt, Shift or Win.');
+        }
+        const previousHotkey = ctx.rgbToggleHotkey;
+        await getBridge().configureRgbHotkey(input.hotkey);
+        ctx.rgbToggleHotkey = input.hotkey;
+        try {
+          ctx.persistProfiles();
+        } catch (error) {
+          ctx.rgbToggleHotkey = previousHotkey;
+          await getBridge().configureRgbHotkey(previousHotkey).catch(reason => {
+            ctx.rgbHotkeyError = reason instanceof Error ? reason.message : String(reason);
+          });
+          throw error;
+        }
+        ctx.rgbHotkeyError = null;
+        return;
+      }
+
+      const { model, enabled, slot } = input;
+      if (!isBoardModelId(model) || getBoard(model).protocol !== 'bytetech') {
+        throw Error('Profile-linked Custom RGB requires a HERO keyboard.');
+      }
+      const existing = ctx.rgbProfileBindings[model];
+      const next = {
+        enabled: existing?.enabled ?? false,
+        profiles: { ...existing?.profiles },
+      };
+      if (typeof enabled === 'boolean') {
+        next.enabled = enabled;
+      } else if (isRgbProfileSlot(slot)) {
+        if (!next.enabled) throw Error('Enable profile-linked Custom RGB first.');
+        next.profiles[slot] = normalizeProfile(input.profile);
+      } else {
+        throw Error('Invalid RGB profile setting.');
+      }
+
+      const activeModel = ctx.connected && ctx.deviceModel === model;
+      const previousSlot = ctx.activeRgbSlot;
+      ctx.rgbProfileBindings[model] = next;
+      try {
+        ctx.persistProfiles();
+      } catch (error) {
+        if (existing) ctx.rgbProfileBindings[model] = existing;
+        else delete ctx.rgbProfileBindings[model];
+        throw error;
+      }
+      if (activeModel && next.enabled) await refreshActiveRgbSlot().catch(() => {});
+      if (activeModel && next.enabled && ctx.activeRgbSlot !== null && previousSlot !== ctx.activeRgbSlot) {
+        await selectLinkedProfile(true);
+        return;
+      }
+      if (activeModel && (!next.enabled || ctx.activeRgbSlot !== null) &&
+          (typeof enabled === 'boolean' || slot === ctx.activeRgbSlot)) {
+        if (!next.enabled) ctx.activeRgbSlot = null;
+        await selectLinkedProfile(true);
+      }
+    });
+  }
+
+  async function restoreRgbHotkey() {
+    if (!ctx.rgbToggleHotkey) return;
+    try {
+      await getBridge().configureRgbHotkey(ctx.rgbToggleHotkey);
+    } catch (error) {
+      ctx.rgbHotkeyError = error instanceof Error ? error.message : String(error);
+    }
+  }
+
+  let toggleInFlight = false;
+  async function toggleFromHotkey() {
+    if (toggleInFlight || !ctx.rgbToggleHotkey) return;
+    toggleInFlight = true;
+    try {
+      await exclusive(async () => {
+        if (ctx.closing || ctx.updating || ctx.configurationBusy || ctx.tachyon || ctx.mode === 'rhythm') return;
+        if (ctx.mode === 'custom') {
+          if (ctx.deviceModel && getBoard(ctx.deviceModel).protocol === 'bytetech') {
+            await runRgbModeRequest('/stop', {});
+          }
+          return;
+        }
+        if (!ctx.connected) await connect();
+        if (!ctx.deviceModel || getBoard(ctx.deviceModel).protocol !== 'bytetech') return;
+        await syncLinkedProfile();
+        await selectLinkedProfile();
+        if (ctx.profile) await runRgbModeRequest('/start', {});
+      });
+    } catch (error) {
+      ctx.lastError = error instanceof Error ? error.message : String(error);
+    } finally {
+      toggleInFlight = false;
+    }
+  }
+
   return {
     publishFrame,
     recordFrameGap,
@@ -784,6 +984,11 @@ export function createRgbController({
     onNativeFrame,
     onRgbKey,
     setTachyon,
+    profileLinksStatus,
+    configureProfileLinks,
+    pollProfileLinks,
+    restoreRgbHotkey,
+    toggleFromHotkey,
     handleRhythmRequest,
     handleRgbModeRequest,
     subscribeFrames,

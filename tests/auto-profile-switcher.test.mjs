@@ -555,3 +555,24 @@ test('WIN68 MAX overflow profile with an unsupported switch is rejected before w
   await assert.rejects(new ZeroWearHardwareExecutor().commitXsydSlot3Overflow(profile,{deviceModel:'win68HeMax',async sendReport(packet){sent.push(packet)}}),/unsupported switch/)
   assert.equal(sent.length,0)
 })
+
+test('custom debounce supports immediate switching and retains the minimum dwell', async () => {
+  let now = 100;
+  const rule = exe => ({ matchType: 'AllMatches', filters: [{ kind: 'processName', value: exe }] });
+  const one = makeProfile('one', 'One', [rule('one.exe')]);
+  const two = makeProfile('two', 'Two', [rule('two.exe')]);
+  const app = exe => ({ exe, pid: 1, path: exe, title: '' });
+  const applied = [];
+  const switcher = new AutoProfileSwitcher(async profile => {
+    applied.push(profile.metadata.uid);
+    return { mode: 'slot-switch', packetsSent: 1 };
+  }, undefined, () => now);
+  switcher.updateConfiguration({ profiles: [one, two], debounceMs: 0 });
+  assert.equal(switcher.getTelemetry().debounceMs, 0);
+  assert.equal(await switcher.onForegroundPoll(app('one.exe')), true);
+  now += 2999;
+  assert.equal(await switcher.onForegroundPoll(app('two.exe')), false);
+  now++;
+  assert.equal(await switcher.onForegroundPoll(app('two.exe')), true);
+  assert.deepEqual(applied, ['one', 'two']);
+});

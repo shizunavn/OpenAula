@@ -1,4 +1,5 @@
 import type { RgbProfile } from './hero68/rgb';
+import type { RgbProfileLinksStatus, RgbProfileSlot } from './hero68/rgbProfileLinks';
 import { decodeReport } from './hero68/codec';
 import { fetchLocalService, LocalServicePermissionError } from './localServiceAccess';
 import type { RhythmConfiguration } from '../keyboard/rhythm';
@@ -6,6 +7,7 @@ import { serviceHealth } from './serviceHealth';
 import type { HeroDeviceModelId } from '../keyboard/registry/types';
 export type RgbServiceStatus = {
   supportsWin60Se?: boolean;
+  rgbProfileLinks?: RgbProfileLinksStatus;
   deviceModel?: HeroDeviceModelId;
   supportsFullUpdate?: boolean;
   coreVersion?: string;
@@ -152,7 +154,15 @@ async function request(path: string, value?: unknown): Promise<RgbServiceStatus>
   }
   return result;
 }
+type RgbEditTarget = { linkModel: HeroDeviceModelId; slot: RgbProfileSlot };
+
 export const rgbService = {
+  configureProfileLinks: (
+    settings:
+      | { model: HeroDeviceModelId; enabled: boolean }
+      | { model: HeroDeviceModelId; slot: RgbProfileSlot; profile: RgbProfile }
+      | { hotkey: string | null }
+  ) => request('/rgb/profile-links', settings),
   tachyon: (enabled: boolean) =>
     request('/tachyon', {
       enabled
@@ -176,10 +186,16 @@ export const rgbService = {
   },
   status: () => request('/status'),
   start: (profile: RgbProfile) => request('/start', profile),
-  update: (profile: RgbProfile, sessionId: string, expectedRevision?: number) =>
+  update: (
+    profile: RgbProfile,
+    sessionId: string,
+    expectedRevision?: number,
+    target?: RgbEditTarget
+  ) =>
     request('/preset', {
       profile,
       sessionId,
+      ...target,
       ...(expectedRevision !== undefined
         ? {
             expectedRevision
@@ -187,9 +203,10 @@ export const rgbService = {
         : {})
     }),
   stop: () => request('/stop', {}),
-  mode: (mode: 'onboard' | 'custom', profile?: RgbProfile) =>
+  mode: (mode: 'onboard' | 'custom', profile?: RgbProfile, target?: RgbEditTarget) =>
     request('/mode', {
       mode,
+      ...target,
       ...(profile
         ? {
             profile

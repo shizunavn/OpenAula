@@ -134,6 +134,7 @@ export function createServiceServer({
       supportsGamepad: true,
       gamepad: gamepadController.gamepadStatus(),
       autoProfile: ctx.autoProfileSwitcher.getTelemetry(),
+      rgbProfileLinks: rgbController.profileLinksStatus(),
       sharedHall: true,
       supportsWin60Se: true,
       cpuPercent: ctx.cpuPercent,
@@ -406,6 +407,8 @@ export function createServiceServer({
         '/gamepad/stop',
         '/gamepad/toggle',
         '/profiles/sync',
+        '/profiles/debounce',
+        '/rgb/profile-links',
         '/tachyon',
         '/start',
         '/stop',
@@ -464,6 +467,24 @@ export function createServiceServer({
       }
       if (req.url === '/hp/stop') {
         json(200, await hp.stop());
+        return;
+      }
+
+      if (req.url === '/profiles/debounce') {
+        if (typeof input.debounceMs !== 'number' || !Number.isFinite(input.debounceMs)) {
+          throw Error('Invalid debounce delay');
+        }
+        const profiles = ctx.autoProfileSwitcher.getProfiles();
+        const previous = ctx.autoProfileSwitcher.getTelemetry().debounceMs;
+        ctx.autoProfileSwitcher.updateConfiguration({ profiles, debounceMs: input.debounceMs });
+        try {
+          ctx.persistProfiles();
+        } catch (error) {
+          ctx.autoProfileSwitcher.updateConfiguration({ profiles, debounceMs: previous });
+          throw error;
+        }
+        ctx.publishProfileEvent('profiles-synced');
+        json(200, { autoProfile: ctx.autoProfileSwitcher.getTelemetry() });
         return;
       }
 
@@ -556,6 +577,12 @@ export function createServiceServer({
       if (req.url === '/device/request' || req.url === '/device/batch') {
         const responsePayload = await handleDeviceRequests(req.url, input);
         json(200, responsePayload);
+        return;
+      }
+
+      if (req.url === '/rgb/profile-links') {
+        await rgbController.configureProfileLinks(input);
+        json(200, status());
         return;
       }
 

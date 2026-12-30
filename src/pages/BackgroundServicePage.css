@@ -312,3 +312,27 @@
     transition: none;
   }
 }
+
+.bs-debounce {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.bs-debounce input {
+  flex: 1 1 140px;
+  max-width: 250px;
+}
+
+.bs-debounce output {
+  min-width: 60px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bs-debounce-help {
+  margin: 0;
+  font-size: 12px;
+  color: var(--woot-text-subtle);
+}

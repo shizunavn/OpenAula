@@ -91,6 +91,74 @@ test('Custom service revisions, persistence and unchanged onboard restoration us
   assert.equal(status.maxGapMs,150,'a fresh Rhythm counter must preserve its first coalesced long gap')
   const stop=await post('/mode',{mode:'onboard'});assert.equal(stop.code,200);assert.equal(stop.value.mode,'onboard')
   assert.equal(stop.value.customConfiguration.custom.base.brightness,8)
+ })
+ await t.test('debounce can be set independently of app rules and is stored for restart',async()=>{
+  let result=await post('/profiles/debounce',{debounceMs:200});assert.equal(result.code,200)
+  assert.equal(result.value.autoProfile.debounceMs,200)
+  result=await post('/profiles/sync',{notifyOnSwitch:false});assert.equal(result.value.autoProfile.debounceMs,200)
+  assert.equal((await post('/profiles/debounce',{debounceMs:'0'})).code,400)
+ })
+ await t.test('physical slot readback selects saved RGB, preserves fallback and isolates stale editors',async()=>{
+  const configure=input=>post('/rgb/profile-links',input)
+  const model='hero68',slot0=structuredClone(profile),slot1=structuredClone(profile)
+  slot0.custom.base.brightness=6;slot1.custom.base.brightness=16
+  assert.equal((await configure({model,enabled:true})).code,200)
+  for(const [slot,entry] of [slot0,slot1].entries()){
+   const saved=await configure({model,slot,profile:entry});assert.equal(saved.code,200,saved.value.error);
+  }
+  assert.equal((await configure({model,slot:3,profile})).code,400)
+  const start=await post('/mode',{mode:'custom',linkModel:model,slot:0,profile:slot0})
+  assert.equal(start.code,200,start.value.error);assert.equal(start.value.rgbProfileLinks.activeSlot,0)
+  const changeSlot=async slot=>{
+   await writeFile(path.join(state,'fixture-profile-slot.json'),JSON.stringify(slot))
+   for(let i=0;i<45;i++){const status=await readStatus();if(status.rgbProfileLinks.activeSlot===slot)return status;await wait(40)}
+   assert.fail('physical slot did not update')
+  }
+  const switched=await changeSlot(1)
+  assert.equal(switched.customConfiguration.custom.base.brightness,16)
+  assert.notEqual(switched.sessionId,start.value.sessionId)
+  const stale=await post('/preset',{profile:slot0,linkModel:model,slot:0,sessionId:start.value.sessionId,expectedRevision:start.value.customRevision})
+  assert.equal(stale.code,409)
+  assert.equal((await changeSlot(2)).customConfiguration.custom.base.brightness,8)
+  assert.equal((await changeSlot(1)).customConfiguration.custom.base.brightness,16)
+ })
+ await t.test('native hotkey events toggle modes and a rejected registration retains the previous shortcut',async()=>{
+  const configure=hotkey=>post('/rgb/profile-links',{hotkey})
+  assert.equal((await configure('L')).code,400)
+  assert.equal((await configure('Ctrl+Alt+L')).code,200)
+  assert.equal((await configure('Ctrl+Alt+F12')).code,400)
+  assert.equal((await readStatus()).rgbProfileLinks.hotkey,'Ctrl+Alt+L')
+  for(const mode of ['onboard','custom']){
+   await writeFile(path.join(state,'fixture-events.json'),JSON.stringify(['rgb-hotkey!']))
+   let status
+   for(let i=0;i<40;i++){status=await readStatus();if(status.mode===mode)break;await wait(40)}
+   assert.equal(status.mode,mode)
+   if(mode==='custom')assert.equal(status.customConfiguration.custom.base.brightness,16)
+  }
+  const saved=JSON.parse(await readFile(path.join(state,'profiles.json'),'utf8'))
+  assert.equal(saved.debounceMs,200)
+  assert.equal(saved.rgbProfileBindings.hero68.profiles[1].custom.base.brightness,16)
+  assert.equal(saved.rgbToggleHotkey,'Ctrl+Alt+L')
+  const shutdown=await post('/shutdown');assert.equal(shutdown.code,200);await new Promise(r=>service.once('exit',r))
+ })
+ await t.test('restart reloads the assigned profiles and registers the saved shortcut',async()=>{
+  const fixture=path.join(state,'fixture-hid.json')
+  const firmware=JSON.parse(await readFile(fixture,'utf8'));firmware.rgbHotkey=''
+  await writeFile(fixture,JSON.stringify(firmware))
+  service=spawn(process.execPath,['--require',path.resolve('tests/fixtures/gamepad-service-bridge.cjs'),path.join(dir,'service.cjs'),'--state-dir',state,'--port','16915'],{windowsHide:true})
+  service.stdout.on('data',d=>output+=d);service.stderr.on('data',d=>output+=d)
+  let status
+  for(let i=0;i<60;i++){
+   if(service.exitCode!==null)throw Error(output)
+   try{
+    status=await readStatus()
+    if(JSON.parse(await readFile(fixture,'utf8')).rgbHotkey==='Ctrl+Alt+L')break
+   }catch{}
+   await wait(50)
+  }
+  assert.equal(status.autoProfile.debounceMs,200)
+  assert.deepEqual(status.rgbProfileLinks.models.hero68,{enabled:true,savedSlots:[0,1]})
+  assert.equal(JSON.parse(await readFile(fixture,'utf8')).rgbHotkey,'Ctrl+Alt+L')
   const shutdown=await post('/shutdown');assert.equal(shutdown.code,200);await new Promise(r=>service.once('exit',r))
  })
 })

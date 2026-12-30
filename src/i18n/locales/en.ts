@@ -1,5 +1,29 @@
 // English baseline dictionary for Profile UI & Auto-Profile strings
 export const EN_PROFILES_AND_SERVICE: Readonly<Record<string, string>> = {
+  'Debounce delay': 'Debounce delay',
+  'The service still waits at least 3 seconds between switches.':
+    'The service still waits at least 3 seconds between switches.',
+  'Update the Windows background service to change the debounce delay.':
+    'Update the Windows background service to change the debounce delay.',
+  'Could not save debounce delay.': 'Could not save debounce delay.',
+  'Profile & Hotkey': 'Profile & Hotkey',
+  'Follow keyboard profile': 'Follow keyboard profile',
+  'Active keyboard profile': 'Active keyboard profile',
+  'Save Custom RGB to profile': 'Save Custom RGB to profile',
+  'Toggle Custom / Onboard hotkey': 'Toggle Custom / Onboard hotkey',
+  'Press shortcut…': 'Press shortcut…',
+  'Click to set hotkey': 'Click to set hotkey',
+  'Clear hotkey': 'Clear hotkey',
+  'Update the Windows background service to link RGB profiles or use the hotkey.':
+    'Update the Windows background service to link RGB profiles or use the hotkey.',
+  'Choose a supported key with Ctrl, Alt, Shift or Win.':
+    'Choose a supported key with Ctrl, Alt, Shift or Win.',
+  'The Windows hotkey service is unavailable.': 'The Windows hotkey service is unavailable.',
+  'Windows could not register this hotkey. Try a different shortcut.':
+    'Windows could not register this hotkey. Try a different shortcut.',
+  'Could not configure the RGB hotkey.': 'Could not configure the RGB hotkey.',
+  'Select the active keyboard profile before editing its lighting.':
+    'Select the active keyboard profile before editing its lighting.',
   'HERO75 macro transfer confirmed ({count} packets).':
     'HERO75 macro transfer confirmed ({count} packets).',
   'Empty library saved locally. No data sent.': 'Empty library saved locally. No data sent.',

@@ -73,6 +73,7 @@ type Props = {
   onDeleteSavedPreset?: (id: string) => void;
   savedNotice?: string | null;
   slot?: number;
+  profileControls?: React.ReactNode;
   canUndo?: boolean;
   canRedo?: boolean;
   onUndo?: () => void;
@@ -94,6 +95,7 @@ export default function CustomRgbEditor({
   onDeleteSavedPreset,
   savedNotice,
   slot = 1,
+  profileControls,
   canUndo = false,
   canRedo = false,
   onUndo,
@@ -947,6 +949,7 @@ export default function CustomRgbEditor({
                     onApply={onApplySavedPreset}
                     onDelete={onDeleteSavedPreset}
                   />
+                  {profileControls}
                   {active === 'base' && !customBase && (
                     <details className="service-details">
                       <summary>{tr('Advanced')}</summary>

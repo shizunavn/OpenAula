@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { RgbProfile } from '../protocol/hero68/rgb';
+import { isRgbProfileSlot } from '../protocol/hero68/rgbProfileLinks';
+import type { HeroDeviceModelId } from '../keyboard/registry/types';
 import { restoreCustomRgb } from '../keyboard/customRgbModel';
 import { rgbService } from '../protocol/rgbService';
 import {
@@ -31,9 +33,17 @@ export function useCustomRgbPlayback(
   onChange: (value: RgbProfile) => void,
   onSetup: () => void,
   slot = 0,
-  editing = true
+  editing = true,
+  linkModel?: HeroDeviceModelId
 ) {
   const { status, checking, reconnecting } = useRgbServiceState();
+  const target = linkModel && isRgbProfileSlot(slot) ? { linkModel, slot } : undefined;
+  const links = status?.rgbProfileLinks;
+  const canJoin =
+    !linkModel ||
+    !links?.models[linkModel]?.enabled ||
+    (links.model === linkModel && links.activeSlot === slot);
+  const editableStatus = canJoin ? status : null;
   const [state, setState] = useState<CustomSessionState>({
     session: null,
     syncing: false,
@@ -64,9 +74,9 @@ export function useCustomRgbPlayback(
   const applied =
     (xsydLive && !previewOnly) ||
     (!!state.session &&
-      status?.sessionId === state.session &&
-      status.enabled &&
-      status.mode === 'custom' &&
+      editableStatus?.sessionId === state.session &&
+      editableStatus.enabled &&
+      editableStatus.mode === 'custom' &&
       !previewOnly);
   const signature = customSignature(value);
   const previousSignature = useRef(signature);
@@ -102,7 +112,13 @@ export function useCustomRgbPlayback(
           localStorage.setItem(key, JSON.stringify(profile));
         } catch {} /* Keep recovery in memory. */
       },
-      write: (profile, id, revision) => rgbService.update(profile, id, revision),
+      write: (profile, id, revision) =>
+        rgbService.update(
+          profile,
+          id,
+          revision,
+          linkModel && isRgbProfileSlot(slot) ? { linkModel, slot } : undefined
+        ),
       status: publishRgbServiceStatus,
       state: next => {
         if (active) {
@@ -119,25 +135,25 @@ export function useCustomRgbPlayback(
       action.current++;
       session.dispose();
     };
-  }, [slot]);
+  }, [slot, linkModel]);
   useEffect(() => {
     const changed = previousSignature.current !== signature;
     previousSignature.current = signature;
-    if (changed && editing) {
+    if (changed && editing && canJoin) {
       queue.current?.stage(value);
     }
-  }, [signature, slot, editing]);
+  }, [signature, slot, editing, canJoin]);
   useEffect(() => {
     if (busy) {
       return;
     }
     if (editing && !previousEditing.current) {
-      queue.current?.join(status);
+      queue.current?.join(editableStatus);
     } else if (editing || status?.mode !== 'custom') {
-      queue.current?.observe(status);
+      queue.current?.observe(editableStatus);
     }
     previousEditing.current = editing;
-  }, [status, busy, slot, editing]);
+  }, [editableStatus, busy, slot, editing]);
   function demo(enabled: boolean) {
     queue.current?.setSuspended(enabled);
     setPreviewOnly(enabled);
@@ -251,7 +267,7 @@ export function useCustomRgbPlayback(
       }
       // Always call `rgbService.mode('custom', profile)` when the service is running so
       // `preset.json` persists `savedMode: 'custom'` and `profile` across service restarts!
-      const result = await rgbService.mode('custom', profile);
+      const result = await rgbService.mode('custom', profile, target);
       if (token !== action.current) {
         return false;
       }
@@ -327,7 +343,7 @@ export function useCustomRgbPlayback(
     const profile = mergeRunningCustom(current.current, backup);
     callbacks.current(profile);
     setError(null);
-    if (status?.enabled && status.mode === 'custom' && !previewOnly) {
+    if (editableStatus?.enabled && editableStatus.mode === 'custom' && !previewOnly) {
       queue.current?.resolve(profile);
     }
   }

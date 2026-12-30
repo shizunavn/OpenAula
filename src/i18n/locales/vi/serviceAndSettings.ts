@@ -267,5 +267,11 @@ export const VI_SERVICE_AND_SETTINGS: Record<string, string> = {
   'Instant 0.1 mm actuation and 0.15 mm Rapid Trigger tuned for peak competitive play.':
     'Nhận phím tức thì 0.1 mm và Rapid Trigger 0.15 mm tinh chỉnh cho tuyển thủ thi đấu.',
   'Start from standard baseline settings (1.6 mm) and customize every key yourself.':
-    'Bắt đầu từ cấu hình cơ bản (1.6 mm) và tự do tùy biến sâu từng phím bấm.'
+    'Bắt đầu từ cấu hình cơ bản (1.6 mm) và tự do tùy biến sâu từng phím bấm.',
+  'Debounce delay': 'Độ trễ chuyển (debounce)',
+  'The service still waits at least 3 seconds between switches.':
+    'Dịch vụ vẫn chờ ít nhất 3 giây giữa hai lần chuyển.',
+  'Update the Windows background service to change the debounce delay.':
+    'Hãy cập nhật dịch vụ Windows để chỉnh độ trễ chuyển profile.',
+  'Could not save debounce delay.': 'Không lưu được độ trễ chuyển profile.'
 };

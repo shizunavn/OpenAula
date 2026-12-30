@@ -13,6 +13,8 @@ import {
 import type { GamepadStatus, HallKeyMetric, SharedHallSample } from '../src/protocol/gamepadService';
 import { HERO84_KEY_POSITIONS } from '../src/protocol/hero68/keyPositions';
 import type { RgbProfile } from '../src/protocol/hero68/rgb';
+import { isRgbToggleHotkey, type RgbProfileSlot } from '../src/protocol/hero68/rgbProfileLinks';
+import { loadRgbProfileBindings } from './rgb/profileLinks';
 import {
   TachyonLighting,
   validTachyonSnapshot,
@@ -25,6 +27,7 @@ import { RgbFrameEncoder } from './frame';
 import { FrameDelivery } from './frameTelemetry';
 import { HallBroker } from './hallBroker';
 import type { latestSse } from './latestSse';
+import { DEFAULT_AUTO_SWITCH_DEBOUNCE_MS, normalizeAutoSwitchDebounceMs } from '../src/state/autoProfileDebounce';
 import { AutoProfileSwitcher } from './profile/autoProfileSwitcher';
 import { ZeroWearHardwareExecutor } from './profile/hardwareExecutor';
 import { normalizeProfile } from './rgb/profileNormalizer';
@@ -135,7 +138,10 @@ export function createServiceContext(options: ServiceContextOptions) {
   let initialAutoProfileEnabled = true;
   let initialRevertToDefault = true;
   let initialNotifyOnSwitch = true;
+  let initialAutoProfileDebounceMs = DEFAULT_AUTO_SWITCH_DEBOUNCE_MS;
   let initialDefaultProfileUid: string | null = 'onboard-0';
+  let initialRgbProfileBindings = loadRgbProfileBindings(undefined);
+  let initialRgbToggleHotkey: string | null = null;
   try {
     const savedProfiles = JSON.parse(readFileSync(path.join(stateDir, 'profiles.json'), 'utf8'));
     if (Array.isArray(savedProfiles.profiles)) {
@@ -152,6 +158,13 @@ export function createServiceContext(options: ServiceContextOptions) {
     }
     if (savedProfiles.defaultProfileUid !== undefined) {
       initialDefaultProfileUid = savedProfiles.defaultProfileUid;
+    }
+    if (savedProfiles.debounceMs !== undefined) {
+      initialAutoProfileDebounceMs = normalizeAutoSwitchDebounceMs(savedProfiles.debounceMs);
+    }
+    initialRgbProfileBindings = loadRgbProfileBindings(savedProfiles.rgbProfileBindings);
+    if (isRgbToggleHotkey(savedProfiles.rgbToggleHotkey)) {
+      initialRgbToggleHotkey = savedProfiles.rgbToggleHotkey;
     }
   } catch {
   }
@@ -170,6 +183,7 @@ export function createServiceContext(options: ServiceContextOptions) {
     tachyonPreviousMode: initialTachyonPreviousMode,
     tachyonLighting: null as unknown as TachyonLighting,
     profile: initialProfile,
+    globalCustomProfile: initialProfile,
     mode: initialMode,
     savedMode: initialSavedMode,
     rhythmConfig: initialRhythmConfig,
@@ -312,6 +326,10 @@ export function createServiceContext(options: ServiceContextOptions) {
     gamepadToggleTracker: new GamepadToggleTracker(),
     lastHotkeyToggleAt: -Infinity,
     hotkeyToggleInFlight: false,
+    activeRgbSlot: null as RgbProfileSlot | null,
+    rgbProfileBindings: initialRgbProfileBindings,
+    rgbToggleHotkey: initialRgbToggleHotkey,
+    rgbHotkeyError: null as string | null,
     firmwareRecoveryScheduled: false,
     firmwareRecoveryTimer: undefined as ReturnType<typeof setTimeout> | undefined,
     firmwareRecoveryAttempt: 0,
@@ -341,7 +359,7 @@ export function createServiceContext(options: ServiceContextOptions) {
         const previous = old.profile?.custom?.layers
           ?.map((layer: { id: string; effect: string }) => `${layer.id}:${layer.effect}`)
           .join('|');
-        const current = ctx.profile?.custom?.layers
+        const current = ctx.globalCustomProfile?.custom?.layers
           ?.map(layer => `${layer.id}:${layer.effect}`)
           .join('|');
         if (previous !== current) {
@@ -360,7 +378,7 @@ export function createServiceContext(options: ServiceContextOptions) {
           mode: ctx.mode,
           savedMode: ctx.savedMode,
           enabled: ctx.mode !== 'onboard',
-          profile: ctx.profile,
+          profile: ctx.globalCustomProfile,
         }),
       );
       renameSync(file + '.tmp', file);
@@ -387,11 +405,15 @@ export function createServiceContext(options: ServiceContextOptions) {
           enabled: telemetry.enabled,
           revertToDefault: telemetry.revertToDefault,
           notifyOnSwitch: telemetry.notifyOnSwitch,
+          debounceMs: telemetry.debounceMs,
           defaultProfileUid: telemetry.revertToDefault ? 'onboard-0' : null,
           profiles: ctx.autoProfileSwitcher.getProfiles(),
+          rgbProfileBindings: ctx.rgbProfileBindings,
+          rgbToggleHotkey: ctx.rgbToggleHotkey,
         }),
       );
       renameSync(file + '.tmp', file);
+      ctx.profilesSave.cancel();
     },
     publishProfileEvent(type: string) {
       const payload = JSON.stringify({
@@ -453,6 +475,7 @@ export function createServiceContext(options: ServiceContextOptions) {
     enabled: initialAutoProfileEnabled,
     revertToDefault: initialRevertToDefault,
     notifyOnSwitch: initialNotifyOnSwitch,
+    debounceMs: initialAutoProfileDebounceMs,
   });
 
   ctx.tachyonLighting = new TachyonLighting(initialTachyonSnapshot, snapshot => {

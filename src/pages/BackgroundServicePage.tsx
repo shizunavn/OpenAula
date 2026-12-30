@@ -18,7 +18,7 @@ import {
   refreshRgbService,
   useRgbServiceState
 } from '../protocol/rgbServiceState';
-import { useBgService } from '../protocol/bgServiceClient';
+import { setAutoProfileDebounce, useBgService } from '../protocol/bgServiceClient';
 import { gamepadService, VIGEMBUS_DOWNLOAD, VIGEMBUS_RELEASE } from '../protocol/gamepadService';
 import { useLocalServiceAccess } from '../protocol/localServiceAccess';
 import { useHero68Device } from '../protocol/hero68/webhid';
@@ -26,6 +26,10 @@ import { useXsydDevice } from '../protocol/xsyd/device';
 import { useI18n } from '../i18n';
 import { useServiceUpdate, updateMessage } from '../protocol/serviceUpdates';
 import '../components/RgbSettingsPage.css';
+import {
+  DEFAULT_AUTO_SWITCH_DEBOUNCE_MS,
+  MAX_AUTO_SWITCH_DEBOUNCE_MS
+} from '../state/autoProfileDebounce';
 import './BackgroundServicePage.css';
 const VI: Record<string, string> = {
   'Custom RGB, Rhythm Sync and Gamepad keep running when you close the browser.':
@@ -118,6 +122,24 @@ export default function BackgroundServicePage({
   const [attempt, setAttempt] = useState(0);
   const serviceUpdate = useServiceUpdate(status?.supportsFullUpdate === true);
   const online = !!status && !reconnecting;
+  const [debounceDraft, setDebounceDraft] = useState<number | null>(null);
+  const [debounceSaving, setDebounceSaving] = useState(false);
+  const [debounceError, setDebounceError] = useState(false);
+  const debounceMs = autoProfile.debounceMs ?? DEFAULT_AUTO_SWITCH_DEBOUNCE_MS;
+  const debounceValue = debounceDraft ?? debounceMs;
+  const canSetDebounce = online && autoProfile.debounceMs !== undefined;
+  async function saveDebounce() {
+    setDebounceSaving(true);
+    setDebounceError(false);
+    try {
+      await setAutoProfileDebounce(debounceValue);
+      setDebounceDraft(null);
+    } catch {
+      setDebounceError(true);
+    } finally {
+      setDebounceSaving(false);
+    }
+  }
   const blocked = permission === 'denied';
   const xsydConnected = xsydDevice.state === 'connected';
   const heroConnected = heroDevice.state === 'connected';
@@ -295,7 +317,7 @@ export default function BackgroundServicePage({
             {online
               ? isServiceOutdated
                 ? `UPDATE REQUIRED (v${serviceVersion} → v${requiredServiceVersion})`
-                : `v${serviceVersion || requiredServiceVersion} · 400ms Poll · 800ms Debounce · 3000ms Dwell`
+                : `v${serviceVersion || requiredServiceVersion} · 400ms Poll · ${debounceMs}ms Debounce · 3000ms Dwell`
               : `OFFLINE (Requires v${requiredServiceVersion}+)`}
           </span>
         </div>
@@ -368,6 +390,37 @@ export default function BackgroundServicePage({
             />
             <span>{tr('Show notification when profile switches automatically')}</span>
           </label>
+
+          <div className="bs-debounce">
+            <label htmlFor="auto-profile-debounce-range">{tr('Debounce delay')}</label>
+            <input
+              id="auto-profile-debounce-range"
+              type="range"
+              min={0}
+              max={MAX_AUTO_SWITCH_DEBOUNCE_MS}
+              step={1}
+              disabled={!canSetDebounce || debounceSaving}
+              value={debounceValue}
+              onChange={event => setDebounceDraft(Number(event.target.value))}
+            />
+            <output htmlFor="auto-profile-debounce-range">{debounceValue} ms</output>
+            <button
+              type="button"
+              className="secondary-button"
+              disabled={!canSetDebounce || debounceSaving || debounceValue === debounceMs}
+              onClick={() => void saveDebounce()}
+            >
+              {tr('Save')}
+            </button>
+          </div>
+          <p className="bs-debounce-help">
+            {tr(
+              canSetDebounce
+                ? 'The service still waits at least 3 seconds between switches.'
+                : 'Update the Windows background service to change the debounce delay.'
+            )}
+          </p>
+          {debounceError && <p role="alert">{tr('Could not save debounce delay.')}</p>}
         </div>
 
         <div

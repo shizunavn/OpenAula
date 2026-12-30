@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { getLocalServicePermission } from './localServiceAccess';
+import { fetchLocalService, getLocalServicePermission } from './localServiceAccess';
 import { useRgbServiceState } from './rgbServiceState';
 import {
   REQUIRED_AUTO_PROFILE_SERVICE_VERSION,
@@ -54,6 +54,7 @@ export interface AutoProfileServiceState {
   enabled: boolean;
   revertToDefault: boolean;
   notifyOnSwitch: boolean;
+  debounceMs?: number;
   activeApp: OpenWindowApp | null;
   activeProfileUid: string | null;
   candidateProfileUid: string | null;
@@ -188,6 +189,24 @@ export async function syncProfilesToBgService(payload: {
   } catch {
     return false;
   }
+}
+
+export async function setAutoProfileDebounce(debounceMs: number) {
+  const response = await fetchLocalService(
+    `${SERVICE_BASE_URL}/profiles/debounce`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ debounceMs })
+    },
+    3000
+  );
+  if (!response.ok) {
+    throw Error('Could not save debounce delay.');
+  }
+  const { autoProfile } = (await response.json()) as { autoProfile: AutoProfileServiceState };
+  currentSnapshot = { ...currentSnapshot, autoProfile, lastUpdated: Date.now() };
+  emitChange();
 }
 
 export interface BgProfilesHydrationPayload {

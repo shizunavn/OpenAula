@@ -367,5 +367,23 @@ export const VI_LIGHTING: Record<string, string> = {
   'Audio capture ended.': 'Phiên thu âm đã kết thúc.',
   'Stop the Windows lighting session before starting WebHID.':
     'Hãy dừng hiệu ứng đèn trên Windows trước khi bắt đầu dùng WebHID.',
-  'Connect the keyboard first.': 'Hãy kết nối bàn phím trước.'
+  'Connect the keyboard first.': 'Hãy kết nối bàn phím trước.',
+  'Profile & Hotkey': 'Profile và phím tắt',
+  'Follow keyboard profile': 'Tự đổi theo profile bàn phím',
+  'Active keyboard profile': 'Profile đang dùng',
+  'Save Custom RGB to profile': 'Lưu Custom RGB vào profile',
+  'Toggle Custom / Onboard hotkey': 'Phím tắt chuyển Custom RGB và đèn trên bàn phím',
+  'Press shortcut…': 'Nhấn tổ hợp phím…',
+  'Click to set hotkey': 'Nhấn để đặt phím tắt',
+  'Clear hotkey': 'Xóa phím tắt',
+  'Update the Windows background service to link RGB profiles or use the hotkey.':
+    'Hãy cập nhật dịch vụ Windows để gắn RGB với profile hoặc dùng phím tắt.',
+  'Choose a supported key with Ctrl, Alt, Shift or Win.':
+    'Hãy chọn phím được hỗ trợ kèm Ctrl, Alt, Shift hoặc Win.',
+  'The Windows hotkey service is unavailable.': 'Dịch vụ phím tắt Windows hiện không khả dụng.',
+  'Windows could not register this hotkey. Try a different shortcut.':
+    'Windows không đăng ký được phím tắt này. Hãy chọn tổ hợp khác.',
+  'Could not configure the RGB hotkey.': 'Không thiết lập được phím tắt RGB.',
+  'Select the active keyboard profile before editing its lighting.':
+    'Hãy chọn profile đang dùng trên bàn phím trước khi chỉnh đèn.'
 };

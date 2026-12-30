@@ -63,6 +63,7 @@ export type NativeBridgeHandlers = {
   onHallErrorRecovery: () => void;
   onGamepadStatusChanged: () => void;
   onCustomTick: () => void;
+  onRgbHotkey: () => void;
   onCustomFrame: (payload: NativeCustomFramePayload) => void;
   onRhythmFrame: (payload: NativeRhythmFramePayload) => void;
   onRgbKey: (keyId: string, pressed: boolean) => void;
@@ -226,6 +227,10 @@ export class NativeBridge {
         }
         return;
       }
+      if (line === 'rgb-hotkey!') {
+        this.handlers.onRgbHotkey();
+        return;
+      }
       if (line === 'raw:ready' || line === 'raw:unavailable') {
         this.ctx.rawInputReady = line === 'raw:ready';
         return;
@@ -338,6 +343,13 @@ export class NativeBridge {
     }
     this.ctx.packets++;
     return reply;
+  }
+
+  async configureRgbHotkey(binding: string | null) {
+    const reply = await this.line('rgb-hotkey:' + (binding ?? ''));
+    if (reply !== 'rgb-hotkey-ready') {
+      throw Error(reply.startsWith('error:') ? reply.slice(6) : 'Could not configure the RGB hotkey.');
+    }
   }
 
   async startCustom() {
