@@ -167,12 +167,11 @@ function inferModelFromHidDevice(device: HIDDeviceLike): HeroDeviceModelId | nul
   if (byName) {
     return byName;
   }
-  if (device.productId === 0x1000) {
-    return 'hero84';
-  }
+  // Receiver PID 0x1000 is shared. Only the paired UUID identifies the board.
   return null;
 }
 function deviceDisplayName(device: HIDDeviceLike | undefined, model: HeroDeviceModelId): string {
+  if (model === 'hero75') return heroDeviceModel(model).label;
   return device?.productName || heroDeviceModel(model).label;
 }
 function errorMessage(error: unknown): string {
@@ -325,9 +324,10 @@ export class Hero68DeviceManager implements Hero68Transport {
       // Ask the board itself so a stale or generic productName cannot select
       // the wrong model's key tables and overwrite the keyboard's settings.
       const fromUuid = await this.#readModelUuid();
+      if (fromUuid === 'hero75') this.#isHero68Xs = false;
       if (fromUuid === null) {
         throw new Error(
-          'This keyboard did not report a supported OpenAula device UUID (HERO68, HERO84, HERO68 XS, WIN 68 MAX)'
+          'This keyboard did not report a supported OpenAula device UUID (HERO68, HERO84, HERO75, HERO68 XS, WIN 68 MAX)'
         );
       }
       this.#setSnapshot({
@@ -397,7 +397,7 @@ export class Hero68DeviceManager implements Hero68Transport {
 
   /**
    * Identify whether the connected keyboard is HERO68 (`0x110000000003` / `0x120000000010`) or
-   * HERO84 (`0x110000000005` / `0x120000000015`) using `productName` or
+   * HERO84 (`0x110000000005`) and HERO75 (`0x120000000015`) using `productName` or
    * CMD `0x82` zone `1` (`readDeviceUuid`) / zone `0x09` (`readSubDeviceInfo`).
    */
   async detectConnectedModel(): Promise<HeroDeviceModelId | null> {
@@ -513,7 +513,7 @@ export class Hero68DeviceManager implements Hero68Transport {
       }
       if (!detectedModel) {
         throw new Error(
-          'This keyboard did not report a supported OpenAula device UUID (HERO68, HERO84, HERO68 XS, WIN 68 MAX)'
+          'This keyboard did not report a supported OpenAula device UUID (HERO68, HERO84, HERO75, HERO68 XS, WIN 68 MAX)'
         );
       }
       if (detectedModel === 'win68HeMax' || detectedModel === 'win68') {
@@ -547,6 +547,7 @@ export class Hero68DeviceManager implements Hero68Transport {
       }
       this.#viaService = true;
       this.#reconnectViaService = false;
+      if (detectedModel === 'hero75') isXsFromService = false;
       this.#isHero68Xs = isXsFromService;
       this.#setSnapshot({
         state: 'connected',
@@ -628,6 +629,7 @@ export class Hero68DeviceManager implements Hero68Transport {
     if (!hid || !previous?.opened || !this.connected) {
       throw new Error('HERO68 is not connected');
     }
+    const expectedModel = this.#snapshot.detectedModel;
     let sendError: unknown = null;
     try {
       await this.send(report);
@@ -647,6 +649,15 @@ export class Hero68DeviceManager implements Hero68Transport {
         sawTransition = true;
       }
       if (sawTransition && devices.length > 0) {
+        if (
+          expectedModel === 'hero75' &&
+          (devices.length !== 1 ||
+            isUnsupportedCommandSet(devices[0]) ||
+            devices[0].productId !== previous.productId)
+        ) {
+          await this.disconnect();
+          throw Error('HERO75: reconnect only the original keyboard');
+        }
         const candidate = devices[0];
         try {
           previous.removeEventListener('inputreport', this.#onInputReport);
@@ -656,17 +667,29 @@ export class Hero68DeviceManager implements Hero68Transport {
           candidate.removeEventListener('inputreport', this.#onInputReport);
           candidate.addEventListener('inputreport', this.#onInputReport);
           this.#device = candidate;
-          const detectedModel = inferModelFromHidDevice(candidate) ?? this.#snapshot.detectedModel;
+          if (expectedModel === 'hero75' && (await this.#readModelUuid()) !== 'hero75') {
+            await this.disconnect();
+            throw Error('HERO75: reconnected device identity did not match');
+          }
+          const detectedModel =
+            expectedModel === 'hero75'
+              ? expectedModel
+              : (inferModelFromHidDevice(candidate) ?? this.#snapshot.detectedModel);
           this.#setSnapshot({
             state: 'connected',
             detectedModel,
+            detectedModelFromUuid: expectedModel === 'hero75',
             deviceName:
-              candidate.productName ||
-              (detectedModel ? heroDeviceModel(detectedModel).label : 'AULA Hero68'),
+              expectedModel === 'hero75'
+                ? heroDeviceModel('hero75').label
+                : candidate.productName ||
+                  (detectedModel ? heroDeviceModel(detectedModel).label : 'AULA Hero68'),
             error: null
           });
           return;
-        } catch {} // Keep polling until the timeout.
+        } catch (error) {
+          if (expectedModel === 'hero75' && !this.#device) throw error;
+        }
       }
 
       await new Promise(resolve => window.setTimeout(resolve, 120));

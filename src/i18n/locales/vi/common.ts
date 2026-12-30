@@ -1,5 +1,23 @@
 // Navigation, sidebar, topbar, device connection status, and shared UI actions.
 export const VI_COMMON: Record<string, string> = {
+  'HERO75 macro transfer confirmed ({count} packets).': 'HERO75 đã xác nhận {count} gói macro.',
+  'Empty library saved locally. No data sent.': 'Đã lưu thư viện trống cục bộ. Không gửi dữ liệu.',
+  'HERO75 macro sync failed. Local copy saved. {error}':
+    'Không đồng bộ được macro HERO75. Đã lưu trên máy. {error}',
+  'Only rates reported by HERO75 are enabled. USB may reconnect.':
+    'Chỉ bật các mức HERO75 báo hỗ trợ. USB có thể kết nối lại.',
+  'Sync side lights with the keys': 'Đồng bộ LED phụ với đèn phím',
+  'Side sync could not be verified. Refresh device settings.':
+    'Chưa xác nhận được đồng bộ LED phụ. Hãy đọc lại cài đặt thiết bị.',
+  'Supported switch IDs': 'ID switch được hỗ trợ',
+  'Waiting for HERO75 firmware data. Reconnect by USB if unavailable.':
+    'Đang chờ dữ liệu HERO75. Nếu không đọc được, hãy kết nối lại bằng cáp USB.',
+  'Polling rate is read-only for this model until write support is verified.':
+    'Chỉ có thể đọc tần số phản hồi vì chưa xác minh lệnh ghi cho mẫu này.',
+  'Could not verify the connected keyboard model. Writes are blocked until it reconnects.':
+    'Chưa xác minh được mẫu bàn phím. Hãy kết nối lại trước khi ghi.',
+  'Could not verify the connected keyboard model. Reconnect it and try again.':
+    'Chưa xác minh được mẫu bàn phím. Hãy kết nối lại rồi thử lại.',
   Actuation: 'Điểm kích hoạt',
   'RT down': 'RT khi nhấn',
   'RT up': 'RT khi nhả',

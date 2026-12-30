@@ -82,6 +82,24 @@ export const SWITCHES: Record<string, SwitchSimSpriteConfig> = {
   }
 };
 
+// Geometry in 464px sprite coordinates. Use the shared demo spring model.
+function generatedSwitch(label: string, box = false): Omit<SwitchSimSpriteConfig, 'src'> {
+  return {
+    label,
+    s: 464 / 1536,
+    ytop: 143,
+    ylip: 237,
+    rects: [
+      box ? [156, 43, 308, 119] : [180, 43, 284, 119],
+      [148, 119, 316, 143],
+      [163, 143, 301, 173],
+      [182, 173, 282, 216]
+    ],
+    spring: [196, 237, 268, 312],
+    L0: 157,
+    phys: { ...SWITCHES.clear.phys }
+  };
+}
 export const SWITCH_SIM_BY_PROFILE: Record<string, Omit<SwitchSimSpriteConfig, 'src'>> = {
   clear: {
     label: 'Jade',
@@ -187,21 +205,10 @@ export const SWITCH_SIM_BY_PROFILE: Record<string, Omit<SwitchSimSpriteConfig, '
     L0: 425,
     phys: { Fpre: 33, Fbot: 50, mu: 2.2 }
   },
-  'switch-14': {
-    label: 'Jade King',
-    s: 1254 / 1536,
-    ytop: 362,
-    ylip: 645,
-    rects: [
-      [520, 147, 748, 323],
-      [412, 323, 858, 362],
-      [420, 362, 845, 470],
-      [510, 470, 755, 565]
-    ],
-    spring: [505, 650, 750, 860],
-    L0: 425,
-    phys: { Fpre: 34, Fbot: 50, mu: 2.2 }
-  },
+  'switch-5': generatedSwitch('Magneto King', true),
+  'switch-14': generatedSwitch('Jade King'),
+  'switch-22': generatedSwitch('Pink King Scroll'),
+  'switch-24': generatedSwitch('Jade Emperor Scroll'),
   'switch-3': {
     label: 'Uranus Gaming',
     s: 1254 / 1536,

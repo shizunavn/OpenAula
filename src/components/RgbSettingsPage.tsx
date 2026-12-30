@@ -14,7 +14,7 @@ import { UndoRedoButtons, useUndoRedoState } from '../app/components/UndoRedoBut
 import { FirmwareRgbPreview } from '../keyboard/rgbPreview';
 import { XsydFirmwareRgbPreview } from '../keyboard/xsydRgbPreview';
 import { useCustomRgbPlayback } from './useCustomRgbPlayback';
-import { HERO68_KEY_IDS } from '../keyboard/hero68Layout';
+
 import type { HeroDeviceModelId } from '../keyboard/devices';
 import { getBoard } from '../keyboard/registry';
 import { heroLayout } from '../keyboard/layout';
@@ -159,15 +159,15 @@ function ActiveRgbSettingsPage({
   const model = modelProp ?? contextModel;
   const board = getBoard(model);
   const isWin68 = board.rgb.previewEngine === 'xsyd';
-  const modelKeyIds = useMemo(
-    () => (isWin68 ? heroLayout(model).keyIds : HERO68_KEY_IDS),
-    [isWin68, model]
-  );
+  const modelKeyIds = useMemo(() => heroLayout(model).keyIds, [model]);
   useEffect(() => {
     onEntered?.();
   }, []);
   const [zone, setZone] = useState<'keys' | 'side'>('keys');
-  const activeZone: 'keys' | 'side' = board.rgb.hasSideRgb ? zone : 'keys';
+  const sideCount =
+    model === 'hero75' ? (value.sideCount ?? board.rgb.sideLedCount) : board.rgb.sideLedCount;
+  const hasSide = board.rgb.hasSideRgb && sideCount > 0;
+  const activeZone: 'keys' | 'side' = hasSide ? zone : 'keys';
   const [selected, setSelected] = useState(new Set<string>());
   const [paint, setPaint] = useState('#ffd95a');
   const [replay, setReplay] = useState(0);
@@ -458,7 +458,7 @@ function ActiveRgbSettingsPage({
     let disposed = false;
     let sampleOffset = 0;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const keyIds = isWin68 ? heroLayout(model).keyIds : HERO68_KEY_IDS;
+    const keyIds = heroLayout(model).keyIds;
     const events = keyIds
       .slice(17, 22)
       .flatMap((id, i) => [
@@ -794,13 +794,34 @@ function ActiveRgbSettingsPage({
               selectedKeys={perKey ? selected : new Set()}
               onToggleKey={toggle}
               onSelectKeys={setSelected}
-              lightingFrame={frame.keys}
+              lightingFrame={
+                model === 'hero75'
+                  ? {
+                      ...frame.keys,
+                      ...Object.fromEntries(
+                        Object.entries(board.fallbackColorSources ?? {}).map(([id, source]) => [
+                          id,
+                          perKey && value.colors[id]
+                            ? '#' +
+                              value.colors[id].map(v => v.toString(16).padStart(2, '0')).join('')
+                            : frame.keys[source]
+                        ])
+                      )
+                    }
+                  : frame.keys
+              }
               lightingSource="local"
               selectionEnabled={perKey}
             />
-            {!isWin68 && (
-              <div className="rgb-side-preview" aria-label={tr('18 side light positions')}>
-                {frame.side.map((color, i) => (
+            {hasSide && (
+              <div
+                className="rgb-side-preview"
+                aria-label={tr('Side lighting') + ' · ' + sideCount}
+              >
+                {Array.from(
+                  { length: sideCount },
+                  (_, i) => frame.side[Math.floor((i * frame.side.length) / sideCount)] ?? '#35393b'
+                ).map((color, i) => (
                   <span
                     key={i}
                     style={{
@@ -815,7 +836,8 @@ function ActiveRgbSettingsPage({
           <div className="rgb-editor-layout">
             <RgbEffectLibraryPanel
               isWin68={isWin68}
-              zone={zone}
+              zone={activeZone}
+              hasSideRgb={hasSide}
               onZoneChange={setZone}
               effects={effects}
               activeModeId={config.mode}

@@ -1488,7 +1488,7 @@ struct BridgeSession {
       return;
     }
     if (line.rfind("device-model:", 0) == 0) {
-      hero84Rhythm = line.substr(13) == "hero84";
+      hero84Rhythm = line.substr(13) == "hero84" || line.substr(13) == "hero75";
       hero68XsHall = line.substr(13) == "hero68Xs";
       emitLine("device-model-ready");
       return;

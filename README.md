@@ -14,6 +14,7 @@ Formerly **OpenHero68** — existing installations upgrade in place and preserve
 | ---------------------- | ----------- | ------------------------------------------------------------------------------------------------------------ |
 | **AULA HERO68**        | ByteTech    | 3 onboard slots (`Fn + P1..P3`), 0.01 mm AP/RT, full WebHID + Windows tray service                           |
 | **AULA HERO 68 XS**    | ByteTech    | 3 onboard slots, 0.005 mm (5 µm) precision, 8K receiver, full WebHID + Windows tray service                  |
+| **AULA HERO 75 HE** | ByteTech | Beta for V1.10, 84 keys, WebHID and Windows service. [Known limits](docs/releases/v1.12.0.md) |
 | **AULA HERO84**        | ByteTech    | 3 onboard slots, verified lighting, Rapid Trigger, Actuation Point, WebHID + Windows tray service            |
 | **AULA WIN 68 HE MAX** | XSYD `0x5C` | 4 onboard slots (`Fn + P1..P4`), Smart Slot 3 virtualization, 4-mode SOCD, 7-node DKS, WebHID + Auto-Profile |
 | **AULA WIN 68 HE**     | Witmod      | Beta: browser profile for every page, Live Hall, and AP/RT write-back on firmware 3.14.30 only               |

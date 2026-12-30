@@ -298,6 +298,8 @@ export async function readRemapLayers(
     2: {}
   };
   const positions = keyIds.map(keyId => keyIdToPos(keyId, model));
+  if (model === 'hero75' && new Set(positions).size !== positions.length)
+    throw Error('HERO75: duplicated remap position');
   for (const layer of REMAP_LAYERS) {
     for (const packet of readRemap(layer, positions)) {
       const expectedPositions = new Set<number>();
@@ -305,6 +307,8 @@ export async function readRemapLayers(
         expectedPositions.add((packet[i] << 8) | packet[i + 1]);
       }
       const reply = await requester.request(packet, 0x83, layer);
+      if (model === 'hero75' && reply.data.length !== packet[6] * 3)
+        throw Error('HERO75: invalid remap record length');
       for (const record of decodeRemapRecords(reply.data)) {
         if (!expectedPositions.delete(record.keyId)) {
           throw new Error(`Unexpected remap position ${record.keyId}`);
@@ -334,8 +338,26 @@ export async function saveRemapChanges(
   if (!dirty.size) {
     return;
   }
-  await requester.request(selectProfile(slot), 0x10, 0);
   const candidateKeys = keyIds ?? (model ? getBoard(model).keyIds : allRegisteredKeyIds());
+  if (model === 'hero75') {
+    if (slot > 2 || new Set(candidateKeys).size !== candidateKeys.length)
+      throw Error('HERO75: invalid remap target');
+    for (const change of dirty) {
+      const [layer, key, ...extra] = change.split(':');
+      const code = layers[Number(layer) as 0 | 1 | 2]?.[key];
+      if (
+        !/^[012]$/.test(layer) ||
+        extra.length ||
+        !candidateKeys.includes(key) ||
+        !getBoard(model).keyIdSet.has(key) ||
+        !Number.isInteger(code) ||
+        code < 0 ||
+        code > 0xffffffff
+      )
+        throw Error('HERO75: invalid remap ' + change);
+    }
+  }
+  await requester.request(selectProfile(slot), 0x10, 0);
   for (const layer of REMAP_LAYERS) {
     const keys = candidateKeys.filter(keyId => dirty.has(`${layer}:${keyId}`));
     if (!keys.length) {
@@ -353,6 +375,8 @@ export async function saveRemapChanges(
       keys.map(keyId => keyIdToPos(keyId, model))
     )) {
       const reply = await requester.request(packet, 0x83, layer);
+      if (model === 'hero75' && reply.data.length !== packet[6] * 3)
+        throw Error('HERO75: invalid remap record length');
       for (const record of decodeRemapRecords(reply.data)) {
         const keyId = posToKeyId(record.keyId, model);
         if (

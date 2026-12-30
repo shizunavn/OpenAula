@@ -97,11 +97,11 @@ test('local boards never take part in device detection', () => {
 test('the model dropdown separates selectable boards from USB-detected boards', () => {
   assert.deepEqual(
     devices.HERO_DEVICE_MODELS.map(model => model.id),
-    ['hero68', 'hero84']
+    ['hero68', 'hero84', 'hero75']
   );
   assert.deepEqual(
     devices.ALL_DEVICE_MODELS.map(model => model.id),
-    ['hero68', 'hero68Xs', 'hero84', 'win68HeMax', 'win68He', 'win68HeKz', 'win60Se']
+    ['hero68', 'hero68Xs', 'hero84', 'hero75', 'win68HeMax', 'win68He', 'win68HeKz', 'win60Se']
   );
   assert.equal(devices.heroDeviceModel('win68HeKz').label, 'AULA WIN 68 HE KZ');
 });

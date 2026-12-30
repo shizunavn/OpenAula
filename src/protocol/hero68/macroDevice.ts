@@ -1,3 +1,4 @@
+import { hero75Info } from './hero75';
 import catalog from './macroCatalog.json';
 import { buildReport, MAX_DATA_LENGTH } from './codec';
 import type { MacroDefinition, MacroEvent } from '../../state/macros';
@@ -95,7 +96,10 @@ export function encodeHero68MacroBlob(macros: readonly MacroDefinition[]): Uint8
   }
   return Uint8Array.from(bytes);
 }
-export function buildHero68MacroReports(macros: readonly MacroDefinition[]): Uint8Array[] {
+export function buildHero68MacroReports(
+  macros: readonly MacroDefinition[],
+  model?: string | null
+): Uint8Array[] {
   const blob = encodeHero68MacroBlob(macros);
   if (blob.length === 0) {
     return [];
@@ -108,7 +112,7 @@ export function buildHero68MacroReports(macros: readonly MacroDefinition[]): Uin
       buildReport({
         command: MACRO_COMMAND,
         zone: 0,
-        reserved: 0,
+        reserved: model === 'hero75' ? start >>> 8 : 0,
         total,
         sequence,
         data: blob.slice(start, start + MAX_DATA_LENGTH)
@@ -138,9 +142,16 @@ function sleep(ms: number): Promise<void> {
  */
 export async function syncHero68MacroLibrary(
   requester: Hero68MacroRequester,
-  macros: readonly MacroDefinition[]
+  macros: readonly MacroDefinition[],
+  model?: string | null
 ): Promise<number> {
-  const reports = buildHero68MacroReports(macros);
+  const reports = buildHero68MacroReports(macros, model);
+  if (model === 'hero75' && reports.length) {
+    const limits = await hero75Info(requester, 13);
+    const capacity = limits[2] | (limits[3] << 8);
+    if (macros.length > limits[1] || reports.reduce((n, p) => n + p[6], 0) > capacity)
+      throw Error('HERO75: macro count or memory limit exceeded');
+  }
   if (reports.length === 0) {
     return 0;
   }
@@ -149,7 +160,7 @@ export async function syncHero68MacroLibrary(
     let sent = false;
     for (let attempt = 0; attempt < 5 && !sent; attempt++) {
       try {
-        await requester.request(
+        const echoed = await requester.request(
           report,
           MACRO_COMMAND,
           0,
@@ -157,6 +168,8 @@ export async function syncHero68MacroLibrary(
           reply =>
             reply.total === report[4] && reply.sequence === report[5] && exactEcho(report, reply)
         );
+        if (model === 'hero75' && !exactEcho(report, echoed))
+          throw Error('HERO75: macro echo mismatch');
         sent = true;
       } catch (error) {
         lastError = error;

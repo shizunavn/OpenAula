@@ -239,6 +239,8 @@ void refreshTrayStatus() {
   const std::string model = jsonStringField(res.body, "deviceModel");
   if (model == "hero68Xs") {
     next.deviceLabel = next.connected ? L"AULA HERO 68 XS \u00B7 Connected" : L"AULA HERO 68 XS \u00B7 Standby";
+  } else if (model == "hero75") {
+    next.deviceLabel = next.connected ? L"AULA HERO 75 HE \u00B7 Connected" : L"AULA HERO 75 HE \u00B7 Standby";
   } else if (model == "hero84") {
     next.deviceLabel = next.connected ? L"AULA HERO 84 HE \u00B7 Connected" : L"AULA HERO 84 HE \u00B7 Standby";
   } else if (model == "win68HeMax" || model == "win68") {

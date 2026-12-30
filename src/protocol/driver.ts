@@ -1,3 +1,6 @@
+import { checkHero75Performance, readHero75Units, setHero75Rate } from './hero68/hero75';
+import { switchFirmwareId } from './hero68/switchProfiles';
+import { setHero68DistanceUnitMm } from './hero68/precision';
 import type { HeroDeviceModelId, ProtocolFamilyId } from '../keyboard/registry/types';
 import type { MacroDefinition } from '../state/macros';
 import {
@@ -144,6 +147,19 @@ export interface KeyboardProtocolDriver {
   defaultRgb(keyIds?: readonly string[]): RgbProfile;
 }
 
+function hero75Read(packet: Uint8Array, zone: number) {
+  return hero68DeviceManager.request(packet, 0x82, zone, 900);
+}
+
+async function prepareByteTechSave(snapshot: DeviceConfigurationSnapshot) {
+  if (snapshot.model !== 'hero75') return snapshot;
+  const units = await checkHero75Performance(
+    hero75Read,
+    snapshot.keys.map(key => key.switchProfile)
+  );
+  return { ...snapshot, ...units };
+}
+
 export const bytetechDriver: KeyboardProtocolDriver = {
   family: 'bytetech',
   transport: hero68DeviceManager,
@@ -181,19 +197,36 @@ export const bytetechDriver: KeyboardProtocolDriver = {
       await hero68DeviceManager.send(liveIdle()).catch(() => {});
     }
   },
-  hydrate: (slot, keyIds, model, precisionMm) =>
-    hydrateFromDevice(hero68DeviceManager, slot, keyIds, model, precisionMm),
-  saveConfiguration: snapshot => saveDeviceConfiguration(snapshot),
+  hydrate: async (slot, keyIds, model, precisionMm) => {
+    if (model === 'hero75') {
+      const units = await readHero75Units(hero75Read);
+      setHero68DistanceUnitMm(units.precisionMm);
+      return hydrateFromDevice(
+        hero68DeviceManager,
+        slot,
+        keyIds,
+        model,
+        units.precisionMm,
+        units.rtPrecisionMm
+      );
+    }
+    return hydrateFromDevice(hero68DeviceManager, slot, keyIds, model, precisionMm);
+  },
+  saveConfiguration: async snapshot => saveDeviceConfiguration(await prepareByteTechSave(snapshot)),
   savePerformanceAndVerify: async snapshot => {
-    await saveDeviceConfiguration(snapshot);
+    const prepared = await prepareByteTechSave(snapshot);
+    await saveDeviceConfiguration(prepared);
     const readback = await hydrateFromDevice(
       hero68DeviceManager,
       snapshot.profileSlot,
       snapshot.keys.map(key => key.keyId),
-      snapshot.model
+      snapshot.model,
+      prepared.precisionMm,
+      prepared.rtPrecisionMm
     );
     const near = (actual: number | undefined, wanted: number) =>
-      actual !== undefined && Math.abs(actual - wanted) <= 0.025;
+      actual !== undefined &&
+      Math.abs(actual - wanted) <= (snapshot.model === 'hero75' ? 0.00051 : 0.025);
     for (const expected of snapshot.keys) {
       const actual = readback.get(expected.keyId);
       const expectedRelease = expected.rapidTriggerEnabled
@@ -212,6 +245,13 @@ export const bytetechDriver: KeyboardProtocolDriver = {
           !near(actual?.releaseSensitivityMm, expectedRelease));
       if (
         !actual ||
+        (snapshot.model === 'hero75' &&
+          (!actual.switchProfile ||
+            switchFirmwareId(actual.switchProfile) !== switchFirmwareId(expected.switchProfile) ||
+            actual.deadzoneEnabled !== expected.deadzoneEnabled ||
+            (expected.deadzoneEnabled &&
+              (!near(actual.topDeadzoneMm, expected.topDeadzoneMm) ||
+                !near(actual.bottomDeadzoneMm, expected.bottomDeadzoneMm))))) ||
         !near(actual.actuationMm, expected.actuationMm) ||
         actual.rapidTriggerEnabled !== expected.rapidTriggerEnabled ||
         rtMismatch
@@ -270,9 +310,15 @@ export const bytetechDriver: KeyboardProtocolDriver = {
   },
   syncMacroLibrary: async (slot, macros) => {
     await hero68DeviceManager.request(selectProfile(slot), 0x10, 0);
-    await syncHero68MacroLibrary(hero68DeviceManager, macros);
+    await syncHero68MacroLibrary(
+      hero68DeviceManager,
+      macros,
+      hero68DeviceManager.getSnapshot().detectedModel
+    );
   },
   setPollingRate: async rate => {
+    if (hero68DeviceManager.getSnapshot().detectedModel === 'hero75')
+      return setHero75Rate(hero68DeviceManager, rate);
     await hero68DeviceManager.sendReenumerating(writePollingRate(rate));
   },
   setWinLock: async enabled => {

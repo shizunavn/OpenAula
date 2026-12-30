@@ -519,3 +519,20 @@ test('XSYD Smart 4-Slot Virtualization handles 12+ profiles with Slot 3 Session 
   );
   assert.equal(executor.getXsydSlot3State(now).cacheHits, 5);
 });
+
+test('HERO75 service uses live units, retries failed frames and addresses all 84 keys',async()=>{
+  const executor=new ZeroWearHardwareExecutor()
+  const profile=makeProfile('75','75',[],{createdFor:'hero75',executionMode:'ram-stream',draft:{rapidTriggerByKey:{F1:true},rapidSensitivityByKey:{F1:0.15}}})
+  const sent=[]
+  const transport={deviceModel:'hero75',async sendReport(p){sent.push(decodeReport(p))}}
+  await assert.rejects(executor.executeAutoSwitch(profile,transport),/validation/)
+  assert.equal(sent.length,0)
+  transport.checkHero75=async ids=>{assert.equal(ids.length,84);return {precisionMm:0.01,rtPrecisionMm:0.005}}
+  await assert.rejects(executor.executeAutoSwitch(profile,{...transport,async sendReport(){throw Error('offline')}}),/offline/)
+  await executor.executeAutoSwitch(profile,transport)
+  const records=(cmd,decode)=>sent.filter(p=>p.command===cmd).flatMap(p=>decode(p.data))
+  const rt=records(0x19,heroCodecMod.decodeRapidTriggerRecords)
+  assert.equal(rt.length,84)
+  assert.equal(rt.find(r=>r.keyId===2).pressUnits,30)
+  assert.equal(records(0x13,heroCodecMod.decodeActuationRecords).find(r=>r.keyId===2).distanceUnits,160)
+})

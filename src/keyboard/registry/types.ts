@@ -2,7 +2,15 @@ import type { PollingRate, ProfileSlot } from '../../protocol/hero68/types';
 import type { SwitchProfileId } from '../../protocol/hero68/switchProfiles';
 
 export type HeroDeviceModelId =
-  'hero68' | 'hero68Xs' | 'hero84' | 'win68HeMax' | 'win68' | 'win68He' | 'win68HeKz' | 'win60Se';
+  | 'hero68'
+  | 'hero68Xs'
+  | 'hero84'
+  | 'hero75'
+  | 'win68HeMax'
+  | 'win68'
+  | 'win68He'
+  | 'win68HeKz'
+  | 'win60Se';
 
 export type ProtocolFamilyId = 'bytetech' | 'xsyd' | 'witmod' | 'hp';
 export type AdvancedKeyModeId = 'dks' | 'mt' | 'tgl' | 'socd' | 'mpt' | 'end';

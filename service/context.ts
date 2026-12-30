@@ -273,6 +273,7 @@ export function createServiceContext(options: ServiceContextOptions) {
     profileEventClients: new Set<ServerResponse>(),
     hardwareExecutor,
     autoProfileSwitcher: null as unknown as AutoProfileSwitcher,
+    checkHero75: undefined as ((profiles: string[]) => Promise<{precisionMm: number; rtPrecisionMm: number}>) | undefined,
     autoSwitchSendPacket: null as ((packet: Uint8Array) => Promise<void>) | null,
     inputStreamScheduled: false,
     inputStreamApplied: false,
@@ -413,6 +414,7 @@ export function createServiceContext(options: ServiceContextOptions) {
         return { mode: 'slot-switch', packetsSent: 0 };
       }
       const res = await ctx.hardwareExecutor.executeAutoSwitch(targetProfile, {
+        checkHero75: ctx.checkHero75,
         deviceModel: ctx.deviceModel ?? undefined,
         sendReport: ctx.autoSwitchSendPacket,
         lastManualSaveAt: ctx.lastManualSaveAt,

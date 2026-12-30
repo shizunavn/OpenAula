@@ -154,9 +154,10 @@ export function validateDeviceRequest(input: unknown): {
     ([0x90, 0x87].includes(c) && z === 0) ||
     ([0x1a, 0x9a].includes(c) && z <= 2) ||
     (c === 0x05 && z === 0) ||
+    (z===34 && ((c===0x84 && n===0)||(c===4 && n===1 && d[0]<=1))) ||
     ([0x04, 0x84].includes(c) && [1, 6, 17, 19, 21, 23, 24, 25, 29, 30].includes(z)) ||
     ([0x06, 0x86].includes(c) && z === 0) ||
-    (c === 0x82 && [1, 2, 3, 4, 6, 8, 9].includes(z)) ||
+    (c === 0x82 && ([1, 2, 3, 4, 6, 8, 9].includes(z) || (n === 0 && [10,13,15].includes(z)))) ||
     (c === 0x08 && ((z === 1 && n > 0) || (z === 2 && n === 3)));
   if (!allowed) {
     throw Error('Unsupported configuration command');

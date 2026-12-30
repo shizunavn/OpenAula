@@ -93,3 +93,13 @@ test('native Rhythm hero84Extras table matches HERO84_COLOR_SOURCES', async () =
   const expected = Object.entries(HERO84_COLOR_SOURCES).map(([id, source]) => [HERO84_KEY_POSITIONS[id], HERO84_KEY_POSITIONS[source]])
   assert.deepEqual(pairs.sort((a, b) => a[0] - b[0]), expected.sort((a, b) => a[0] - b[0]))
 })
+
+test('HERO75 covers all 84 positions including independent function and navigation colours', () => {
+  const colors = { ...frame68(() => '#123456'), F12: '#987654', End: '#abcdef' }
+  const result = prepareFrame(colors, undefined, 'hero75')
+  const ids = unpack(result.packets).groups.flatMap(group => group.ids)
+  assert.deepEqual(ids.sort((a,b)=>a-b),Object.values(HERO84_KEY_POSITIONS).sort((a,b)=>a-b))
+  assert.equal(result.keys.F12, colors.F12)
+  assert.equal(result.keys.End, colors.End)
+  assert.deepEqual(result.packets, prepareFrame(colors, undefined, 'hero84').packets)
+})

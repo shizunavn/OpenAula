@@ -1,3 +1,8 @@
+import { hero68DeviceManager, useHero68Device } from '../protocol/hero68/webhid';
+import { readSwitchCapabilities } from '../protocol/hero68/commands';
+import { decodeSwitchCapabilities } from '../protocol/hero68/codec';
+import { switchFirmwareId } from '../protocol/hero68/switchProfiles';
+import { readHero75Units } from '../protocol/hero68/hero75';
 import { SelectionActions } from '../app/components/SelectionActions';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Search } from 'lucide-react';
@@ -62,7 +67,45 @@ export function SwitchSelectorPage({
   const tr = useT();
   const [brandMenuOpen, setBrandMenuOpen] = useState(false);
   const brandFilterRef = useRef<HTMLDivElement>(null);
-  const modelOptions = useMemo(() => switchOptionsForModel(model), [model]);
+  const device = useHero68Device();
+  const live75 =
+    model === 'hero75' && device.state === 'connected' && device.detectedModel === 'hero75';
+  const [caps, setCaps] = useState<{
+    source: typeof device;
+    ids: number[];
+    precisionMm: number;
+    rtPrecisionMm: number;
+  } | null>(null);
+  useEffect(() => {
+    if (!live75) return;
+    let cancelled = false;
+    async function load() {
+      const read = (packet: Uint8Array, zone: number) =>
+        hero68DeviceManager.request(packet, 0x82, zone, 900);
+      const units = await readHero75Units(read);
+      if (cancelled) return;
+      const reply = await read(readSwitchCapabilities(), 3);
+      if (!cancelled)
+        setCaps({
+          source: device,
+          ids: decodeSwitchCapabilities(reply.data).supportedIds,
+          ...units
+        });
+    }
+    void load().catch(() => {
+      if (!cancelled) setCaps(null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [live75, device]);
+  const current = live75 && caps?.source === device ? caps : null;
+  const modelOptions = useMemo(() => {
+    const options = switchOptionsForModel(model);
+    return live75
+      ? options.filter(option => current?.ids.includes(switchFirmwareId(option.id)))
+      : options;
+  }, [model, live75, current]);
   const filteredSwitchOptions = useMemo(
     () =>
       modelOptions.filter(option => {
@@ -148,6 +191,18 @@ export function SwitchSelectorPage({
         <article className="settings-card switch-assignment-card">
           <div className="settings-card-head">
             <h2>{tr('Assign Switch Profiles')}</h2>
+            {live75 && (
+              <p>
+                {current ? (
+                  <>
+                    HERO75 · AP {current.precisionMm} mm · RT {current.rtPrecisionMm} mm ·{' '}
+                    {tr('Supported switch IDs')} {current.ids.join(', ') || '—'}
+                  </>
+                ) : (
+                  tr('Waiting for HERO75 firmware data. Reconnect by USB if unavailable.')
+                )}
+              </p>
+            )}
             <p>
               {tr(
                 'Select keys on the keyboard preview, then choose a calibration profile for your installed switches. The keyboard reports its saved profile IDs; it does not detect the physical switch model.'

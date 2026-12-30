@@ -1,3 +1,11 @@
+import sw24top from '../assets/switches/jade-emperor-top.png';
+import sw24front from '../assets/switches/jade-emperor-front.png';
+import sw22top from '../assets/switches/pink-king-top.png';
+import sw22front from '../assets/switches/pink-king-front.png';
+import sw14top from '../assets/switches/jade-king-top.png';
+import sw14front from '../assets/switches/jade-king-front.png';
+import sw5top from '../assets/switches/magneto-top.png';
+import sw5front from '../assets/switches/magneto-front.png';
 import clearFront from '../assets/switches/clear-front.png';
 import clearTop from '../assets/switches/clear-top.png';
 import blueFront from '../assets/switches/blue-front.png';
@@ -47,6 +55,10 @@ type SwitchOption = {
 };
 
 const SWITCH_IMAGES: Partial<Record<SwitchTone, { front: string; top: string }>> = {
+  'switch-5': { front: sw5front, top: sw5top },
+  'switch-14': { front: sw14front, top: sw14top },
+  'switch-22': { front: sw22front, top: sw22top },
+  'switch-24': { front: sw24front, top: sw24top },
   white: { front: whiteFront, top: whiteTop },
   black: { front: blackFront, top: blackTop },
   blue: { front: blueFront, top: blueTop },
@@ -57,7 +69,7 @@ const SWITCH_IMAGES: Partial<Record<SwitchTone, { front: string; top: string }>>
   uranus: { front: uranusFront, top: uranusTop },
   'switch-1': { front: jadeProFront, top: jadeProTop },
   'jade-pro': { front: jadeProFront, top: jadeProTop },
-  'switch-14': { front: jadeProFront, top: jadeProTop },
+
   'switch-60': { front: snowgodFront, top: snowgodTop },
   'switch-62': { front: icejadeFront, top: icejadeTop },
   'switch-59': { front: lingyunFront, top: lingyunTop },
@@ -79,9 +91,7 @@ const SWITCH_NOTES: Partial<Record<SwitchTone, string>> = {
   'switch-76': 'ID 76 · 3.4 mm · HERO 68 XS v1.17 preset'
 };
 
-const SWITCH_OPTIONS: SwitchOption[] = ALL_HERO68_SWITCH_PROFILES.filter(
-  option => ![5, 22, 24].includes(option.firmwareId)
-).map(option => ({
+const SWITCH_OPTIONS: SwitchOption[] = ALL_HERO68_SWITCH_PROFILES.map(option => ({
   id: option.id,
   name: option.name,
   fullName: `${option.name} Switch`,

@@ -654,7 +654,9 @@ class Hero68HallStream {
         .filter(id => HERO84_KEY_POSITIONS[id] !== undefined)
         .map(id => [id, HERO84_KEY_POSITIONS[id]] as const);
       defaultPositionMap = Object.fromEntries(entries);
-    } else if (hero68DeviceManager.getSnapshot().detectedModel === 'hero84') {
+    } else if (
+      ['hero84', 'hero75'].includes(hero68DeviceManager.getSnapshot().detectedModel ?? '')
+    ) {
       defaultPositionMap = HERO84_KEY_POSITIONS;
     } else {
       defaultPositionMap = HERO68_KEY_POSITIONS;

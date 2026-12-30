@@ -25,12 +25,10 @@ import {
   type XsydFieldWrite
 } from '../../src/protocol/xsyd/features';
 import type { SavedKeyboardProfile, StoredProfileRecord } from '../../src/state/profileTypes';
-import {
-  validateAutoSwitchRequest,
-  WriteBlockedError
-} from '../deviceRequests';
+import { validateAutoSwitchRequest, WriteBlockedError } from '../deviceRequests';
 
 export interface HardwareTransport {
+  checkHero75?: (profiles: string[]) => Promise<{ precisionMm: number; rtPrecisionMm: number }>;
   deviceModel?: HeroDeviceModelId | null;
   sendReport: (packet: Uint8Array) => Promise<Uint8Array | void>;
   lastManualSaveAt?: number;
@@ -103,13 +101,13 @@ export function computeProfileHallSignature(
     const split = d.splitSensitivityByKey?.[keyId] ? '1' : '0';
     const press = (
       split === '1'
-        ? d.pressSensitivityByKey?.[keyId] ?? 0.5
-        : d.rapidSensitivityByKey?.[keyId] ?? 0.65
+        ? (d.pressSensitivityByKey?.[keyId] ?? 0.5)
+        : (d.rapidSensitivityByKey?.[keyId] ?? 0.65)
     ).toFixed(3);
     const rel = (
       split === '1'
-        ? d.releaseSensitivityByKey?.[keyId] ?? 0.55
-        : d.rapidSensitivityByKey?.[keyId] ?? 0.65
+        ? (d.releaseSensitivityByKey?.[keyId] ?? 0.55)
+        : (d.rapidSensitivityByKey?.[keyId] ?? 0.65)
     ).toFixed(3);
     const dz = d.deadzoneEnabledByKey?.[keyId] === false ? '0' : '1';
     const topDz = (d.topDeadzoneByKey?.[keyId] ?? 0).toFixed(3);
@@ -120,7 +118,7 @@ export function computeProfileHallSignature(
 }
 
 function xsydSwitchCurveId(switchId: SwitchProfileId): number {
-  const found = WIN68_SWITCH_PROFILES.find((s) => s.id === switchId);
+  const found = WIN68_SWITCH_PROFILES.find(s => s.id === switchId);
   return found?.xsydFirmwareId ?? 3;
 }
 
@@ -142,6 +140,7 @@ function xsydSwitchCurveId(switchId: SwitchProfileId): number {
  *      `0x15 (Switch) -> 0x13 (Actuation) -> 0x19 (Rapid Trigger) -> 0x16 (Deadzone)`.
  */
 export class ZeroWearHardwareExecutor {
+  private baselineModel = '';
   private lastAppliedHeroBaseline = new Map<string, HeroKeyHardwareState>();
   private lastCommittedXsydSlot3Baseline = new Map<string, HeroKeyHardwareState>();
   private cachedXsydSlot3ProfileUid: string | null = null;
@@ -170,9 +169,7 @@ export class ZeroWearHardwareExecutor {
 
   private pruneCommitWindow(nowMs: number): void {
     const oneHourAgo = nowMs - 3_600_000;
-    this.xsydSlot3CommitTimestamps = this.xsydSlot3CommitTimestamps.filter(
-      (t) => t >= oneHourAgo
-    );
+    this.xsydSlot3CommitTimestamps = this.xsydSlot3CommitTimestamps.filter(t => t >= oneHourAgo);
   }
 
   /**
@@ -276,6 +273,7 @@ export class ZeroWearHardwareExecutor {
     // Strategy B: AULA ByteTech v3 (HERO 68 HE / HERO 84 HE / HERO 68 XS)
     const heroSlot = Math.max(0, Math.min(2, targetSlot)) as ProfileSlot;
     if (profile.metadata.executionMode !== 'ram-stream') {
+      this.lastAppliedHeroBaseline.clear();
       const packet = selectProfile(heroSlot);
       validateAutoSwitchRequest(packet, 'bytetech');
       await transport.sendReport(packet);
@@ -287,9 +285,21 @@ export class ZeroWearHardwareExecutor {
     // Hard-locked `includeKeymap = false` (0x03 Remap and 0x05 Macro are strictly excluded)
     // Enforces strict write order: 0x15 (Switch) -> 0x13 (Actuation) -> 0x19 (RT) -> 0x16 (Deadzone)
     const keyIds = board.keyIds;
-    const precisionMm = board.performance.distanceUnitMm;
     const draft = profile.draft;
+    if (model === 'hero75' && !transport.checkHero75)
+      throw Error('HERO75: no live device validation');
+    const units =
+      model === 'hero75'
+        ? await transport.checkHero75!(
+            keyIds.map(id => draft.assignedSwitchesByKey?.[id] ?? 'white')
+          )
+        : undefined;
+    const precisionMm = units?.precisionMm ?? board.performance.distanceUnitMm;
 
+    const identity = [model, precisionMm, units?.rtPrecisionMm].join('/');
+    if (identity !== this.baselineModel) this.lastAppliedHeroBaseline.clear();
+    this.baselineModel = identity;
+    const pending = new Map<string, HeroKeyHardwareState>();
     const changedKeys: string[] = [];
     for (const keyId of keyIds) {
       const nextState: HeroKeyHardwareState = {
@@ -319,7 +329,7 @@ export class ZeroWearHardwareExecutor {
         Math.abs(prev.bottomDzMm - nextState.bottomDzMm) > 0.001
       ) {
         changedKeys.push(keyId);
-        this.lastAppliedHeroBaseline.set(keyId, nextState);
+        pending.set(keyId, nextState);
       }
     }
 
@@ -331,7 +341,10 @@ export class ZeroWearHardwareExecutor {
     const switchPackets = writeSwitchTypeBatch(
       changedKeys.map(
         keyId =>
-          [keyIdToPos(keyId, model), switchFirmwareId((draft.assignedSwitchesByKey?.[keyId] ?? 'white') as SwitchProfileId)] as const
+          [
+            keyIdToPos(keyId, model),
+            switchFirmwareId((draft.assignedSwitchesByKey?.[keyId] ?? 'white') as SwitchProfileId)
+          ] as const
       )
     );
     // 2. 0x13 Actuation Batch
@@ -362,7 +375,7 @@ export class ZeroWearHardwareExecutor {
               ? (draft.releaseSensitivityByKey?.[keyId] ?? 0.55)
               : rapid
             : 0,
-          precisionMm,
+          precisionMm: units?.rtPrecisionMm ?? precisionMm,
           global: true
         };
       })
@@ -381,12 +394,17 @@ export class ZeroWearHardwareExecutor {
     );
 
     const orderedBatch = [...switchPackets, ...actuationPackets, ...rtPackets, ...dzPackets];
-    for (const pkt of orderedBatch) {
-      validateAutoSwitchRequest(pkt, 'bytetech', true);
-      await transport.sendReport(pkt);
-      packets.push(pkt);
+    try {
+      for (const pkt of orderedBatch) {
+        validateAutoSwitchRequest(pkt, 'bytetech', true);
+        await transport.sendReport(pkt);
+        packets.push(pkt);
+      }
+    } catch (error) {
+      this.lastAppliedHeroBaseline.clear();
+      throw error;
     }
-
+    for (const [key, value] of pending) this.lastAppliedHeroBaseline.set(key, value);
     return { mode: 'ram-stream', packetsSent: packets.length, packets };
   }
 

@@ -1,4 +1,5 @@
 import { HERO68_BOARD, HERO68_XS_BOARD } from './models/hero68.board';
+import { HERO75_BOARD } from './models/hero75.board';
 import { HERO84_BOARD } from './models/hero84.board';
 import { WIN68_HE_MAX_BOARD } from './models/win68HeMax.board';
 import { WIN68_HE_BOARD, WIN68_HE_KZ_BOARD } from './models/witmod.board';
@@ -29,6 +30,7 @@ export {
 } from './shared/presets';
 export { assertBoardDescriptorValid, computeKeyCoordinates } from './shared/bytetechCatalog';
 export { HERO68_BOARD, HERO68_XS_BOARD } from './models/hero68.board';
+export { HERO75_BOARD } from './models/hero75.board';
 export { HERO84_BOARD } from './models/hero84.board';
 export {
   WIN68_HE_MAX_BOARD,
@@ -51,6 +53,7 @@ const BUILTIN_PROTECTED_IDS = new Set([
   'hero68',
   'hero68Xs',
   'hero84',
+  'hero75',
   'win68HeMax',
   'win68He',
   'win68HeKz',
@@ -114,6 +117,7 @@ export function unregisterBoard(modelId: string): boolean {
 registerBoard(HERO68_BOARD);
 registerBoard(HERO68_XS_BOARD);
 registerBoard(HERO84_BOARD);
+registerBoard(HERO75_BOARD);
 registerBoard(WIN68_HE_MAX_BOARD);
 // Base product before the KZ variant so a shared identity string resolves to it first.
 registerBoard(WIN68_HE_BOARD);
@@ -206,14 +210,19 @@ export function detectBoardFromUuid(data?: ArrayLike<number> | null): HeroDevice
     }
   }
   if (data[0] === 0x11 || data[0] === 0x12) {
-    if (data[5] === 0x05 || data[5] === 0x15) {
+    if (data[5] === 0x05) {
       return 'hero84';
     }
     if (data[5] === 0x03 || data[5] === 0x10) {
       return 'hero68';
     }
     for (const board of REGISTRY.values()) {
-      if (!board.localOnly && board.protocol !== 'hp' && data[5] === board.usb.modelByte) {
+      if (
+        board.id !== 'hero75' &&
+        !board.localOnly &&
+        board.protocol !== 'hp' &&
+        data[5] === board.usb.modelByte
+      ) {
         return board.id;
       }
     }
@@ -237,7 +246,10 @@ export function detectBoardFromProductName(productName?: string | null): HeroDev
   if (MAX_HE_NAME_PATTERN.test(productName)) {
     return null;
   }
-  if (/hero\s*(?:84|75)/i.test(productName)) {
+  if (/hero\s*75/i.test(productName)) {
+    return /^(?:aula\s*)?hero\s*75(?:\s*he)?$/i.test(normalized) ? 'hero75' : null;
+  }
+  if (/hero\s*84/i.test(productName)) {
     return 'hero84';
   }
   if (/hero\s*68/i.test(productName)) {

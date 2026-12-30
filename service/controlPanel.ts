@@ -351,7 +351,7 @@ export const serviceControlPanel = `<!doctype html>
 </div>
 <script>
 const vi=navigator.language.startsWith('vi'),labels={idle:['Ready','Sẵn sàng'],checking:['Checking for updates','Đang kiểm tra'],downloading:['Downloading','Đang tải'],verifying:['Verifying','Đang xác minh'],stopping:['Closing app safely','Đang đóng app an toàn'],installing:['Installing','Đang cài đặt'],restarting:['Restarting app','Đang mở lại app'],completed:['App is up to date','Ứng dụng đã cập nhật'], 'rolling-back':['Restoring previous version','Đang khôi phục bản cũ'],failed:['Update failed','Cập nhật thất bại']};
-const modelNames={hero68Xs:'AULA HERO 68 XS',hero68:'AULA HERO 68 HE',hero84:'AULA HERO 84 HE',win68HeMax:'AULA WIN 68 HE MAX',win68:'AULA WIN 68 HE MAX'};
+const modelNames={hero68Xs:'AULA HERO 68 XS',hero68:'AULA HERO 68 HE',hero75:'AULA HERO 75 HE',hero84:'AULA HERO 84 HE',win68HeMax:'AULA WIN 68 HE MAX',win68:'AULA WIN 68 HE MAX'};
 let pending=false;
 async function post(url,data={}){try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const result=await r.json();if(!r.ok)throw Error(result.error);await refresh();return result}catch(e){alert(e.message);throw e}}
 async function start(){try{const f=document.getElementById('file').files[0];const p=f?JSON.parse(await f.text()):{};await post('/start',p.profile||p)}catch(e){alert(e.message)}}

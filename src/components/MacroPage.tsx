@@ -78,6 +78,7 @@ export default function MacroPage() {
   const [deviceSaving, setDeviceSaving] = useState(false);
   const [deviceSynced, setDeviceSynced] = useState(false);
   const device = useHero68Device();
+  const keyboardName = device.detectedModel === 'hero75' ? 'HERO75' : 'HERO68';
   const recorder = useRef<{
     events: MacroEvent[];
     held: Set<string>;
@@ -289,24 +290,37 @@ export default function MacroPage() {
       }
       setDeviceSaving(true);
       try {
-        const packets = await syncHero68MacroLibrary(hero68DeviceManager, next);
-        setDeviceSynced(true);
+        const packets = await syncHero68MacroLibrary(
+          hero68DeviceManager,
+          next,
+          hero68DeviceManager.getSnapshot().detectedModel
+        );
+        setDeviceSynced(packets > 0);
         setNotice(
-          tr(
-            packets === 1
-              ? 'Saved locally and wrote the macro library to HERO68 ({count} packet).'
-              : 'Saved locally and wrote the macro library to HERO68 ({count} packets).',
-            {
-              count: packets
-            }
-          )
+          device.detectedModel === 'hero75'
+            ? packets
+              ? tr('HERO75 macro transfer confirmed ({count} packets).', { count: packets })
+              : tr('Empty library saved locally. No data sent.')
+            : tr(
+                packets === 1
+                  ? 'Saved locally and wrote the macro library to HERO68 ({count} packet).'
+                  : 'Saved locally and wrote the macro library to HERO68 ({count} packets).',
+                {
+                  count: packets
+                }
+              )
         );
         return true;
       } catch (e) {
         setError(
-          tr('Saved locally, but HERO68 macro sync failed: {error}', {
-            error: e instanceof Error ? e.message : String(e)
-          })
+          tr(
+            device.detectedModel === 'hero75'
+              ? 'HERO75 macro sync failed. Local copy saved. {error}'
+              : 'Saved locally, but HERO68 macro sync failed: {error}',
+            {
+              error: e instanceof Error ? e.message : String(e)
+            }
+          )
         );
         setNotice('');
         return false;
@@ -501,7 +515,10 @@ export default function MacroPage() {
               title="Macros"
               paragraphs={[
                 'Build a sequence of key presses, releases and delays. Record a sequence or add keystrokes, then edit each event.',
-                'Save keeps an editable local copy and, while HERO68 is connected, also writes the macro definition library with the recovered CMD 0x05 protocol. Assign saved macros to physical keys from Key Remap → Macros; the on-device playback mode and count are selected there. Preview only animates the sequence; it does not send keys to other applications.'
+                'Save keeps an editable local copy and, while HERO68 is connected, also writes the macro definition library with the recovered CMD 0x05 protocol. Assign saved macros to physical keys from Key Remap → Macros; the on-device playback mode and count are selected there. Preview only animates the sequence; it does not send keys to other applications.'.replace(
+                  'HERO68',
+                  keyboardName
+                )
               ]}
             />
           </h1>
@@ -579,7 +596,7 @@ export default function MacroPage() {
             <p className="macro-hardware-note">
               {tr(
                 'Connect HERO68 to write saved macro definitions to the keyboard, then use Key Remap → Macros to assign one to a key.'
-              )}
+              ).replace('HERO68', keyboardName)}
             </p>
           </section>
         ) : (
@@ -603,11 +620,17 @@ export default function MacroPage() {
               </label>
               <span className="macro-draft-badge">
                 {deviceSaving
-                  ? tr('Writing to HERO68…')
+                  ? tr('Writing to HERO68…').replace(
+                      'HERO68',
+                      device.detectedModel === 'hero75' ? 'HERO75' : 'HERO68'
+                    )
                   : dirty
                     ? tr('Draft')
                     : deviceSynced
-                      ? tr('Saved to HERO68')
+                      ? tr('Saved to HERO68').replace(
+                          'HERO68',
+                          device.detectedModel === 'hero75' ? 'HERO75' : 'HERO68'
+                        )
                       : tr('Saved locally')}
               </span>
               <div>
@@ -655,7 +678,10 @@ export default function MacroPage() {
                   {deviceSaving
                     ? tr('Saving…')
                     : device.state === 'connected' && !dirty && !deviceSynced
-                      ? tr('Sync to HERO68')
+                      ? tr('Sync to HERO68').replace(
+                          'HERO68',
+                          device.detectedModel === 'hero75' ? 'HERO75' : 'HERO68'
+                        )
                       : tr('Save macro')}
                 </button>
               </div>

@@ -30,7 +30,7 @@ const encoder = await bundle('src/protocol/hero68/hero68Encoder.ts')
 const codec = await bundle('src/protocol/hero68/codec.ts')
 
 test('both boards are offered with the documented key counts', () => {
-  assert.deepEqual(HERO_DEVICE_MODELS.map((model) => model.id), ['hero68', 'hero84'])
+  assert.deepEqual(HERO_DEVICE_MODELS.map((model) => model.id), ['hero68', 'hero84', 'hero75'])
   assert.equal(layouts.heroLayout('hero68').keyIds.length, 68)
   assert.equal(layouts.heroLayout('hero84').keyIds.length, 84)
 })
@@ -96,10 +96,10 @@ test('device model detection recognizes HERO68, HERO68 XS, and HERO84 UUIDs, rec
   assert.equal(detectHeroDeviceModelFromUuid([0x11, 0, 0, 0, 0, 0x10]), 'hero68')
   assert.equal(detectHeroDeviceModelFromUuid([0x12, 0, 0, 0, 0, 0x10, 0x01, 0x01]), 'hero68')
   assert.equal(detectHeroDeviceModelFromUuid([0x11, 0, 0, 0, 0, 0x05]), 'hero84')
-  assert.equal(detectHeroDeviceModelFromUuid([0x12, 0, 0, 0, 0, 0x15]), 'hero84')
+  assert.equal(detectHeroDeviceModelFromUuid([0x12, 0, 0, 0, 0, 0x15]), 'hero75')
   assert.equal(detectHeroDeviceModelFromUuid([0, 0, 0, 0, 0, 0]), null)
   assert.equal(detectHeroDeviceModelFromProductName('HERO 84 HE'), 'hero84')
-  assert.equal(detectHeroDeviceModelFromProductName('AULA HERO 75 HE'), 'hero84')
+  assert.equal(detectHeroDeviceModelFromProductName('AULA HERO 75 HE'), 'hero75')
   assert.equal(detectHeroDeviceModelFromProductName('HERO 68 HE'), 'hero68')
   assert.equal(detectHeroDeviceModelFromProductName('HERO 68 XS'), 'hero68')
   assert.equal(detectHeroDeviceModelFromProductName('AULA HERO 68 XS'), 'hero68')
@@ -208,7 +208,7 @@ test('registerBoard dynamically enables a 3rd keyboard model across layout, prot
 
   const mockHero75 = {
     ...hero68Board,
-    id: 'hero75',
+    id: 'mock75',
     aliases: undefined,
     name: 'Hero75',
     label: 'AULA HERO 75 HE (Mock)',
@@ -255,12 +255,12 @@ test('registerBoard dynamically enables a 3rd keyboard model across layout, prot
 
   layouts.registerBoard(mockHero75)
   try {
-    assert.equal(layouts.getBoard('hero75').capabilities.keyCount, 75)
-    assert.equal(layouts.heroLayout('hero75').keyIds.length, 75)
-    assert.equal(layouts.detectBoardFromUuid([0x11, 0, 0, 0, 0, 0x09]), 'hero75')
-    assert.equal(layouts.detectBoardFromProductName('AULA HERO 75 MOCK'), 'hero75')
+    assert.equal(layouts.getBoard('mock75').capabilities.keyCount, 75)
+    assert.equal(layouts.heroLayout('mock75').keyIds.length, 75)
+    assert.equal(layouts.detectBoardFromUuid([0x11, 0, 0, 0, 0, 0x09]), 'mock75')
+    assert.equal(layouts.detectBoardFromProductName('AULA HERO 75 MOCK'), 'mock75')
   } finally {
-    layouts.unregisterBoard('hero75')
+    layouts.unregisterBoard('mock75')
   }
 })
 
@@ -296,7 +296,7 @@ test('persistence loadOpenHeroState and saveOpenHeroState preserve v1 schema com
 test('ALL_DEVICE_MODELS lists every selectable board in UI dropdown order', () => {
   assert.deepEqual(
     ALL_DEVICE_MODELS.map((model) => model.id),
-    ['hero68', 'hero68Xs', 'hero84', 'win68HeMax', 'win68He', 'win68HeKz', 'win60Se']
+    ['hero68', 'hero68Xs', 'hero84', 'hero75', 'win68HeMax', 'win68He', 'win68HeKz', 'win60Se']
   )
   assert.equal(HERO68_XS_DEVICE_MODEL.id, 'hero68Xs')
   assert.equal(HERO68_XS_DEVICE_MODEL.label, 'AULA HERO 68 XS')
@@ -331,7 +331,7 @@ test('formatMillimeters and rapidTriggerValuesForModel round HERO 68 XS to 0.005
   assert.equal(helpers.clampRapidTriggerForModel(0.172, 'hero68Xs'), 0.17)
   assert.equal(helpers.clampRapidTriggerForModel(0.173, 'hero68Xs'), 0.175)
 
-  for (const nonXsModel of ['hero68', 'hero84', 'win68HeMax']) {
+  for (const nonXsModel of ['hero68', 'hero84', 'hero75', 'win68HeMax']) {
     const stdValues = helpers.rapidTriggerValuesForModel(nonXsModel)
     assert.equal(stdValues[0], 0.01)
     assert.equal(helpers.snapToAllowedValue(0.005, stdValues), 0.01)

@@ -1,5 +1,24 @@
 // English baseline dictionary for Profile UI & Auto-Profile strings
 export const EN_PROFILES_AND_SERVICE: Readonly<Record<string, string>> = {
+  'HERO75 macro transfer confirmed ({count} packets).':
+    'HERO75 macro transfer confirmed ({count} packets).',
+  'Empty library saved locally. No data sent.': 'Empty library saved locally. No data sent.',
+  'HERO75 macro sync failed. Local copy saved. {error}':
+    'HERO75 macro sync failed. Local copy saved. {error}',
+  'Only rates reported by HERO75 are enabled. USB may reconnect.':
+    'Only rates reported by HERO75 are enabled. USB may reconnect.',
+  'Sync side lights with the keys': 'Sync side lights with the keys',
+  'Side sync could not be verified. Refresh device settings.':
+    'Side sync could not be verified. Refresh device settings.',
+  'Supported switch IDs': 'Supported switch IDs',
+  'Waiting for HERO75 firmware data. Reconnect by USB if unavailable.':
+    'Waiting for HERO75 firmware data. Reconnect by USB if unavailable.',
+  'Polling rate is read-only for this model until write support is verified.':
+    'Polling rate is read-only for this model until write support is verified.',
+  'Could not verify the connected keyboard model. Writes are blocked until it reconnects.':
+    'Could not verify the connected keyboard model. Writes are blocked until it reconnects.',
+  'Could not verify the connected keyboard model. Reconnect it and try again.':
+    'Could not verify the connected keyboard model. Reconnect it and try again.',
   Press: 'Press',
   Release: 'Release',
   'Move up': 'Move up',

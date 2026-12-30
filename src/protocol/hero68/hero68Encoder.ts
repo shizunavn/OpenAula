@@ -95,7 +95,8 @@ export const hero68ProtocolEncoder: Hero68ProtocolEncoder = {
     const precisionMm =
       snapshot.precisionMm ??
       (model != null ? (model === 'hero68Xs' ? 0.005 : 0.01) : getHero68DistanceUnitMm());
-    const minRtMm = precisionMm <= 0.005 ? 0.005 : 0.01;
+    const rtPrecisionMm = snapshot.rtPrecisionMm ?? precisionMm;
+    const minRtMm = model === 'hero75' ? rtPrecisionMm : precisionMm <= 0.005 ? 0.005 : 0.01;
 
     // Mirror the official AULA sync functions instead of sending one HID
     // transaction per key. Keep the exact batch ordering:
@@ -126,7 +127,7 @@ export const hero68ProtocolEncoder: Hero68ProtocolEncoder = {
         enabled: key.rapidTriggerEnabled,
         releaseMm,
         pressMm,
-        precisionMm,
+        precisionMm: rtPrecisionMm,
         global: true
       };
     });
@@ -152,7 +153,8 @@ export async function hydrateFromDevice(
   profileSlot: ProfileSlot,
   keyIds: readonly string[] = HERO68_KEY_IDS,
   model?: HeroDeviceModelId,
-  precisionMm: number = getHero68DistanceUnitMm() || HERO68_DISTANCE_UNIT_MM
+  precisionMm: number = getHero68DistanceUnitMm() || HERO68_DISTANCE_UNIT_MM,
+  rtPrecisionMm = precisionMm
 ): Promise<Map<string, HydratedKeySettings>> {
   // Profile is session state: select it first, then read layer 0.
   await requester.request(selectProfile(profileSlot), 0x10, 0);
@@ -167,8 +169,19 @@ export async function hydrateFromDevice(
     hydrated.set(keyId, current);
     return current;
   };
+  function validateBatch(keys: number[], data: Uint8Array, size: number) {
+    if (model !== 'hero75') return;
+    const pending = new Set(keys);
+    for (let i = 0; i < data.length; i += size) {
+      if (i + size > data.length || !pending.delete((data[i] << 8) | data[i + 1])) {
+        throw Error('HERO75: invalid performance readback position or record size');
+      }
+    }
+    if (pending.size) throw Error('HERO75: incomplete performance readback');
+  }
   for (const keys of chunk(positions, 11)) {
     const reply = await requester.request(readActuation(keys), 0x93, 0);
+    validateBatch(keys, reply.data, 5);
     for (const record of decodeActuationRecords(reply.data)) {
       const target = settingsForPos(record.keyId);
       if (target) {
@@ -178,13 +191,14 @@ export async function hydrateFromDevice(
   }
   for (const keys of chunk(positions, 6)) {
     const reply = await requester.request(readRapidTrigger(keys), 0x99, 0);
+    validateBatch(keys, reply.data, 8);
     for (const record of decodeRapidTriggerRecords(reply.data)) {
       const target = settingsForPos(record.keyId);
       if (!target) {
         continue;
       }
-      const releaseMm = scaleUnitsToMm(record.releaseUnits, precisionMm);
-      const pressMm = scaleUnitsToMm(record.pressUnits, precisionMm);
+      const releaseMm = scaleUnitsToMm(record.releaseUnits, rtPrecisionMm);
+      const pressMm = scaleUnitsToMm(record.pressUnits, rtPrecisionMm);
       target.rapidTriggerEnabled = record.enabled !== 0;
       target.releaseSensitivityMm = releaseMm;
       target.pressSensitivityMm = pressMm;
@@ -194,6 +208,7 @@ export async function hydrateFromDevice(
   }
   for (const keys of chunk(positions, 6)) {
     const reply = await requester.request(readDeadZone(keys), 0x96, 0);
+    validateBatch(keys, reply.data, 8);
     for (const record of decodeDeadZoneRecords(reply.data)) {
       const target = settingsForPos(record.keyId);
       if (!target) {

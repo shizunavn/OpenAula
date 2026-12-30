@@ -25,6 +25,7 @@ export type DeviceConfigurationSnapshot = {
   model?: HeroDeviceModelId;
   /** Optional host-facing distance unit override (e.g. `0.005` on HERO 68 XS, `0.01` on HERO 68 HE). */
   precisionMm?: number;
+  rtPrecisionMm?: number;
 };
 export type Hero68ProtocolEncoder = {
   /**

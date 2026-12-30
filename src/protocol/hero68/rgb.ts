@@ -1,3 +1,4 @@
+import { hero75Info } from './hero75';
 import { buildReport, checksum, u16be } from './codec';
 import {
   allRegisteredKeyPositions,
@@ -28,6 +29,7 @@ export type RgbZone = {
 export type RgbProfile = {
   keys: RgbZone;
   side: RgbZone;
+  sideCount?: number;
   colors: Record<string, RgbColor>;
   presetColors?: Record<number, Record<string, RgbColor>>;
   custom?: CustomRgbConfiguration;
@@ -151,7 +153,7 @@ export function mergeRgb(fresh: RgbProfile, draft?: RgbProfile, dirty?: RgbDirty
   }
   return result;
 }
-export function rgbModePacket(zone: 1 | 6, config: RgbZone) {
+export function rgbModePacket(zone: 1 | 6, config: RgbZone, model?: HeroDeviceModelId) {
   const rawMode =
     zone === 1 && config.mode >= 100 ? mapModeToHero68Hardware(config.mode) : config.mode;
   const { mix, rgb, brightness, speed } = config;
@@ -174,7 +176,7 @@ export function rgbModePacket(zone: 1 | 6, config: RgbZone) {
     zone,
     data: [rawMode, config.mixValue ?? (mix ? 7 : 0), ...rgb, brightness, speed]
   });
-  if (zone === 6 && mix) {
+  if (zone === 6 && mix && model !== 'hero75') {
     packet[6] = 4;
     packet[63] = checksum(packet.subarray(1, 63));
   }
@@ -274,11 +276,14 @@ export async function readRgbProfile(
   model?: HeroDeviceModelId
 ): Promise<RgbProfile> {
   const keys = await readZone(device, 1);
-  const side = await readZone(device, 6);
+  const counts = model === 'hero75' ? await hero75Info(device, 10).catch(() => null) : null;
+  const sideCount = counts && counts[1] !== 255 ? counts[1] : undefined;
+  const side = sideCount === 0 ? defaultRgb([]).side : await readZone(device, 6);
   const colors = await readRgbColors(device, ids, model);
   return {
     keys,
     side,
+    ...(sideCount !== undefined ? { sideCount } : {}),
     colors
   };
 }
@@ -298,6 +303,11 @@ export async function saveRgbProfile(
     next.custom = restoreCustomRgb(draft.custom, next);
   }
   const dirty = rgbChanges(draft, baseline, keyIds, model);
+  if (model === 'hero75' && dirty.side) {
+    const counts = await hero75Info(device, 10);
+    if (!counts[1] || counts[1] === 255) throw Error('HERO75: side LED count not confirmed');
+    next.sideCount = counts[1];
+  }
   if (dirty.colors.length) {
     for (const packet of rgbColorPackets(draft.colors, dirty.colors, model)) {
       await device.request(packet, 6, 0);
@@ -321,7 +331,7 @@ export async function saveRgbProfile(
         name === 'keys' && draft.keys.mode >= 100
           ? { ...draft[name], mode: mapModeToHero68Hardware(draft[name].mode) }
           : draft[name];
-      await device.request(rgbModePacket(zone, hardwareZone), 4, zone);
+      await device.request(rgbModePacket(zone, hardwareZone, model), 4, zone);
       const actual = await readZone(device, zone);
       if (!sameRgbZone(actual, hardwareZone)) {
         throw Error(`${name} RGB readback mismatch`);

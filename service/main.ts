@@ -1,3 +1,4 @@
+import { checkHero75Performance } from '../src/protocol/hero68/hero75';
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
@@ -124,6 +125,12 @@ bridge = new NativeBridge(ctx, __dirname, {
   publishFrame: value => rgbController.publishFrame(value),
   publishGamepad: () => gamepadController.publishGamepad(),
   onFatalExit: exitCode => void shutdown(exitCode),
+});
+
+ctx.checkHero75 = profiles => exclusive(async () => {
+  if (!ctx.connected) await rgbController.connect();
+  if (ctx.deviceModel !== 'hero75') throw Error('HERO75: device changed');
+  return checkHero75Performance(packet => bridge.request(packet), profiles);
 });
 
 ctx.autoSwitchSendPacket = async packet => {

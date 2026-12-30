@@ -558,7 +558,7 @@ export function useDeviceSyncController({
     setDeviceActionError(
       detectedModel
         ? null
-        : 'Could not verify whether this keyboard is a HERO68 or HERO84. Writes are blocked until it reconnects.'
+        : 'Could not verify the connected keyboard model. Writes are blocked until it reconnects.'
     );
     if (targetModel !== deviceModel) {
       selectDeviceModel(targetModel);
@@ -697,7 +697,7 @@ export function useDeviceSyncController({
     if (!detectedModel) {
       setDeviceReadState('error');
       setDeviceActionError(
-        'Could not verify whether this keyboard is a HERO68 or HERO84. Reconnect it and try again.'
+        'Could not verify the connected keyboard model. Reconnect it and try again.'
       );
       return false;
     }

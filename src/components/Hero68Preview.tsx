@@ -20,7 +20,7 @@ import { TachyonContext } from '../app/TachyonContext';
 import { DeviceModelContext } from '../app/DeviceModelContext';
 
 const tachyonLightingFrames = Object.fromEntries(
-  (['hero68', 'hero68Xs', 'hero84', 'win68HeMax', 'win68'] as const).map(model => [
+  (['hero68', 'hero68Xs', 'hero84', 'hero75', 'win68HeMax', 'win68'] as const).map(model => [
     model,
     Object.fromEntries(
       heroLayout(model)
@@ -601,7 +601,7 @@ export default function Hero68Preview({
     <>
       <div
         ref={previewRef}
-        className={`hero68-preview-wrap is-${model} ${model === 'hero68Xs' ? 'is-hero68' : ''} ${marqueeRect ? 'is-marquee-dragging' : ''}`}
+        className={`hero68-preview-wrap is-${model} ${model === 'hero68Xs' ? 'is-hero68' : model === 'hero75' ? 'is-hero84' : ''} ${marqueeRect ? 'is-marquee-dragging' : ''}`}
         aria-label={`${keyboard.model.label} RGB preview`}
         onPointerDown={handleStagePointerDown}
         style={

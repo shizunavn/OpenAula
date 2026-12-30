@@ -132,7 +132,7 @@ export function createRgbController({
       } catch {}
     }
     if (!detected) {
-      throw Error('Device is not a supported HERO68/HERO84 keyboard');
+      throw Error('Device is not a supported HERO68/HERO75/HERO84 keyboard');
     }
     if (detected === 'hero68' && !isXs) {
       try {
@@ -352,7 +352,7 @@ export function createRgbController({
     const keys: Record<string, string> = Object.fromEntries(
       HERO68_KEY_IDS.map((id, i) => [id, colors[i]]),
     );
-    if (ctx.deviceModel === 'hero84') {
+    if (ctx.deviceModel === 'hero84' || ctx.deviceModel === 'hero75') {
       for (const [id, source] of Object.entries(HERO84_COLOR_SOURCES)) {
         keys[id] = keys[source];
       }

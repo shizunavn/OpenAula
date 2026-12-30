@@ -1,3 +1,4 @@
+import { readHero75Rate, setHero75Rate } from '../../protocol/hero68/hero75';
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import {
   hpDriver,
@@ -130,6 +131,8 @@ export function useDeviceSettings({
     if (xsydDeviceManager.connected) {
       return readXsydPollingRate(xsydDeviceManager);
     }
+    if (hero68DeviceManager.getSnapshot().detectedModel === 'hero75')
+      return readHero75Rate(hero68DeviceManager);
     const report = await hero68DeviceManager.request(readPollingRate(), 0x84, 0x17, 1000);
     const level = report.data[0] ?? 3;
     const rate = POLLING_RATES[level];
@@ -198,6 +201,11 @@ export function useDeviceSettings({
       // immediately re-enumerates USB with the new bInterval before readback (50 07).
       const actual = await xsydDeviceManager.writePollingRate(rate, 7000);
       setDevicePollingRateState(actual);
+      return;
+    }
+    if (hero68DeviceManager.getSnapshot().detectedModel === 'hero75') {
+      await setHero75Rate(hero68DeviceManager, rate);
+      setDevicePollingRateState(rate);
       return;
     }
     // Firmware 0323 immediately re-enumerates USB after a polling write; waiting

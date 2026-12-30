@@ -128,11 +128,13 @@ export default function BackgroundServicePage({
   const keyboardName =
     activeModel === 'win68HeMax'
       ? 'WIN 68 HE MAX'
-      : activeModel === 'hero84'
-        ? 'HERO84'
-        : activeModel === 'hero68Xs' || heroDevice.isXs
-          ? 'HERO 68 XS'
-          : 'HERO68';
+      : activeModel === 'hero75'
+        ? 'HERO 75 HE'
+        : activeModel === 'hero84'
+          ? 'HERO84'
+          : activeModel === 'hero68Xs' || heroDevice.isXs
+            ? 'HERO 68 XS'
+            : 'HERO68';
   useEffect(() => {
     if (!online) {
       setDriver('unknown');

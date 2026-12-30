@@ -11,6 +11,7 @@ const BUILTIN_THUMBNAILS: Readonly<Record<string, string>> = {
   hero68Xs: hero68XsThumb,
   hero68xs: hero68XsThumb,
   hero84: hero84Thumb,
+  hero75: hero84Thumb,
   win68HeMax: win68Thumb,
   win68: win68Thumb,
   win68He: win68HeThumb,

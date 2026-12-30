@@ -383,8 +383,8 @@ export const HERO84_BOARD: BoardDescriptor = {
     usagePage: BYTETECH_USAGE_PAGE,
     usage: BYTETECH_USAGE,
     reportId: BYTETECH_REPORT_ID,
-    productNames: ['HERO 84 HE', 'AULA HERO 84 HE', 'AULA HERO 75 HE', 'AULA Hero84'],
-    deviceUuids: ['110000000005', '120000000015'],
+    productNames: ['HERO 84 HE', 'AULA HERO 84 HE', 'AULA Hero84'],
+    deviceUuids: ['110000000005'],
     modelByte: 0x05
   },
   capabilities: {

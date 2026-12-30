@@ -111,3 +111,46 @@ test('saving Meteor for all 68 keys writes only ID 13 and reads back all keys in
   assert.equal(readback.size,68)
   for(const settings of readback.values())assert.equal(settings.switchProfile,'white')
 })
+
+const hero75 = await bundle('src/protocol/hero68/hero75.ts')
+const hero75Ids = Object.keys(positions.keyPositionsForModel('hero75'))
+test('HERO75 queries separate RT/AP units and gates unsupported calibration IDs',async()=>{
+  const read = async (packet, zone) => {
+    assert.equal(codec.decodeReport(packet).command,0x82)
+    assert.equal(codec.decodeReport(packet).zone,zone)
+    return {data:Uint8Array.from(({3:[0,32],6:[5],8:[10]})[zone])}
+  }
+  assert.deepEqual(await hero75.checkHero75Performance(read,['white']),{precisionMm:0.01,rtPrecisionMm:0.005})
+  await assert.rejects(hero75.checkHero75Performance(read,['switch-27']),/switch ID 27/)
+  await assert.rejects(hero75.readHero75Units(async()=>({data:Uint8Array.of(0)})),/precision/)
+})
+
+test('HERO75 all 84 keys round-trip split RT, AP, deadzones and raw switch IDs independently',async()=>{
+  const keys = hero75Ids.map((keyId,i)=>({keyId,actuationMm:(100+i)/100,rapidTriggerEnabled:i%3!==0,
+    splitSensitivity:true,pressSensitivityMm:0.105,releaseSensitivityMm:0.21,
+    deadzoneEnabled:true,topDeadzoneMm:0.12,bottomDeadzoneMm:0.07,switchProfile:'switch-201'}))
+  const sizes = {21:3,19:5,25:8,22:8}
+  const records = new Map()
+  for(const hex of encoder.hero68ProtocolEncoder.encodeSave({keys,profileSlot:2,model:'hero75',precisionMm:0.01,rtPrecisionMm:0.005})){
+    const {command,data}=codec.decodeReport(Buffer.from(hex,'hex'))
+    if(command===16)continue
+    const n=sizes[command]; assert.ok(n)
+    for(let i=0;i<data.length;i+=n)records.set([command+128,data[i],data[i+1]].join(),Array.from(data.slice(i,i+n)))
+  }
+  assert.equal(records.size,84*4)
+  const requester={async request(packet,command){
+    const {data}=codec.decodeReport(packet)
+    const result=[]
+    if(command!==16)for(let i=0;i<data.length;i+=2)result.push(...records.get([command,data[i],data[i+1]].join()))
+    return {data:Uint8Array.from(result)}
+  }}
+  const back=await encoder.hydrateFromDevice(requester,2,hero75Ids,'hero75',0.01,0.005)
+  assert.equal(back.size,84)
+  for(const key of keys){
+    const actual=back.get(key.keyId)
+    for(const field of ['actuationMm','rapidTriggerEnabled','switchProfile','deadzoneEnabled','topDeadzoneMm','bottomDeadzoneMm'])assert.equal(actual[field],key[field])
+    assert.equal(actual.pressSensitivityMm,key.rapidTriggerEnabled?0.105:0)
+    assert.equal(actual.releaseSensitivityMm,key.rapidTriggerEnabled?0.21:0)
+  }
+  await assert.rejects(encoder.hydrateFromDevice({async request(){return {data:new Uint8Array()}}},2,hero75Ids,'hero75'),/incomplete performance/)
+})

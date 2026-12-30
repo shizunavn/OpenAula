@@ -1,3 +1,11 @@
+import { useEffect, useState } from 'react';
+import {
+  hero75Rates,
+  hero75Info,
+  readHero75SideSync,
+  setHero75SideSync
+} from '../protocol/hero68/hero75';
+import { hero68DeviceManager, useHero68Device } from '../protocol/hero68/webhid';
 import { Toggle } from '../app/components/Toggle';
 import { useT } from '../i18n';
 import type { HeroDeviceModel } from '../keyboard/devices';
@@ -70,6 +78,48 @@ export function GeneralSettingsPage({
 }: GeneralSettingsPageProps) {
   const tr = useT();
   const board = getBoard(model.id);
+  const device = useHero68Device();
+  const live75 =
+    model.id === 'hero75' && device.detectedModel === 'hero75' && device.state === 'connected';
+  const [limits, setLimits] = useState<{
+    source: typeof device;
+    rates: PollingRate[];
+    side: number;
+    sync: boolean | null;
+  } | null>(null);
+  const [syncBusy, setSyncBusy] = useState(false);
+  const [syncError, setSyncError] = useState(false);
+  const liveLimits = live75 && limits?.source === device ? limits : null;
+  useEffect(() => {
+    if (!live75 || deviceSettingsState === 'reading' || deviceSettingsState === 'saving') return;
+    let cancelled = false;
+    async function load() {
+      const rates = await hero75Rates(hero68DeviceManager).catch(() => []);
+      if (cancelled) return;
+      const counts = await hero75Info(hero68DeviceManager, 10).catch(() => null);
+      if (cancelled) return;
+      const side = counts && counts[1] !== 255 ? counts[1] : 0;
+      const sync = side ? await readHero75SideSync(hero68DeviceManager).catch(() => null) : null;
+      if (!cancelled) setLimits({ source: device, rates, side, sync });
+    }
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [live75, device, deviceSettingsState]);
+  async function toggleSide() {
+    if (!liveLimits || liveLimits.sync === null || syncBusy) return;
+    setSyncBusy(true);
+    setSyncError(false);
+    try {
+      await setHero75SideSync(hero68DeviceManager, !liveLimits.sync);
+      setLimits({ ...liveLimits, sync: !liveLimits.sync });
+    } catch {
+      setSyncError(true);
+    } finally {
+      setSyncBusy(false);
+    }
+  }
   const isWin68 = board.protocol === 'xsyd';
   const busyOrDisconnected =
     !deviceConnected || deviceSettingsState === 'reading' || deviceSettingsState === 'saving';
@@ -85,7 +135,7 @@ export function GeneralSettingsPage({
           <p>
             {tr(
               'Device-wide HERO68 settings. Values are read from the keyboard and writes are verified with readback.'
-            )}
+            ).replace('HERO68', model.id === 'hero75' ? 'HERO75' : 'HERO68')}
           </p>
         </div>
         <button
@@ -99,23 +149,58 @@ export function GeneralSettingsPage({
       </div>
 
       <section className="general-settings-stack">
+        {liveLimits && liveLimits.side > 0 && (
+          <article className="settings-card wooting-settings-card">
+            <div className="device-setting-section first">
+              <div className="device-setting-copy">
+                <h2>
+                  {tr('Side lighting')} · {liveLimits.side} LED
+                </h2>
+                <p>{tr('Sync side lights with the keys')}</p>
+                {syncError && (
+                  <p role="alert">
+                    {tr('Side sync could not be verified. Refresh device settings.')}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                className="device-option-row"
+                aria-pressed={liveLimits.sync === true}
+                disabled={busyOrDisconnected || syncBusy || liveLimits.sync === null}
+                onClick={() => void toggleSide()}
+              >
+                {liveLimits.sync === null
+                  ? tr('Unavailable')
+                  : liveLimits.sync
+                    ? tr('On')
+                    : tr('Off')}
+              </button>
+            </div>
+          </article>
+        )}
         <article className="settings-card wooting-settings-card">
           <div className="device-setting-section first">
             <div className="device-setting-copy">
               <h2>{tr('Polling Rate')}</h2>
-              <p>
-                {hp
-                  ? tr('The keyboard may reconnect after a polling rate change.')
-                  : tr(
-                      'A higher polling rate lets the keyboard report to the computer more often. Changing it makes firmware 0323 briefly reconnect over USB.'
-                    )}
-              </p>
+              {model.id === 'hero75' && (
+                <p>{tr('Only rates reported by HERO75 are enabled. USB may reconnect.')}</p>
+              )}
+              {model.id !== 'hero75' && (
+                <p>
+                  {hp
+                    ? tr('The keyboard may reconnect after a polling rate change.')
+                    : tr(
+                        'A higher polling rate lets the keyboard report to the computer more often. Changing it makes firmware 0323 briefly reconnect over USB.'
+                      )}
+                </p>
+              )}
               {!model.capabilities.writablePollingRate && (
                 <p className="device-setting-hint">
                   {isWin68
                     ? tr('Unverified on WIN 68 HE MAX — blocked until USB capture is available.')
                     : tr(
-                        'HERO84: not verified. The official AULA driver has no polling-rate command for this board; it only reads the value. Changing it may show an error or be ignored.'
+                        'Polling rate is read-only for this model until write support is verified.'
                       )}
                 </p>
               )}
@@ -132,7 +217,11 @@ export function GeneralSettingsPage({
                   role="radio"
                   aria-checked={devicePollingRate === rate}
                   className={`device-option-row ${devicePollingRate === rate ? 'is-selected' : ''}`}
-                  disabled={pollingDisabled}
+                  disabled={
+                    pollingDisabled ||
+                    syncBusy ||
+                    (model.id === 'hero75' && !liveLimits?.rates.includes(rate))
+                  }
                   title={!model.capabilities.writablePollingRate ? tr('Unverified') : undefined}
                   onClick={() => void handlePollingRateChange(rate)}
                 >
