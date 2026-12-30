@@ -55,7 +55,16 @@ child.spawn=function(file,...args){
  const statistics=setInterval(()=>{
   emit('gamepad-status:'+JSON.stringify(status()));
   const eventsFile=path.join(dir,'fixture-events.json');
-  if(fs.existsSync(eventsFile)){const events=JSON.parse(fs.readFileSync(eventsFile,'utf8'));fs.unlinkSync(eventsFile);for(const event of events)emit(event)}
+  if(!fs.existsSync(eventsFile))return;
+  let events;
+  try {
+   events=JSON.parse(fs.readFileSync(eventsFile,'utf8'));
+  } catch(error) {
+   if(error instanceof SyntaxError)return; // The test can still be writing this batch.
+   throw error;
+  }
+  fs.unlinkSync(eventsFile);
+  for(const event of events)emit(event);
  },250);
  const fast=setInterval(()=>{if(streaming)emit('gamepad-input:'+JSON.stringify({...status(),sequence:++sequence}))},1000/60);
  p.kill=()=>{clearInterval(statistics);clearInterval(fast);p.stdout.end();p.emit('exit',0)};
