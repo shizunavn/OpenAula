@@ -7,7 +7,7 @@ export const EN_PROFILES_AND_SERVICE: Readonly<Record<string, string>> = {
   'Custom RGB hotkey': 'Custom RGB hotkey',
   'Rhythm Sync hotkey': 'Rhythm Sync hotkey',
   'Set hotkey': 'Set hotkey',
-  'Save profile lighting': 'Save profile lighting',
+  'Save profile lighting': 'Save lighting',
   'Save to library': 'Save to library',
   'Stop Rhythm': 'Stop Rhythm',
   'Update the Windows background service to use profiles and hotkeys.':
@@ -21,6 +21,7 @@ export const EN_PROFILES_AND_SERVICE: Readonly<Record<string, string>> = {
     'Profile-linked Rhythm Sync requires a HERO keyboard.',
   'Custom RGB profile': 'Custom RGB profile',
   'Profile {slot}': 'Profile {slot}',
+  'Active keyboard profile': 'Active on keyboard',
   'Linked to keyboard P{slot}': 'Linked to keyboard P{slot}',
   'Lighting for Profile {slot}': 'Lighting for Profile {slot}',
   'Lighting changes save automatically to this profile.':

@@ -1,7 +1,7 @@
 import { getBoards } from '../../src/keyboard/registry';
 import type { HeroDeviceModelId } from '../../src/keyboard/registry/types';
 import type { RgbProfile } from '../../src/protocol/hero68/rgb';
-import { RGB_PROFILE_SLOTS, type RgbProfileSlot } from '../../src/protocol/hero68/rgbProfileLinks';
+import { rgbProfileSlots, type RgbProfileSlot } from '../../src/protocol/hero68/rgbProfileLinks';
 import { normalizeProfile } from './profileNormalizer';
 
 export type RgbProfileBindings<Preset = RgbProfile> = {
@@ -13,11 +13,11 @@ export function loadProfileBindings<Preset>(saved: unknown, normalize: (value: u
   const models: Partial<Record<HeroDeviceModelId, RgbProfileBindings<Preset>>> = {};
   if (!saved || typeof saved !== 'object') return models;
   const values = saved as Record<string, unknown>;
-  for (const { id, protocol } of getBoards()) {
+  for (const { id } of getBoards()) {
     const value = values[id] as Partial<RgbProfileBindings<unknown>> | undefined;
-    if (protocol !== 'bytetech' || !value || typeof value.enabled !== 'boolean') continue;
+    if (!rgbProfileSlots(id).length || !value || typeof value.enabled !== 'boolean') continue;
     const profiles: RgbProfileBindings<Preset>['profiles'] = {};
-    for (const slot of RGB_PROFILE_SLOTS) {
+    for (const slot of rgbProfileSlots(id)) {
       try {
         if (value.profiles?.[slot]) profiles[slot] = normalize(value.profiles[slot]);
       } catch {

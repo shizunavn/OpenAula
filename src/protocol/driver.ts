@@ -370,7 +370,8 @@ export const xsydDriver: KeyboardProtocolDriver = {
   syncPrecision: async () => 0.01,
   resolveConnectedModel: (detectedModel, fallbackModel) => detectedModel ?? fallbackModel,
   sendLiveIdle: async () => {},
-  hydrate: (slot, keyIds) => hydrateFromXsydDevice(xsydDeviceManager, slot, keyIds),
+  hydrate: (slot, keyIds, _model, _options, alreadyActive) =>
+    hydrateFromXsydDevice(xsydDeviceManager, slot, keyIds, alreadyActive),
   saveConfiguration: snapshot => saveDeviceConfiguration(snapshot),
   savePerformanceAndVerify: async snapshot => {
     await saveDeviceConfiguration(snapshot);

@@ -3,7 +3,7 @@ import { release } from 'node:os';
 import { performance } from 'node:perf_hooks';
 import { CUSTOM_RGB_EFFECTS } from '../../src/keyboard/customRgb';
 import { isTachyonLightingWrite } from '../../src/protocol/hero68/tachyonLighting';
-import { getBoard, isBoardModelId } from '../../src/keyboard/registry';
+import { isBoardModelId } from '../../src/keyboard/registry';
 import { isRgbProfileSlot } from '../../src/protocol/hero68/rgbProfileLinks';
 import type { StoredProfileRecord } from '../../src/state/profileTypes';
 import { BRAND } from '../brand';
@@ -331,7 +331,7 @@ export function createServiceServer({
         const model = searchParams.get('model');
         const slotParam = searchParams.get('slot');
         const slot = slotParam === null ? NaN : Number(slotParam);
-        if (!isBoardModelId(model) || getBoard(model).protocol !== 'bytetech' || !isRgbProfileSlot(slot)) {
+        if (!isBoardModelId(model) || !isRgbProfileSlot(slot, model)) {
           throw Error('Invalid RGB profile setting.');
         }
         json(200, { profile: ctx.rgbProfileBindings[model]?.profiles[slot] ?? null });

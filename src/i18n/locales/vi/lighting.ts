@@ -20,7 +20,8 @@ export const VI_LIGHTING: Record<string, string> = {
     'Rhythm Sync theo profile cần bàn phím dòng HERO.',
   'Custom RGB profile': 'Hồ sơ RGB tùy chỉnh',
   'Profile {slot}': 'Hồ sơ {slot}',
-  'Linked to keyboard P{slot}': 'Gắn với hồ sơ bàn phím {slot}',
+  'Active keyboard profile': 'Bàn phím đang dùng',
+  'Linked to keyboard P{slot}': 'Theo bàn phím P{slot}',
   'Choose a profile, edit your keys, then use Save to profile. Wait for readback confirmation; a failed save keeps your edits available for retry.':
     'Chọn hồ sơ, chỉnh các phím rồi nhấn Lưu vào hồ sơ. Đợi xác nhận đọc lại; nếu lưu thất bại, các thay đổi được giữ lại để thử lại.',
   'Custom Effects, Rhythm Sync and Gamepad need the Windows background service. Open Settings > Background Service for setup. Gamepad also requires ViGEmBus.':

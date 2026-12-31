@@ -93,10 +93,11 @@ export const xsydProtocolEncoder: Hero68ProtocolEncoder = {
 export async function hydrateFromXsydDevice(
   requester: XsydRequester,
   profileSlot: ProfileSlot,
-  keyIds: readonly string[] = XSYD_KEYS.map(k => (k.code === 'F1' ? 'Fn' : k.code))
+  keyIds: readonly string[] = XSYD_KEYS.map(k => (k.code === 'F1' ? 'Fn' : k.code)),
+  alreadyActive = false
 ): Promise<Map<string, HydratedKeySettings>> {
   const handshake = await readXsydHandshake(requester);
-  await requester.request(buildXsydSelectProfileFrame(profileSlot));
+  if (!alreadyActive) await requester.request(buildXsydSelectProfileFrame(profileSlot));
 
   let globalActuationUm: number | undefined;
   try {

@@ -219,8 +219,8 @@ function ActiveRgbSettingsPage({
   useEffect(() => {
     onTabChange?.(tab);
   }, [tab, onTabChange]);
-  const linkModel = board.protocol === 'bytetech' ? model : undefined;
-  const profileSlot = isRgbProfileSlot(slot) ? slot : undefined;
+  const linkModel = board.protocol === 'bytetech' || isWin68 ? model : undefined;
+  const profileSlot = isRgbProfileSlot(slot, model) ? slot : undefined;
   const playback = useCustomRgbPlayback(
     value,
     onChange,
@@ -658,7 +658,10 @@ function ActiveRgbSettingsPage({
     XSYD_COLOR_SLOTS.slice(1).some(
       s => s.index === activeColorIndex && colorHex(s.rgb).toLowerCase() === activeHex.toLowerCase()
     );
-  const customLinks = status?.rgbProfileLinks;
+  const customLinks =
+    !isWin68 || status?.rgbProfileLinks?.supportsWin68Profiles
+      ? status?.rgbProfileLinks
+      : undefined;
   const customLinked = linkModel ? customLinks?.models[linkModel]?.enabled : false;
   const customActiveSlot = customLinks?.model === linkModel ? customLinks?.activeSlot : null;
   const showCustomProfiles = Boolean(linkModel && profileSlot !== undefined && onSelectProfileSlot);
@@ -690,6 +693,7 @@ function ActiveRgbSettingsPage({
         <RgbProfileBar
           key={linkModel}
           visible={customMode}
+          model={linkModel}
           mode="custom"
           links={customLinks}
           slot={profileSlot}

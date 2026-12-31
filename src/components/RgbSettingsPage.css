@@ -1227,7 +1227,6 @@
 }
 
 .rgb-profile-bar {
-  flex-wrap: wrap;
   gap: 7px 12px;
   color: var(--rgb-muted);
   font-size: 12px;
@@ -1266,11 +1265,13 @@
 .rgb-profile-picker {
   display: grid;
   grid-template-columns: 113px minmax(0, 1fr);
-  flex: 0 1 553px;
+  flex: 1 1 553px;
+  max-width: 553px;
 }
 
 .rgb-profile-tools {
   margin-inline-start: auto;
+  flex: none;
 }
 
 .rgb-profile-options {
@@ -1326,7 +1327,7 @@
   inline-size: 5px;
   block-size: 5px;
   border-radius: 50%;
-  background: #ffd95a;
+  background: #8ad3a5;
 }
 
 .rgb-settings-page .rgb-profile-bar .secondary-button {
@@ -1339,7 +1340,7 @@
 }
 
 .rgb-profile-shortcut {
-  min-inline-size: 190px;
+  gap: 6px;
 }
 
 .rgb-profile-shortcut kbd {
@@ -1356,14 +1357,76 @@
   color: #ffb2a4;
 }
 
-@container rgb-profiles (max-width: 640px) {
-  .rgb-profile-picker {
+.rgb-profile-bar[data-slots='4'] .rgb-profile-picker {
+  max-width: 700px;
+}
+
+.rgb-profile-bar[data-slots='4'] .rgb-profile-options {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@container rgb-profiles (max-width: 1190px) {
+  .rgb-restore-label,
+  .rgb-profile-bar[data-slots='4'] .rgb-profile-picker > span {
+    display: none;
+  }
+
+  .rgb-profile-bar[data-slots='4'] .rgb-profile-picker {
     grid-template-columns: minmax(0, 1fr);
+    max-width: 580px;
+  }
+}
+
+@container rgb-profiles (max-width: 1050px) {
+  .rgb-profile-picker > span,
+  .rgb-profile-shortcut > span {
+    display: none;
+  }
+
+  .rgb-profile-bar .rgb-profile-picker {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rgb-save-label {
+    display: none;
+  }
+}
+
+@container rgb-profiles (max-width: 890px) {
+  .rgb-profile-bar {
+    flex-wrap: wrap;
+  }
+
+  .rgb-profile-bar .rgb-profile-picker,
+  .rgb-profile-bar[data-slots='4'] .rgb-profile-picker {
     flex-basis: 100%;
+    max-width: none;
   }
 
   .rgb-profile-tools {
+    flex: 1 1 100%;
     margin-inline-start: 0;
+  }
+
+  .rgb-profile-bar .rgb-profile-tools .rgb-save-label,
+  .rgb-restore-label,
+  .rgb-profile-shortcut > span {
+    display: inline;
+  }
+}
+
+@container rgb-profiles (max-width: 470px) {
+  .rgb-profile-options button {
+    padding: 5px;
+    font-size: 11px;
+  }
+
+  .rgb-profile-active {
+    display: none;
+  }
+
+  .rgb-profile-options small {
+    overflow-wrap: anywhere;
   }
 }
 

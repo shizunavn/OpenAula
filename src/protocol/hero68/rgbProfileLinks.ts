@@ -1,14 +1,21 @@
+import { getBoard } from '../../keyboard/registry';
 import type { HeroDeviceModelId } from '../../keyboard/registry/types';
+import type { ProfileSlot } from './types';
 
-export const RGB_PROFILE_SLOTS = [0, 1, 2] as const;
-export type RgbProfileSlot = (typeof RGB_PROFILE_SLOTS)[number];
+export type RgbProfileSlot = ProfileSlot;
 
-export function isRgbProfileSlot(slot: unknown): slot is RgbProfileSlot {
-  return slot === 0 || slot === 1 || slot === 2;
+export function rgbProfileSlots(model: HeroDeviceModelId) {
+  const board = getBoard(model);
+  return board.protocol === 'bytetech' || board.id === 'win68HeMax' ? board.profiles.slots : [];
+}
+
+export function isRgbProfileSlot(slot: unknown, model: HeroDeviceModelId): slot is RgbProfileSlot {
+  return rgbProfileSlots(model).some(id => id === slot);
 }
 
 export type RgbProfileLinksStatus = {
   supportsProfileRead?: boolean;
+  supportsWin68Profiles?: boolean;
   model: HeroDeviceModelId | null;
   models: Partial<Record<HeroDeviceModelId, { enabled: boolean; savedSlots: RgbProfileSlot[] }>>;
   activeSlot: RgbProfileSlot | null;

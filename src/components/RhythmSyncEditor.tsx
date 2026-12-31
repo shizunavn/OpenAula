@@ -329,7 +329,10 @@ export default function RhythmSyncEditor({
   const locked = !isWin68 && !demo && (checking || !compatible);
   const serviceLive = Boolean(status?.mode === 'rhythm' && status.enabled);
   const live = serviceLive || xsydLive;
-  const links = status?.rhythmProfileLinks;
+  const links =
+    !isWin68 || status?.rhythmProfileLinks?.supportsWin68Profiles
+      ? status?.rhythmProfileLinks
+      : undefined;
   const linked = Boolean(linkModel && links?.models[linkModel]?.enabled);
   const serviceSlot = linked && links?.model === linkModel ? links?.activeSlot : null;
   const profileKey = serviceSlot != null ? `${draftKey}:${linkModel}:${serviceSlot}` : null;
@@ -779,6 +782,7 @@ export default function RhythmSyncEditor({
         <RgbProfileBar
           key={linkModel ?? 'rhythm'}
           visible={visible}
+          model={linkModel}
           mode="rhythm"
           links={links}
           disabled={busy || profileBusy || reconnecting || demo}

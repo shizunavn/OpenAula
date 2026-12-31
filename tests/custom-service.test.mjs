@@ -223,4 +223,38 @@ test('Custom service revisions, persistence and unchanged onboard restoration us
   assert.equal(resumed.value.rhythmConfiguration.brightness,63)
   const shutdown=await post('/shutdown');assert.equal(shutdown.code,200);await new Promise(r=>service.once('exit',r))
  })
+ await t.test('WIN68 MAX follows all four physical profiles in Custom and Rhythm',async()=>{
+  const model='win68HeMax',folder=path.join(dir,'max'),slotFile=path.join(folder,'fixture-profile-slot.json')
+  await mkdir(folder)
+  await writeFile(path.join(folder,'fixture-win68.json'),'true')
+  await writeFile(slotFile,'3')
+  service=spawn(process.execPath,['--require',path.resolve('tests/fixtures/gamepad-service-bridge.cjs'),path.join(dir,'service.cjs'),'--state-dir',folder,'--port','16915'],{windowsHide:true})
+  for(let i=0;i<80;i++){try{await readStatus();break}catch{await wait(50)}}
+  const ok=async(url,input)=>{const r=await post(url,input);assert.equal(r.code,200,r.value.error);return r.value}
+  const configuration={...defaultRhythm(),brightness:28}
+  const custom=await ok('/rgb/profile-links',{model,enabled:true,initialProfile:profile})
+  assert.deepEqual(custom.rgbProfileLinks.models[model].savedSlots,[0,1,2,3])
+  assert.equal(custom.rgbProfileLinks.activeSlot,3)
+  const rhythm=await ok('/rhythm/profile-links',{model,enabled:true,configuration})
+  assert.deepEqual(rhythm.rhythmProfileLinks.models[model].savedSlots,[0,1,2,3])
+  for(const url of ['/rgb/profile-links','/rhythm/profile-links']){
+   assert.equal((await post(url,{model,slot:4,configuration,profile})).code,400)
+  }
+  const fourth=structuredClone(profile)
+  fourth.custom.base.brightness=17
+  await ok('/mode',{mode:'custom',linkModel:model,slot:3,profile:fourth})
+  const read=await fetch(base+'/rgb/profile-links?model='+model+'&slot=3')
+  assert.equal((await read.json()).profile.custom.base.brightness,17)
+  await ok('/rhythm/start',{linkModel:model,slot:3,configuration:{...configuration,brightness:61}})
+  for(const slot of [0,1,2,3]){
+   await writeFile(slotFile,String(slot))
+   for(let i=0;i<60 && (await readStatus()).rhythmProfileLinks.activeSlot!==slot;i++)await wait(50)
+   const status=await readStatus()
+   assert.equal(status.rhythmProfileLinks.activeSlot,slot)
+   assert.equal(status.rhythmConfiguration.brightness,slot===3?61:28)
+  }
+  const restored=await ok('/rhythm/stop')
+  assert.equal(restored.customConfiguration.custom.base.brightness,17)
+  await ok('/shutdown');await new Promise(r=>service.once('exit',r))
+ })
 })

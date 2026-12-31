@@ -1,3 +1,5 @@
+import { decodeXsydProfileReply } from '../../src/protocol/xsyd/commands';
+import { decodeXsydFrame } from '../../src/protocol/xsyd/codec';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
@@ -323,6 +325,12 @@ export class NativeBridge {
   // sampling is armed.
   gamepadEnabled() {
     return this.ctx.gamepadState.enabled;
+  }
+
+  async readXsydSlot() {
+    const reply = await this.line('xsyd-profile-read');
+    if (!/^[0-9a-f]{128}$/.test(reply)) throw Error('Could not read WIN 68 HE MAX profile.');
+    return decodeXsydProfileReply(decodeXsydFrame(Buffer.from(reply, 'hex')));
   }
 
   async request(packet: Uint8Array, sendOnly = false) {

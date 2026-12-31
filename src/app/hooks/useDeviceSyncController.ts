@@ -820,7 +820,8 @@ export function useDeviceSyncController({
   async function followActiveProfile(slot: ProfileSlot) {
     if (profileBusyRef.current || slot === profileSlot) return false;
     const driver = getActiveConnectedDriver();
-    if (driver?.family !== 'bytetech' || !driver.viaService) return false;
+    if (driver?.family !== 'xsyd' && (driver?.family !== 'bytetech' || !driver.viaService))
+      return false;
 
     const currentDraft = currentProfileDraft();
     profileBusyRef.current = true;

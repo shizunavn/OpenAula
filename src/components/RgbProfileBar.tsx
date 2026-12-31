@@ -1,18 +1,20 @@
 import { useState, type KeyboardEvent } from 'react';
-import { Keyboard, Save, X } from 'lucide-react';
+import { Keyboard, Save, X, RotateCcw } from 'lucide-react';
 import { useI18n } from '../i18n';
 import {
   isRgbToggleHotkey,
-  RGB_PROFILE_SLOTS,
+  rgbProfileSlots,
   type RgbProfileLinksStatus,
   type RgbProfileSlot
 } from '../protocol/hero68/rgbProfileLinks';
+import type { HeroDeviceModelId } from '../keyboard/registry/types';
 import type { RgbServiceStatus } from '../protocol/rgbService';
 import { publishRgbServiceStatus } from '../protocol/rgbServiceState';
 import { RgbToolbarSlot } from './RgbWorkspace';
 
 type Props = {
   visible: boolean;
+  model?: HeroDeviceModelId;
   mode: 'custom' | 'rhythm';
   links?: RgbProfileLinksStatus;
   disabled?: boolean;
@@ -29,6 +31,7 @@ type Props = {
 
 export function RgbProfileBar({
   visible,
+  model,
   mode,
   links,
   disabled,
@@ -49,6 +52,7 @@ export function RgbProfileBar({
   const [savedSlot, setSavedSlot] = useState<RgbProfileSlot | undefined>();
   const unavailable = disabled || saving || !links;
   const hotkeyLabel = tr(mode === 'custom' ? 'Custom RGB hotkey' : 'Rhythm Sync hotkey');
+  const slots = model ? rgbProfileSlots(model) : [];
   const profileLabel = tr(mode === 'custom' ? 'Custom RGB profile' : 'Rhythm profile');
 
   async function save(write: () => Promise<RgbServiceStatus>, saved?: RgbProfileSlot) {
@@ -101,12 +105,12 @@ export function RgbProfileBar({
 
   return (
     <RgbToolbarSlot visible={visible} profile>
-      <div className="rgb-profile-bar">
+      <div className="rgb-profile-bar" data-slots={slots.length}>
         {onSelect && (
           <div className="rgb-profile-picker" role="group" aria-label={profileLabel}>
             <span>{profileLabel}</span>
             <div className="rgb-profile-options">
-              {RGB_PROFILE_SLOTS.map(id => (
+              {slots.map(id => (
                 <button
                   key={id}
                   type="button"
@@ -119,16 +123,18 @@ export function RgbProfileBar({
                 >
                   <span>{tr('Profile {slot}', { slot: id + 1 })}</span>
                   <small>
-                    {tr(linked ? 'Linked to keyboard P{slot}' : 'Keyboard profile {slot}', {
-                      slot: id + 1
-                    })}
+                    {tr(
+                      activeSlot === id
+                        ? 'Active keyboard profile'
+                        : linked
+                          ? 'Linked to keyboard P{slot}'
+                          : 'Keyboard profile {slot}',
+                      {
+                        slot: id + 1
+                      }
+                    )}
                   </small>
-                  {activeSlot === id && (
-                    <span
-                      className="rgb-profile-active"
-                      aria-label={tr('Active keyboard profile')}
-                    />
-                  )}
+                  {activeSlot === id && <span className="rgb-profile-active" aria-hidden="true" />}
                 </button>
               ))}
             </div>
@@ -171,7 +177,7 @@ export function RgbProfileBar({
               onKeyDown={record}
             >
               {recording ? (
-                tr('Press shortcutâ€¦')
+                tr('Press shortcutÃ¢â‚¬Â¦')
               ) : links?.hotkey ? (
                 <kbd>{links.hotkey}</kbd>
               ) : (
@@ -191,31 +197,32 @@ export function RgbProfileBar({
               </button>
             )}
           </div>
-          {onFollow && (
+          {onFollow && onSave && (
             <button
               type="button"
               className="secondary-button"
-              disabled={unavailable || !linked || !canSave || !onSave}
+              disabled={unavailable || !linked || !canSave}
               title={
                 !linked
                   ? tr(
                       'Turn on Follow keyboard profile to use different lighting for each profile.'
                     )
-                  : !onSave
-                    ? tr('Lighting changes save automatically to this profile.')
-                    : undefined
+                  : tr('Save profile lighting')
               }
               aria-label={
                 slot === undefined
                   ? undefined
                   : tr('Save lighting for Profile {slot}', { slot: slot + 1 })
               }
-              onClick={() => onSave && void save(onSave, slot)}
+              onClick={() => void save(onSave, slot)}
             >
-              <Save size={14} />{' '}
-              {savedSlot !== undefined && savedSlot === slot
-                ? tr('Saved')
-                : tr('Save profile lighting')}
+              <Save size={14} />
+              <span className="rgb-save-label">
+                {' '}
+                {savedSlot !== undefined && savedSlot === slot
+                  ? tr('Saved')
+                  : tr('Save profile lighting')}
+              </span>
             </button>
           )}
           {onRestoreDraft && (
@@ -223,9 +230,12 @@ export function RgbProfileBar({
               type="button"
               className="secondary-button"
               disabled={disabled || saving}
+              title={tr('Restore draft')}
+              aria-label={tr('Restore draft')}
               onClick={onRestoreDraft}
             >
-              {tr('Restore draft')}
+              <RotateCcw size={14} />
+              <span className="rgb-restore-label">{tr('Restore draft')}</span>
             </button>
           )}
         </div>

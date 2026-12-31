@@ -548,6 +548,39 @@ struct BridgeSession {
     return io(*device, outBuf, true, 100, count) && count == outBuf.size();
   }
 
+  // WIN68 MAX profile query (70 04) is read-only. Never use the emulated HERO slot.
+  void readXsydSlot() {
+    if (!device || !device->xsyd || device->output < 64 || device->input < 64) {
+      emitLine("error:WIN 68 HE MAX unavailable");
+      return;
+    }
+    const auto query = rhythm::xsydReport(0, {0x70, 0x04, 0xff, 0xff});
+    std::vector<unsigned char> out(device->output);
+    std::copy(query.begin(), query.end(), out.begin() + (device->output > 64 ? 1 : 0));
+    DWORD count = 0;
+    if (!io(*device, out, true, hall::XsydWriteTimeoutMs, count) || count != out.size()) {
+      emitLine("error:WIN 68 HE MAX profile query failed");
+      return;
+    }
+    const double deadline = rhythm::clockMs() + hall::XsydReplyBudgetMs;
+    std::vector<unsigned char> input(device->input);
+    while (rhythm::clockMs() < deadline) {
+      if (!io(*device, input, false, DWORD(std::max(1., deadline - rhythm::clockMs())), count))
+        break;
+      const auto offset = count > 64 ? 1u : 0u;
+      if (count < offset + 64)
+        continue;
+      const auto* data = input.data() + offset;
+      if (data[0] != rhythm::xsydMagic || data[2] != 0x80 || data[4] != 0 || data[5] != 0x70)
+        continue;
+      rhythm::Report reply{};
+      std::copy_n(data, reply.size(), reply.begin());
+      emitReport(reply);
+      return;
+    }
+    emitLine("error:WIN 68 HE MAX profile query timed out");
+  }
+
   void pollHallStep(double now) {
     auto ids = hallScheduler.batch(now);
     if (ids.empty()) {
@@ -1502,6 +1535,10 @@ struct BridgeSession {
       } else {
         emitLine("rgb-hotkey-ready");
       }
+      return;
+    }
+    if (line == "xsyd-profile-read") {
+      readXsydSlot();
       return;
     }
     if (line == "foreground-app") {

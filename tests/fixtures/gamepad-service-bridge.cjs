@@ -30,6 +30,12 @@ child.spawn=function(file,...args){
    if(delay)setTimeout(ready,delay);else ready();return
   }
   if(line==='gamepad-start'){enabled=true;saved.starts=(saved.starts??0)+1;persist()}if(line==='gamepad-stop'){enabled=false;saved.stops=(saved.stops??0)+1;persist()}
+  if(line==='xsyd-profile-read'){
+   const slot=JSON.parse(fs.readFileSync(path.join(dir,'fixture-profile-slot.json'),'utf8'));
+   const frame=Buffer.alloc(64);
+   frame.set([0x5c,4,0x80,0x14,0,0x70,slot,0xff]);
+   emit(frame.toString('hex'));return
+  }
   if(commands[line]){emit(commands[line]);return}
   if(line.startsWith('gamepad-config:')){emit('gamepad-configured');return}
   if(line.startsWith('gamepad-digital:')){saved.digitalCommand=line;saved.digitalReads=(saved.digitalReads??0)+1;persist();emit('gamepad-digital-ready');return}
@@ -37,7 +43,7 @@ child.spawn=function(file,...args){
   if(line.startsWith('gamepad-input-')){streaming=line==='gamepad-input-on';emit('gamepad-input-ready');return}
   if(/^[a-f0-9]{128}$/.test(line)){
    const b=Buffer.from(line,'hex'),data=[];
-   if(b[1]===0x82)data.push(17,0,0,0,0,3);
+   if(b[1]===0x82)data.push(17,0,0,0,0,fs.existsSync(path.join(dir,'fixture-win68.json'))?0x5c:3);
    if(b[1]===0x90){
     const physicalSlot=path.join(dir,'fixture-profile-slot.json');
     data.push(fs.existsSync(physicalSlot)?JSON.parse(fs.readFileSync(physicalSlot,'utf8')):saved.slot);

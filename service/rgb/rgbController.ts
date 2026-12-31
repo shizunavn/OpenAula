@@ -12,7 +12,7 @@ import type { RgbProfile } from '../../src/protocol/hero68/rgb';
 import {
   isRgbProfileSlot,
   isRgbToggleHotkey,
-  RGB_PROFILE_SLOTS,
+  rgbProfileSlots,
   type RgbProfileLinksStatus,
 } from '../../src/protocol/hero68/rgbProfileLinks';
 import type {
@@ -735,7 +735,7 @@ export function createRgbController({
     if (url === '/mode' && input.mode !== 'custom') {
       throw Error('Expected onboard or custom mode');
     }
-    if (url !== '/preset' && isBoardModelId(input.linkModel) && ctx.rgbProfileBindings[input.linkModel]?.enabled) {
+    if ((url !== '/preset' || ctx.deviceModel === 'win68HeMax') && isBoardModelId(input.linkModel) && ctx.rgbProfileBindings[input.linkModel]?.enabled) {
       if (!ctx.connected || ctx.deviceModel !== input.linkModel) await connect();
       if (ctx.deviceModel !== input.linkModel) throw Error('The connected keyboard does not match the selected model.');
       await syncLinkedProfile();
@@ -893,10 +893,11 @@ export function createRgbController({
     const profiles = rhythm ? ctx.rhythmProfileBindings : ctx.rgbProfileBindings;
     return {
       supportsProfileRead: true,
+      supportsWin68Profiles: true,
       model: ctx.deviceModel,
       models: Object.fromEntries(
         Object.entries(profiles).map(([model, entry]) => [
-          model, { enabled: entry.enabled, savedSlots: RGB_PROFILE_SLOTS.filter(slot => entry.profiles[slot]) }
+          model, { enabled: entry.enabled, savedSlots: isBoardModelId(model) ? rgbProfileSlots(model).filter(slot => entry.profiles[slot]) : [] }
         ]),
       ),
       activeSlot: ctx.connected ? ctx.activeRgbSlot : null,
@@ -907,9 +908,14 @@ export function createRgbController({
 
   async function refreshActiveRgbSlot() {
     try {
-      const { data } = await getBridge().request(readActiveProfile());
-      if (!isRgbProfileSlot(data[0])) throw Error('Keyboard did not report an onboard profile.');
-      ctx.activeRgbSlot = data[0];
+      const model = ctx.deviceModel;
+      if (!model) throw Error('No keyboard connected.');
+      const bridge = getBridge();
+      const slot = model === 'win68HeMax'
+        ? await bridge.readXsydSlot()
+        : (await bridge.request(readActiveProfile())).data[0];
+      if (!isRgbProfileSlot(slot, model)) throw Error('Keyboard did not report an onboard profile.');
+      ctx.activeRgbSlot = slot;
     } catch (error) {
       ctx.activeRgbSlot = null;
       throw error;
@@ -1012,8 +1018,8 @@ export function createRgbController({
       if (input.hotkey !== undefined) return configureHotkey('custom', input.hotkey);
 
       const { model, enabled, slot } = input;
-      if (!isBoardModelId(model) || getBoard(model).protocol !== 'bytetech') {
-        throw Error('Profile-linked Custom RGB requires a HERO keyboard.');
+      if (!isBoardModelId(model) || !rgbProfileSlots(model).length) {
+        throw Error('Profile-linked Custom RGB requires a HERO or WIN 68 HE MAX keyboard.');
       }
       const existing = ctx.rgbProfileBindings[model];
       const next = {
@@ -1024,17 +1030,18 @@ export function createRgbController({
         next.enabled = enabled;
         if (enabled && input.initialProfile !== undefined) {
           const initial = ctx.globalCustomProfile ?? normalizeProfile(input.initialProfile);
-          for (const linkedSlot of RGB_PROFILE_SLOTS) {
+          for (const linkedSlot of rgbProfileSlots(model)) {
             next.profiles[linkedSlot] ??= structuredClone(initial);
           }
         }
-      } else if (isRgbProfileSlot(slot)) {
+      } else if (isRgbProfileSlot(slot, model)) {
         if (!next.enabled) throw Error('Enable profile-linked Custom RGB first.');
         next.profiles[slot] = normalizeProfile(input.profile);
       } else {
         throw Error('Invalid RGB profile setting.');
       }
 
+      if (model === 'win68HeMax' && next.enabled && !ctx.connected) await connect().catch(() => {});
       const activeModel = ctx.connected && ctx.deviceModel === model;
       const previousSlot = ctx.activeRgbSlot;
       ctx.rgbProfileBindings[model] = next;
@@ -1062,8 +1069,8 @@ export function createRgbController({
     return exclusive(async () => {
       if (input.hotkey !== undefined) return configureHotkey('rhythm', input.hotkey);
       const { model, enabled, slot } = input;
-      if (!isBoardModelId(model) || getBoard(model).protocol !== 'bytetech') {
-        throw Error('Profile-linked Rhythm Sync requires a HERO keyboard.');
+      if (!isBoardModelId(model) || !rgbProfileSlots(model).length) {
+        throw Error('Profile-linked Rhythm Sync requires a HERO or WIN 68 HE MAX keyboard.');
       }
       const existing = ctx.rhythmProfileBindings[model];
       const next = { enabled: existing?.enabled ?? false, profiles: { ...existing?.profiles } };
@@ -1073,11 +1080,11 @@ export function createRgbController({
           const initial = input.configuration === undefined
             ? ctx.globalRhythmConfig
             : validateServiceRhythm(input.configuration);
-          for (const linkedSlot of RGB_PROFILE_SLOTS) {
+          for (const linkedSlot of rgbProfileSlots(model)) {
             next.profiles[linkedSlot] ??= structuredClone(initial);
           }
         }
-      } else if (isRgbProfileSlot(slot) && next.enabled) {
+      } else if (isRgbProfileSlot(slot, model) && next.enabled) {
         next.profiles[slot] = validateServiceRhythm(input.configuration);
       } else {
         throw Error('Invalid RGB profile setting.');
@@ -1137,13 +1144,13 @@ export function createRgbController({
         }
         if (ctx.mode === 'rhythm') return;
         if (ctx.mode === 'custom') {
-          if (ctx.deviceModel && getBoard(ctx.deviceModel).protocol === 'bytetech') {
+          if (ctx.deviceModel && rgbProfileSlots(ctx.deviceModel).length) {
             await runRgbModeRequest('/stop', {});
           }
           return;
         }
         if (!ctx.connected) await connect();
-        if (!ctx.deviceModel || getBoard(ctx.deviceModel).protocol !== 'bytetech') return;
+        if (!ctx.deviceModel || !rgbProfileSlots(ctx.deviceModel).length) return;
         await syncLinkedProfile();
         await selectLinkedProfile();
         if (ctx.profile) await runRgbModeRequest('/start', {});

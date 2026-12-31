@@ -37,7 +37,7 @@ export function useCustomRgbPlayback(
   linkModel?: HeroDeviceModelId
 ) {
   const { status, checking, reconnecting } = useRgbServiceState();
-  const target = linkModel && isRgbProfileSlot(slot) ? { linkModel, slot } : undefined;
+  const target = linkModel && isRgbProfileSlot(slot, linkModel) ? { linkModel, slot } : undefined;
   const links = status?.rgbProfileLinks;
   const canJoin =
     !linkModel ||
@@ -64,7 +64,7 @@ export function useCustomRgbPlayback(
   const readLinkedDraft = Boolean(
     editing &&
     linkModel &&
-    isRgbProfileSlot(slot) &&
+    isRgbProfileSlot(slot, linkModel) &&
     links?.models[linkModel]?.enabled &&
     links.models[linkModel]?.savedSlots.includes(slot) &&
     (!canJoin || status?.mode !== 'custom') &&
@@ -137,7 +137,7 @@ export function useCustomRgbPlayback(
           profile,
           id,
           revision,
-          linkModel && isRgbProfileSlot(slot) ? { linkModel, slot } : undefined
+          linkModel && isRgbProfileSlot(slot, linkModel) ? { linkModel, slot } : undefined
         ),
       status: publishRgbServiceStatus,
       state: next => {
@@ -175,7 +175,12 @@ export function useCustomRgbPlayback(
     previousEditing.current = editing;
   }, [editableStatus, busy, slot, editing]);
   useEffect(() => {
-    if (!readLinkedDraft || linkedDraftLoaded.current || !linkModel || !isRgbProfileSlot(slot)) {
+    if (
+      !readLinkedDraft ||
+      linkedDraftLoaded.current ||
+      !linkModel ||
+      !isRgbProfileSlot(slot, linkModel)
+    ) {
       setLoadingLinkedDraft(false);
       return;
     }
@@ -332,7 +337,7 @@ export function useCustomRgbPlayback(
       if (token !== action.current) {
         return false;
       }
-      if (isXsydContext) {
+      if (isXsydContext && !result.connected) {
         await startXsydCustomRgb(profile);
       }
       current.current = profile;
