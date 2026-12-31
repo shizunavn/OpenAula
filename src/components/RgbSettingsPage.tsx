@@ -1,12 +1,10 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { RotateCcw, Save } from 'lucide-react';
 import CustomRgbEditor from './CustomRgbEditor';
-import { CustomRgbProfileHotkeyCard } from './custom-rgb/CustomRgbProfileHotkeyCard';
-import {
-  isRgbProfileSlot,
-  RGB_PROFILE_SLOTS,
-  type RgbProfileSlot
-} from '../protocol/hero68/rgbProfileLinks';
+import { RgbProfileBar } from './RgbProfileBar';
+import { restoreCustomRgb } from '../keyboard/customRgbModel';
+import { rgbService } from '../protocol/rgbService';
+import { isRgbProfileSlot, type RgbProfileSlot } from '../protocol/hero68/rgbProfileLinks';
 import RhythmSyncEditor from './RhythmSyncEditor';
 import Hero68Preview from './Hero68Preview';
 import { RgbEffectLibraryPanel } from './rgb/RgbEffectLibraryPanel';
@@ -222,6 +220,7 @@ function ActiveRgbSettingsPage({
     onTabChange?.(tab);
   }, [tab, onTabChange]);
   const linkModel = board.protocol === 'bytetech' ? model : undefined;
+  const profileSlot = isRgbProfileSlot(slot) ? slot : undefined;
   const playback = useCustomRgbPlayback(
     value,
     onChange,
@@ -659,6 +658,14 @@ function ActiveRgbSettingsPage({
     XSYD_COLOR_SLOTS.slice(1).some(
       s => s.index === activeColorIndex && colorHex(s.rgb).toLowerCase() === activeHex.toLowerCase()
     );
+  const customLinks = status?.rgbProfileLinks;
+  const customLinked = linkModel ? customLinks?.models[linkModel]?.enabled : false;
+  const customActiveSlot = customLinks?.model === linkModel ? customLinks?.activeSlot : null;
+  const showCustomProfiles = Boolean(linkModel && profileSlot !== undefined && onSelectProfileSlot);
+  const customProfile = () => ({
+    ...value,
+    custom: { ...restoreCustomRgb(value.custom, value), enabled: true }
+  });
   return (
     <RgbWorkspace
       tab={tab}
@@ -672,6 +679,46 @@ function ActiveRgbSettingsPage({
           visible={rhythmMode}
           advancedBindings={advancedBindings}
           onboardProfile={value}
+          linkModel={linkModel}
+          slot={profileSlot}
+          activeSlot={customActiveSlot}
+          profileBusy={busy}
+          onSelectProfileSlot={onSelectProfileSlot}
+        />
+      )}
+      {linkModel && profileSlot !== undefined && (
+        <RgbProfileBar
+          key={linkModel}
+          visible={customMode}
+          mode="custom"
+          links={customLinks}
+          slot={profileSlot}
+          activeSlot={customActiveSlot}
+          linked={customLinked}
+          disabled={
+            busy || playback.busy || playback.syncing || playback.reconnecting || playback.conflict
+          }
+          canSave={customLinks?.activeSlot === profileSlot && customLinks.model === linkModel}
+          onSelect={onSelectProfileSlot}
+          onFollow={enabled =>
+            rgbService.configureProfileLinks({
+              model: linkModel,
+              enabled,
+              initialProfile: enabled ? customProfile() : undefined
+            })
+          }
+          onHotkey={hotkey => rgbService.configureProfileLinks({ hotkey })}
+          onRestoreDraft={showCustomProfiles && playback.backup ? playback.restoreDraft : undefined}
+          onSave={
+            playback.applied
+              ? undefined
+              : () =>
+                  rgbService.configureProfileLinks({
+                    model: linkModel,
+                    slot: profileSlot,
+                    profile: customProfile()
+                  })
+          }
         />
       )}
       <CustomRgbEditor
@@ -682,63 +729,7 @@ function ActiveRgbSettingsPage({
         visible={customMode}
         onSetup={onSetup}
         playback={playback}
-        profileSelector={
-          linkModel &&
-          onSelectProfileSlot && (
-            <div
-              className="rgb-toolbar-profile-picker"
-              role="group"
-              aria-label={tr('Custom RGB profile')}
-            >
-              <span>{tr('Custom RGB profile')}</span>
-              {RGB_PROFILE_SLOTS.map(id => {
-                const linked = status?.rgbProfileLinks?.models[linkModel]?.enabled;
-                const active =
-                  status?.rgbProfileLinks?.model === linkModel &&
-                  status.rgbProfileLinks.activeSlot === id;
-                return (
-                  <button
-                    key={id}
-                    className="secondary-button"
-                    type="button"
-                    aria-pressed={slot === id}
-                    disabled={busy || playback.busy}
-                    onClick={() => onSelectProfileSlot(id)}
-                  >
-                    <span>{tr('Profile {slot}', { slot: id + 1 })}</span>
-                    {linked && <small>{tr('Linked to keyboard P{slot}', { slot: id + 1 })}</small>}
-                    {active && (
-                      <span
-                        className="rgb-profile-marker"
-                        aria-label={tr('Active keyboard profile')}
-                      />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          )
-        }
-        profileControls={
-          linkModel &&
-          isRgbProfileSlot(slot) && (
-            <CustomRgbProfileHotkeyCard
-              key={`${linkModel}:${slot}`}
-              model={linkModel}
-              slot={slot}
-              profile={value}
-              links={status?.rgbProfileLinks}
-              live={playback.applied}
-              disabled={
-                busy ||
-                playback.busy ||
-                playback.syncing ||
-                playback.reconnecting ||
-                playback.conflict
-              }
-            />
-          )
-        }
+        showDraftNotice={!showCustomProfiles}
         savedPresets={savedPresets}
         onSaveRgbPreset={handleSaveRgbPreset}
         onApplySavedPreset={handleApplySavedPreset}

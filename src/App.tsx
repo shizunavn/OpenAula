@@ -376,10 +376,13 @@ function App() {
   ]);
   const deviceConnected = localMode || deviceConnectionState === 'connected';
   const { status: rgbServiceStatus } = useRgbServiceState();
-  const rgbProfileLinks = rgbServiceStatus?.rgbProfileLinks;
+  const rgbProfileLinks =
+    activeRgbTab === 'rhythm'
+      ? rgbServiceStatus?.rhythmProfileLinks
+      : rgbServiceStatus?.rgbProfileLinks;
   const observedRgbSlot =
     activePage === 'rgb' &&
-    activeRgbTab === 'custom' &&
+    activeRgbTab !== 'onboard' &&
     deviceConnected &&
     rgbServiceStatus?.connected &&
     rgbProfileLinks?.model === deviceModel &&

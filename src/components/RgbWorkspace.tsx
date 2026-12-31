@@ -13,23 +13,27 @@ type Tab = 'onboard' | 'custom' | 'rhythm';
 const ToolbarContext = createContext<{
   actions: HTMLElement | null;
   notices: HTMLElement | null;
+  profiles: HTMLElement | null;
 }>({
   actions: null,
-  notices: null
+  notices: null,
+  profiles: null
 });
 
 /** Slots move controls without moving the editor's session or update queue. */
 export function RgbToolbarSlot({
   children,
   visible = true,
-  notice = false
+  notice = false,
+  profile = false
 }: {
   children: ReactNode;
   visible?: boolean;
   notice?: boolean;
+  profile?: boolean;
 }) {
   const hosts = useContext(ToolbarContext);
-  const host = notice ? hosts.notices : hosts.actions;
+  const host = profile ? hosts.profiles : notice ? hosts.notices : hosts.actions;
   return visible && host ? createPortal(children, host) : null;
 }
 type RgbWorkspaceProps = { children: ReactNode } & (
@@ -50,6 +54,7 @@ export function RgbWorkspace(props: RgbWorkspaceProps) {
   const { tr } = useI18n();
   const root = useRef<HTMLDivElement>(null);
   const [actions, setActions] = useState<HTMLDivElement | null>(null);
+  const [profiles, setProfiles] = useState<HTMLDivElement | null>(null);
   const [notices, setNotices] = useState<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
     const header = root.current
@@ -72,7 +77,8 @@ export function RgbWorkspace(props: RgbWorkspaceProps) {
     <ToolbarContext.Provider
       value={{
         actions,
-        notices
+        notices,
+        profiles
       }}
     >
       <div ref={root} className="page settings-page rgb-settings-page page-enter">
@@ -121,6 +127,7 @@ export function RgbWorkspace(props: RgbWorkspaceProps) {
             </span>
             <div className="rgb-toolbar-actions" ref={setActions} />
           </div>
+          <div className="rgb-toolbar-profiles" ref={setProfiles} />
           <div className="rgb-toolbar-notices" ref={setNotices} />
         </div>
         {children}

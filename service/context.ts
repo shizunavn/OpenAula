@@ -14,7 +14,8 @@ import type { GamepadStatus, HallKeyMetric, SharedHallSample } from '../src/prot
 import { HERO84_KEY_POSITIONS } from '../src/protocol/hero68/keyPositions';
 import type { RgbProfile } from '../src/protocol/hero68/rgb';
 import { isRgbToggleHotkey, type RgbProfileSlot } from '../src/protocol/hero68/rgbProfileLinks';
-import { loadRgbProfileBindings } from './rgb/profileLinks';
+import { loadProfileBindings, loadRgbProfileBindings } from './rgb/profileLinks';
+import { validateRhythm } from './rhythm';
 import {
   TachyonLighting,
   validTachyonSnapshot,
@@ -91,12 +92,14 @@ export function createServiceContext(options: ServiceContextOptions) {
 
   let initialProfile: RgbProfile | null = null;
   let initialSavedMode: 'onboard' | 'custom' | 'rhythm' = 'onboard';
+  let initialRhythmReturnMode: 'custom' | 'onboard' = 'onboard';
   let initialMode: 'onboard' | 'custom' | 'rhythm' = 'onboard';
   try {
     const saved = JSON.parse(readFileSync(path.join(stateDir, 'preset.json'), 'utf8'));
     if (saved.profile) {
       initialProfile = normalizeProfile(saved.profile);
     }
+    if (saved.rhythmReturnMode === 'custom' && initialProfile) initialRhythmReturnMode = 'custom';
     initialSavedMode = saved.savedMode ?? saved.mode ?? (saved.enabled ? 'custom' : 'onboard');
     initialMode =
       saved.mode === 'rhythm'
@@ -143,6 +146,8 @@ export function createServiceContext(options: ServiceContextOptions) {
   let initialDefaultProfileUid: string | null = 'onboard-0';
   let initialRgbProfileBindings = loadRgbProfileBindings(undefined);
   let initialRgbToggleHotkey: string | null = null;
+  let initialRhythmToggleHotkey: string | null = null;
+  let initialRhythmProfileBindings = loadProfileBindings(undefined, validateRhythm);
   try {
     const savedProfiles = JSON.parse(readFileSync(path.join(stateDir, 'profiles.json'), 'utf8'));
     if (Array.isArray(savedProfiles.profiles)) {
@@ -164,6 +169,10 @@ export function createServiceContext(options: ServiceContextOptions) {
       initialAutoProfileDebounceMs = normalizeAutoSwitchDebounceMs(savedProfiles.debounceMs);
     }
     initialAutoProfileDwellMs = normalizeAutoSwitchDwellMs(savedProfiles.minDwellMs);
+    initialRhythmProfileBindings = loadProfileBindings(savedProfiles.rhythmProfileBindings, validateRhythm);
+    if (isRgbToggleHotkey(savedProfiles.rhythmToggleHotkey)) {
+      initialRhythmToggleHotkey = savedProfiles.rhythmToggleHotkey;
+    }
     initialRgbProfileBindings = loadRgbProfileBindings(savedProfiles.rgbProfileBindings);
     if (isRgbToggleHotkey(savedProfiles.rgbToggleHotkey)) {
       initialRgbToggleHotkey = savedProfiles.rgbToggleHotkey;
@@ -189,6 +198,11 @@ export function createServiceContext(options: ServiceContextOptions) {
     mode: initialMode,
     savedMode: initialSavedMode,
     rhythmConfig: initialRhythmConfig,
+    globalRhythmConfig: initialRhythmConfig,
+    rhythmReturnMode: initialRhythmReturnMode,
+    rhythmProfileBindings: initialRhythmProfileBindings,
+    rhythmToggleHotkey: initialRhythmToggleHotkey,
+    rhythmHotkeyError: null as string | null,
     connected: false,
     closing: false,
     updating: false,
@@ -350,7 +364,7 @@ export function createServiceContext(options: ServiceContextOptions) {
     },
     persistRhythm() {
       const file = path.join(stateDir, 'rhythm-preset.json');
-      writeFileSync(file + '.tmp', JSON.stringify(ctx.rhythmConfig));
+      writeFileSync(file + '.tmp', JSON.stringify(ctx.globalRhythmConfig));
       renameSync(file + '.tmp', file);
     },
     persist() {
@@ -379,6 +393,7 @@ export function createServiceContext(options: ServiceContextOptions) {
           version: 3,
           mode: ctx.mode,
           savedMode: ctx.savedMode,
+          rhythmReturnMode: ctx.rhythmReturnMode,
           enabled: ctx.mode !== 'onboard',
           profile: ctx.globalCustomProfile,
         }),
@@ -413,6 +428,8 @@ export function createServiceContext(options: ServiceContextOptions) {
           profiles: ctx.autoProfileSwitcher.getProfiles(),
           rgbProfileBindings: ctx.rgbProfileBindings,
           rgbToggleHotkey: ctx.rgbToggleHotkey,
+          rhythmProfileBindings: ctx.rhythmProfileBindings,
+          rhythmToggleHotkey: ctx.rhythmToggleHotkey,
         }),
       );
       renameSync(file + '.tmp', file);

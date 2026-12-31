@@ -140,7 +140,14 @@ per slow client. OS write completion is not firmware ACK or LED readback.
 - `GET /audio/devices`: playback endpoints and applications with an audio session.
 - `POST /rhythm/start`: `{configuration: RhythmConfiguration}` starts a new session.
 - `POST /rhythm/config`: `{configuration, sessionId}` edits the active session.
-- Existing `/stop` returns to onboard. `/start` with an empty body resumes saved RGB.
+- `POST /rhythm/stop` ends Rhythm Sync and resumes Custom RGB if it was playing
+  before Rhythm Sync started. Otherwise it restores onboard lighting. The
+  general `/stop` command restores onboard lighting.
+- On supported HERO keyboards, **Follow keyboard profile** applies the saved
+  Rhythm preset for the actual onboard slot, including switches triggered by
+  linked apps. The Rhythm hotkey uses the same playback priority and works
+  while the Windows background app is running.
+- `/start` with an empty body resumes saved RGB.
 - `/status`: supported modes, side capability, audio state/errors, target/actual
   FPS, frame gaps, dropped/repeated frames, stage durations and latency samples.
 - `/frames`: completed, quantized key colors, audio level, band levels, kick, session and sequence.

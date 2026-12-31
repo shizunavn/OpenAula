@@ -7,7 +7,6 @@ type CustomRgbServiceDetailsProps = {
   xsydConnected: boolean;
   live: boolean;
   synced: boolean;
-  demo: boolean;
   status: ReturnType<typeof useCustomRgbPlayback>['status'];
   onSetup: () => void;
   onRefreshService: () => void;
@@ -18,54 +17,45 @@ export function CustomRgbServiceDetails({
   xsydConnected,
   live,
   synced,
-  demo,
   status,
   onSetup,
   onRefreshService
 }: CustomRgbServiceDetailsProps) {
   const { tr } = useI18n();
   return (
-    <>
-      <details className="service-details">
-        <summary>{tr('Details')}</summary>
-        <div>
-          <p>
-            {isWin68
-              ? `${xsydConnected ? tr('Keyboard connected (WebHID XSYD 0x2A)') : tr('Local preview · connect WIN 68 HE MAX to stream live')} · ${live ? tr('Streaming Custom RGB') : tr('Draft preview')}`
-              : status
-                ? `${status.fps.toFixed(1)} FPS · ${status.connected ? tr('Keyboard connected') : tr('Waiting for keyboard')} · ${synced ? tr('Preview synced') : tr('Local preview or waiting for frames')}`
-                : tr('The background service is not responding.')}
-          </p>
-          {status?.lastError && <p>{status.lastError}</p>}
-          {!isWin68 && (
-            <div className="custom-rgb-actions">
-              <button className="secondary-button" onClick={onSetup}>
-                {tr('Setup / Update')}
-              </button>
-              {status && (
-                <a
-                  className="secondary-button"
-                  href="http://127.0.0.1:16868/"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {tr('Service panel')}
-                </a>
-              )}
-              <button className="secondary-button" onClick={onRefreshService}>
-                {tr('Check again')}
-              </button>
-            </div>
-          )}
-        </div>
-      </details>
-      <p className="rgb-preview-note">
-        {!isWin68 && `${tr('Side lights keep their onboard effect.')} `}
-        {demo
-          ? tr('Demo only changes the preview.')
-          : tr('Custom runs in the background; changes sync automatically.')}
-      </p>
-    </>
+    <details className="service-details rgb-diagnostics">
+      <summary>{tr('Playback details')}</summary>
+      <div>
+        <p>
+          {isWin68
+            ? `${xsydConnected ? tr('Keyboard connected (WebHID XSYD 0x2A)') : tr('Local preview · connect WIN 68 HE MAX to stream live')} · ${live ? tr('Streaming Custom RGB') : tr('Draft preview')}`
+            : status
+              ? `${status.fps.toFixed(1)} FPS · ${status.connected ? tr('Keyboard connected') : tr('Waiting for keyboard')} · ${synced ? tr('Preview synced') : tr('Local preview or waiting for frames')}`
+              : tr('The background service is not responding.')}
+        </p>
+        {status?.lastError && <p>{status.lastError}</p>}
+        {!isWin68 && (
+          <div className="custom-rgb-actions">
+            <button className="secondary-button" onClick={onSetup}>
+              {tr('Setup / Update')}
+            </button>
+            {status && (
+              <a
+                className="secondary-button"
+                href="http://127.0.0.1:16868/"
+                target="_blank"
+                rel="noreferrer"
+              >
+                {tr('Service panel')}
+              </a>
+            )}
+            <button className="secondary-button" onClick={onRefreshService}>
+              {tr('Check again')}
+            </button>
+          </div>
+        )}
+      </div>
+    </details>
   );
 }
 

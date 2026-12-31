@@ -35,13 +35,13 @@ ipc::Output* ipcOutput = nullptr;
 std::atomic<bool> powerSuspended{false};
 std::atomic<HWND> rawInputWindow{nullptr};
 constexpr UINT ConfigureRgbHotkey = WM_APP + 10;
-constexpr int FirstRgbHotkey = 1;
-constexpr int SecondRgbHotkey = 2;
+constexpr UINT ConfigureRhythmHotkey = WM_APP + 11;
 std::atomic<gamepad::Output*> powerGamepad{nullptr};
 
 void emitLine(const std::string& value) {
   auto& queue = ipcOutput->queue;
-  if (value.rfind("key:", 0) == 0 || value.rfind("raw:", 0) == 0 || value == "rgb-hotkey!") {
+  if (value.rfind("key:", 0) == 0 || value.rfind("raw:", 0) == 0 || value == "rgb-hotkey!" ||
+      value == "rhythm-hotkey!") {
     queue.key(value);
     return;
   }
@@ -79,45 +79,58 @@ void emitReport(const Report& report) {
 }
 
 LRESULT CALLBACK rawWindow(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
-  // This window and its shortcuts are owned by the raw input message thread.
-  static int hotkeyId = 0;
-  static UINT hotkeyModifiers = 0;
-  static UINT hotkeyKey = 0;
-  if (message == ConfigureRgbHotkey) {
+  // Keep two registration IDs per shortcut so a failed replacement keeps the old binding.
+  struct Hotkey {
+    int firstId;
+    const char* event;
+    int id = 0;
+    UINT modifiers = 0;
+    UINT key = 0;
+  };
+  static Hotkey hotkeys[] = {{1, "rgb-hotkey!"}, {3, "rhythm-hotkey!"}};
+  if (message == ConfigureRgbHotkey || message == ConfigureRhythmHotkey) {
+    auto& hotkey = hotkeys[message == ConfigureRhythmHotkey ? 1 : 0];
     const auto modifiers = static_cast<UINT>(wparam);
     const auto key = static_cast<UINT>(lparam);
     if (!key) {
-      if (hotkeyId)
-        UnregisterHotKey(window, hotkeyId);
-      hotkeyId = 0;
-      hotkeyKey = 0;
-      hotkeyModifiers = 0;
+      if (hotkey.id)
+        UnregisterHotKey(window, hotkey.id);
+      hotkey.id = 0;
+      hotkey.key = 0;
+      hotkey.modifiers = 0;
       return 1;
     }
-    if (hotkeyKey == key && hotkeyModifiers == modifiers)
+    if (hotkey.key == key && hotkey.modifiers == modifiers)
       return 1;
-    const int next = hotkeyId == FirstRgbHotkey ? SecondRgbHotkey : FirstRgbHotkey;
+    const int next = hotkey.id == hotkey.firstId ? hotkey.firstId + 1 : hotkey.firstId;
     if (!RegisterHotKey(window, next, modifiers, key))
       return 0;
-    if (hotkeyId)
-      UnregisterHotKey(window, hotkeyId);
-    hotkeyId = next;
-    hotkeyModifiers = modifiers;
-    hotkeyKey = key;
+    if (hotkey.id)
+      UnregisterHotKey(window, hotkey.id);
+    hotkey.id = next;
+    hotkey.modifiers = modifiers;
+    hotkey.key = key;
     return 1;
   }
-  if (message == WM_HOTKEY && hotkeyId && wparam == static_cast<WPARAM>(hotkeyId)) {
-    if (!powerSuspended.load() && HIWORD(lparam) == hotkeyKey &&
-        LOWORD(lparam) == (hotkeyModifiers & ~rgb_hotkey::kModNoRepeat)) {
-      emitLine("rgb-hotkey!");
+  if (message == WM_HOTKEY) {
+    for (const auto& hotkey : hotkeys) {
+      if (!hotkey.id || wparam != static_cast<WPARAM>(hotkey.id))
+        continue;
+      if (!powerSuspended.load() && HIWORD(lparam) == hotkey.key &&
+          LOWORD(lparam) == (hotkey.modifiers & ~rgb_hotkey::kModNoRepeat)) {
+        emitLine(hotkey.event);
+      }
+      return 0;
     }
-    return 0;
   }
-  if (message == WM_DESTROY && hotkeyId) {
-    UnregisterHotKey(window, hotkeyId);
-    hotkeyId = 0;
-    hotkeyKey = 0;
-    hotkeyModifiers = 0;
+  if (message == WM_DESTROY) {
+    for (auto& hotkey : hotkeys) {
+      if (hotkey.id)
+        UnregisterHotKey(window, hotkey.id);
+      hotkey.id = 0;
+      hotkey.key = 0;
+      hotkey.modifiers = 0;
+    }
   }
   if (message == WM_POWERBROADCAST) {
     if (wparam == PBT_APMSUSPEND) {
@@ -1470,8 +1483,9 @@ struct BridgeSession {
       emitReport(reply);
       return;
     }
-    if (line.rfind("rgb-hotkey:", 0) == 0) {
-      const auto value = line.substr(11);
+    const bool rhythmHotkey = line.rfind("rhythm-hotkey:", 0) == 0;
+    if (rhythmHotkey || line.rfind("rgb-hotkey:", 0) == 0) {
+      const auto value = line.substr(rhythmHotkey ? 14 : 11);
       const auto binding = rgb_hotkey::parse_binding(value);
       if (!value.empty() && !binding.valid) {
         emitLine("error:Choose a supported key with Ctrl, Alt, Shift or Win.");
@@ -1479,7 +1493,8 @@ struct BridgeSession {
       }
       DWORD_PTR registered = 0;
       const auto window = rawInputWindow.load();
-      if (!window || !SendMessageTimeoutW(window, ConfigureRgbHotkey, binding.modifiers, binding.vk,
+      const UINT message = rhythmHotkey ? ConfigureRhythmHotkey : ConfigureRgbHotkey;
+      if (!window || !SendMessageTimeoutW(window, message, binding.modifiers, binding.vk,
                                           SMTO_ABORTIFHUNG, 300, &registered)) {
         emitLine("error:The Windows hotkey service is unavailable.");
       } else if (!registered) {

@@ -72,8 +72,15 @@ test('service atomically blocks/restores firmware; fast tester streams add no Ha
  assert.equal(status.enabled,true,'background raw input toggleKeybind starts Gamepad')
  await new Promise(r=>setTimeout(r,400))
  await writeFile(path.join(state,'fixture-events.json'),JSON.stringify(['key:01d:1','key:022:1','key:022:0','key:01d:0']))
- for(let i=0;i<30;i++){status=await(await fetch(base+'/gamepad/status')).json();if(!status.enabled)break;await new Promise(r=>setTimeout(r,50))}
+ // The native stop event precedes the asynchronous firmware remap restoration.
+ for(let i=0;i<30;i++){
+  status=await(await fetch(base+'/gamepad/status')).json()
+  if(!status.enabled && !status.keyboardSuppressionActive && !status.firmwareRecoveryPending)break
+  await new Promise(r=>setTimeout(r,50))
+ }
  assert.equal(status.enabled,false,'background raw input toggleKeybind stops Gamepad')
+ assert.equal(status.keyboardSuppressionActive,false)
+ assert.equal(status.firmwareRecoveryPending,false)
  actual=await read();for(const e of journal.entries)assert.equal(actual.remaps[`0:${e.layer}:${e.pos}`],e.value)
  await post('/gamepad/start',{slot:0,configuration:config});service.kill();await new Promise(r=>service.once('exit',r))
  await start();status=await(await fetch(base+'/gamepad/status')).json();assert.equal(status.enabled,false);assert.equal(status.firmwareRecoveryPending,false)

@@ -119,7 +119,7 @@ bridge = new NativeBridge(ctx, __dirname, {
   },
   onGamepadStatusChanged: () => hallController.scheduleHallSync(),
   onCustomTick: () => rgbController.onCustomTick(),
-  onRgbHotkey: () => void rgbController.toggleFromHotkey(),
+  onRgbHotkey: mode => void rgbController.toggleFromHotkey(mode),
   onCustomFrame: payload => rgbController.onCustomFrame(payload),
   onRhythmFrame: payload => rgbController.onNativeFrame(payload),
   onRgbKey: (keyId, pressed) => rgbController.onRgbKey(keyId, pressed),
@@ -166,7 +166,7 @@ const { server } = createServiceServer({
 let timer: ReturnType<typeof setTimeout>;
 let lastForegroundPollAt = 0;
 let lastRgbProfilePollAt = 0;
-let startupHotkeyPending = Boolean(ctx.rgbToggleHotkey);
+let startupHotkeyPending = Boolean(ctx.rgbToggleHotkey || ctx.rhythmToggleHotkey);
 let startupRgbPending = !ctx.tachyon && (ctx.mode === 'custom' || ctx.mode === 'rhythm');
 
 async function loop() {
@@ -183,7 +183,7 @@ async function loop() {
           if (ctx.mode === 'custom') {
             await bridge.startCustom();
           } else if (ctx.mode === 'rhythm') {
-            await bridge.configureRhythm(ctx.rhythmConfig);
+            await rgbController.restoreRhythm();
           }
           await hallController.syncHall();
         });
@@ -305,7 +305,7 @@ server.listen(port, '127.0.0.1', () => {
       startupRgbPending = false;
     }
     if (ctx.mode === 'rhythm') {
-      await bridge.configureRhythm(ctx.rhythmConfig);
+      await rgbController.restoreRhythm();
       startupRgbPending = false;
     }
     await hallController.syncHall();

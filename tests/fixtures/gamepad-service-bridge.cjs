@@ -14,13 +14,14 @@ child.spawn=function(file,...args){
  const command=line=>{
   if(line==='gamepad-status'){emit('gamepad-state:'+JSON.stringify(status()));return}
   if(line==='device-identity'){emit('device-identity:0066006900780074007500720065');return}
-  if(line.startsWith('rgb-hotkey:')){
-   const binding=line.slice(11);
+  if(line.startsWith('rgb-hotkey:')||line.startsWith('rhythm-hotkey:')){
+   const rhythm=line.startsWith('rhythm-hotkey:');
+   const binding=line.slice(rhythm?14:11);
    if(binding==='Ctrl+Alt+F12'){emit('error:Windows could not register this hotkey. Try a different shortcut.');return}
-   saved.rgbHotkey=binding;persist();emit('rgb-hotkey-ready');return
+   saved[rhythm?'rhythmHotkey':'rgbHotkey']=binding;persist();emit('rgb-hotkey-ready');return
   }
   if(line==='custom-start'){saved.customStarts=(saved.customStarts??0)+1;persist();emit('custom-ready');return}
-  if(line.startsWith('rhythm:')){emit('rhythm-ready');return}
+  if(line.startsWith('rhythm:')){saved.rhythmBrightness=Number(line.slice(7).split(';')[2]);persist();emit('rhythm-ready');return}
   const commands={'gamepad-start':'gamepad-ready','gamepad-stop':'gamepad-stopped','gamepad-pause':'gamepad-paused','gamepad-resume':'gamepad-resumed','rhythm-pause':'rhythm-paused','rhythm-resume':'rhythm-resumed','custom-stop':'custom-stopped','rhythm-stop':'rhythm-stopped','close':'closed'};
   if(line==='gamepad-start-paused'){
    const ready=()=>{enabled=true;saved.starts=(saved.starts??0)+1;persist();emit('gamepad-ready')};

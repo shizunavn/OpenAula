@@ -1,5 +1,23 @@
 // RGB Settings, Custom RGB Editor, and Rhythm Sync Editor.
 export const VI_LIGHTING: Record<string, string> = {
+  'Rhythm profile': 'Hồ sơ Rhythm',
+  'Follow profile': 'Theo hồ sơ',
+  'Playback details': 'Chi tiết phát hiệu ứng',
+  Hotkey: 'Phím tắt',
+  'Custom RGB hotkey': 'Phím tắt Custom RGB',
+  'Rhythm Sync hotkey': 'Phím tắt Rhythm Sync',
+  'Set hotkey': 'Gán phím',
+  'Save profile lighting': 'Lưu đèn',
+  'Save to library': 'Lưu vào thư viện',
+  'Stop Rhythm': 'Tắt Rhythm',
+  'Update the Windows background service to use profiles and hotkeys.':
+    'Cập nhật ứng dụng nền Windows để dùng profile và phím tắt.',
+  'This hotkey is already used by the other RGB mode.':
+    'Phím tắt này đã được chế độ RGB kia sử dụng.',
+  'Stop Rhythm Sync before starting Custom RGB.': 'Tắt Rhythm Sync trước khi bật Custom RGB.',
+  'Choose a Windows audio source for this preset.': 'Chọn nguồn âm thanh Windows cho preset này.',
+  'Profile-linked Rhythm Sync requires a HERO keyboard.':
+    'Rhythm Sync theo profile cần bàn phím dòng HERO.',
   'Custom RGB profile': 'Hồ sơ RGB tùy chỉnh',
   'Profile {slot}': 'Hồ sơ {slot}',
   'Linked to keyboard P{slot}': 'Gắn với hồ sơ bàn phím {slot}',

@@ -23,7 +23,7 @@ import type {
 import type { ServiceContext } from '../context';
 import type { NativeFrameTotals } from '../frameTelemetry';
 import { latestSse } from '../latestSse';
-import { nativeRhythmCommand, validateRhythm } from '../rhythm';
+import { nativeRhythmCommand, validateRhythm, type RhythmConfiguration } from '../rhythm';
 import { linkedRgbProfile } from './profileLinks';
 import { normalizeProfile } from './profileNormalizer';
 
@@ -168,7 +168,7 @@ export function createRgbController({
     ctx.lastError = null;
     ctx.hallSamples.clear();
     ctx.frameEncoder.reset();
-    if (bindings()?.enabled) await refreshActiveRgbSlot().catch(() => {});
+    if (followsProfile()) await refreshActiveRgbSlot().catch(() => {});
     ctx.profile = linkedRgbProfile(bindings(), ctx.activeRgbSlot, ctx.globalCustomProfile);
     ctx.engine = ctx.playback.start(ctx.profile, ctx.deviceModel ?? undefined);
     ctx.outputHeld.clear();
@@ -502,7 +502,8 @@ export function createRgbController({
       ctx.tachyonPreviousMode = 'onboard';
       ctx.persistTachyon();
       if (restoreMode === 'rhythm') {
-        const config = validateRhythm(ctx.rhythmConfig);
+        if (ctx.connected && followsProfile()) await refreshActiveRgbSlot().catch(() => {});
+        const config = selectedRhythm();
         nativeRhythmCommand(config);
         if (!ctx.connected) {
           try {
@@ -602,63 +603,111 @@ export function createRgbController({
    * Starts or live-updates native WASAPI Rhythm Sync, enforcing sessionId locks
    * on live edits so stale browser tabs cannot overwrite active audio settings.
    */
-  async function handleRhythmRequest(url: string, input: RhythmRequestInput) {
+  function handleRhythmRequest(url: string, input: RhythmRequestInput) {
+    return exclusive(() => url === '/rhythm/stop' ? stopRhythm() : runRhythmRequest(url, input));
+  }
+
+  async function runRhythmRequest(url: string, input: RhythmRequestInput) {
     const bridge = getBridge();
-    await exclusive(async () => {
-      if (ctx.tachyon) {
-        throw Error('Turn off Tachyon Mode before starting RGB effects.');
+    if (ctx.tachyon) {
+      throw Error('Turn off Tachyon Mode before starting RGB effects.');
+    }
+    const editing = url === '/rhythm/config';
+    if (!ctx.connected && !editing) {
+      try {
+        await connect();
+      } catch (error) {
+        ctx.lastError = String(error);
+        ctx.connected = false;
       }
-      const editing = url === '/rhythm/config';
-      if (editing && (ctx.mode !== 'rhythm' || input.sessionId !== ctx.sessionId)) {
-        throw Error('Stale rhythm editor session; configuration was not applied');
-      }
-      const config = validateRhythm(
-        input.configuration ?? (url === '/start' ? ctx.rhythmConfig : input),
-      );
-      nativeRhythmCommand(config);
-      if (!ctx.connected) {
-        try {
-          await connect();
-        } catch (e) {
-          ctx.lastError = String(e);
-          ctx.connected = false;
-        }
-      }
-      await bridge.configureRhythm(config);
-      ctx.rhythmConfig = config;
-      ctx.mode = 'rhythm';
-      ctx.savedMode = 'rhythm';
-      if (!editing) {
-        ctx.engine?.releaseAll();
-        ctx.outputHeld.clear();
-        ctx.sessionId = randomUUID();
-        ctx.frameSequence = 0;
-        ctx.frames = 0;
-        ctx.packets = 0;
-        ctx.timeouts = 0;
-        ctx.maxGapMs = 0;
-        ctx.droppedFrames = 0;
-        ctx.audioTimestampInvalid = 0;
-        ctx.frameGaps.length = 0;
-        ctx.audioLatencies.length = 0;
-        ctx.captureLatencies.length = 0;
-        ctx.windowFrames = 0;
-        ctx.windowStart = performance.now();
-        ctx.fps = 0;
-        ctx.audioState = 'connecting';
-        ctx.audioError = '';
-      }
-      ctx.persistRhythm();
-      ctx.persist();
-      publishFrame({
-        enabled: true,
-        connected: ctx.connected,
-        mode: 'rhythm',
-        sessionId: ctx.sessionId,
-        sequence: ctx.frameSequence,
+    }
+    if (input.linkModel !== undefined && (!ctx.connected || ctx.deviceModel !== input.linkModel)) {
+      throw Error('The connected keyboard does not match the selected model.');
+    }
+    const linked = rhythmBindings();
+    if (ctx.connected && linked?.enabled) await syncLinkedProfile();
+    if (editing && (ctx.mode !== 'rhythm' || input.sessionId !== ctx.sessionId)) {
+      throw Object.assign(Error('Stale rhythm editor session; configuration was not applied'), {
+        status: 409,
       });
-      await syncHall();
+    }
+    const source = input.configuration ?? (url === '/start' ? undefined : input);
+    const slot = ctx.activeRgbSlot;
+    if (linked?.enabled && source !== undefined &&
+        (slot === null || input.linkModel !== ctx.deviceModel || input.slot !== slot)) {
+      throw Object.assign(Error('Select the active keyboard profile before editing its lighting.'), {
+        status: 409,
+      });
+    }
+    const config = source === undefined ? selectedRhythm() : validateServiceRhythm(source);
+    await bridge.configureRhythm(config);
+    if (source !== undefined) {
+      if (linked?.enabled && slot !== null) {
+        linked.profiles[slot] = config;
+        ctx.profilesSave.schedule();
+      } else {
+        ctx.globalRhythmConfig = config;
+        ctx.persistRhythm();
+      }
+    }
+    if (ctx.mode !== 'rhythm') {
+      ctx.rhythmReturnMode = ctx.mode === 'custom' ? 'custom' : 'onboard';
+    }
+    ctx.rhythmConfig = config;
+    ctx.mode = 'rhythm';
+    ctx.savedMode = 'rhythm';
+    if (!editing) {
+      ctx.engine?.releaseAll();
+      ctx.outputHeld.clear();
+      ctx.sessionId = randomUUID();
+      ctx.frameSequence = 0;
+      ctx.frames = 0;
+      ctx.packets = 0;
+      ctx.timeouts = 0;
+      ctx.maxGapMs = 0;
+      ctx.droppedFrames = 0;
+      ctx.audioTimestampInvalid = 0;
+      ctx.frameGaps.length = 0;
+      ctx.audioLatencies.length = 0;
+      ctx.captureLatencies.length = 0;
+      ctx.windowFrames = 0;
+      ctx.windowStart = performance.now();
+      ctx.fps = 0;
+      ctx.audioState = 'connecting';
+      ctx.audioError = '';
+    }
+    if (!editing) ctx.persist();
+    publishFrame({
+      enabled: true,
+      connected: ctx.connected,
+      mode: 'rhythm',
+      sessionId: ctx.sessionId,
+      sequence: ctx.frameSequence,
     });
+    await syncHall();
+  }
+
+  async function restoreRhythm() {
+    if (!ctx.connected) await connect().catch(() => {});
+    if (ctx.connected && rhythmBindings()?.enabled) await refreshActiveRgbSlot();
+    const config = selectedRhythm();
+    await getBridge().configureRhythm(config);
+    ctx.rhythmConfig = config;
+  }
+
+  async function stopRhythm() {
+    if (ctx.mode !== 'rhythm') return;
+    if (ctx.rhythmReturnMode === 'custom') {
+      if (!ctx.connected) await connect().catch(() => {});
+      if (ctx.connected && followsProfile()) await refreshActiveRgbSlot().catch(() => {});
+      await selectLinkedProfile();
+      if (ctx.profile) {
+        await runRgbModeRequest('/start', {}, true);
+        return;
+      }
+    }
+    ctx.rhythmReturnMode = 'onboard';
+    await stop();
   }
 
   /**
@@ -670,14 +719,18 @@ export function createRgbController({
     return exclusive(() => runRgbModeRequest(url, input));
   }
 
-  async function runRgbModeRequest(url: string, input: RgbModeRequestInput) {
+  async function runRgbModeRequest(url: string, input: RgbModeRequestInput, resumeCustom = false) {
     const bridge = getBridge();
     if (url === '/stop' || (url === '/mode' && input.mode === 'onboard')) {
+      ctx.rhythmReturnMode = 'onboard';
       await stop({ persist: true });
       return;
     }
     if (ctx.tachyon) {
       throw Error('Turn off Tachyon Mode before starting RGB effects.');
+    }
+    if (ctx.mode === 'rhythm' && !resumeCustom && (url === '/start' || url === '/mode')) {
+      throw Object.assign(Error('Stop Rhythm Sync before starting Custom RGB.'), { status: 409 });
     }
     if (url === '/mode' && input.mode !== 'custom') {
       throw Error('Expected onboard or custom mode');
@@ -724,8 +777,17 @@ export function createRgbController({
     const nextProfile = source === undefined ? undefined : normalizeProfile(source);
     if (startsPlayback) {
       if (!nextProfile && !ctx.profile) throw Error('Send a preset first');
-      if (ctx.mode === 'rhythm') await bridge.stopRhythm();
-      await bridge.startCustom();
+      if (ctx.mode === 'rhythm') {
+        await bridge.stopRhythm();
+        try {
+          await bridge.startCustom();
+        } catch (error) {
+          await bridge.configureRhythm(ctx.rhythmConfig).catch(() => {});
+          throw error;
+        }
+      } else {
+        await bridge.startCustom();
+      }
     }
     if (nextProfile) {
       ctx.profile = nextProfile;
@@ -752,6 +814,9 @@ export function createRgbController({
       ctx.globalCustomProfile ??= ctx.profile;
       ctx.mode = 'custom';
       ctx.savedMode = 'custom';
+      ctx.rhythmReturnMode = 'onboard';
+      ctx.audioState = 'stopped';
+      ctx.audioLevel = 0;
       ctx.customFrames.clear();
       ctx.reusedFrames = 0;
       ctx.windowRendered = 0;
@@ -811,26 +876,44 @@ export function createRgbController({
     return ctx.deviceModel ? ctx.rgbProfileBindings[ctx.deviceModel] : undefined;
   }
 
-  function profileLinksStatus(): RgbProfileLinksStatus {
+  function rhythmBindings() {
+    return ctx.deviceModel ? ctx.rhythmProfileBindings[ctx.deviceModel] : undefined;
+  }
+
+  function followsProfile() {
+    return bindings()?.enabled || rhythmBindings()?.enabled;
+  }
+
+  function selectedRhythm() {
+    return linkedRgbProfile(rhythmBindings(), ctx.activeRgbSlot, ctx.globalRhythmConfig);
+  }
+
+  function profileLinksStatus(mode: 'custom' | 'rhythm' = 'custom'): RgbProfileLinksStatus {
+    const rhythm = mode === 'rhythm';
+    const profiles = rhythm ? ctx.rhythmProfileBindings : ctx.rgbProfileBindings;
     return {
       supportsProfileRead: true,
       model: ctx.deviceModel,
       models: Object.fromEntries(
-        Object.entries(ctx.rgbProfileBindings).map(([model, entry]) => [
+        Object.entries(profiles).map(([model, entry]) => [
           model, { enabled: entry.enabled, savedSlots: RGB_PROFILE_SLOTS.filter(slot => entry.profiles[slot]) }
         ]),
       ),
       activeSlot: ctx.connected ? ctx.activeRgbSlot : null,
-      hotkey: ctx.rgbToggleHotkey,
-      hotkeyError: ctx.rgbHotkeyError,
+      hotkey: rhythm ? ctx.rhythmToggleHotkey : ctx.rgbToggleHotkey,
+      hotkeyError: rhythm ? ctx.rhythmHotkeyError : ctx.rgbHotkeyError,
     };
   }
 
   async function refreshActiveRgbSlot() {
-    ctx.activeRgbSlot = null;
-    const { data } = await getBridge().request(readActiveProfile());
-    if (!isRgbProfileSlot(data[0])) throw Error('Keyboard did not report an onboard profile.');
-    ctx.activeRgbSlot = data[0];
+    try {
+      const { data } = await getBridge().request(readActiveProfile());
+      if (!isRgbProfileSlot(data[0])) throw Error('Keyboard did not report an onboard profile.');
+      ctx.activeRgbSlot = data[0];
+    } catch (error) {
+      ctx.activeRgbSlot = null;
+      throw error;
+    }
   }
 
   async function selectLinkedProfile(force = false) {
@@ -860,43 +943,73 @@ export function createRgbController({
     });
   }
 
+  async function applyLinkedRhythm() {
+    const config = selectedRhythm();
+    if (ctx.mode !== 'rhythm' || config === ctx.rhythmConfig) return;
+    await getBridge().configureRhythm(config);
+    if (ctx.rhythmConfig.endpoint !== config.endpoint) {
+      ctx.audioState = 'connecting';
+      ctx.audioError = '';
+      ctx.audioLevel = 0;
+    }
+    ctx.rhythmConfig = config;
+    ctx.sessionId = randomUUID();
+    ctx.frameSequence = 0;
+    publishFrame({
+      enabled: true,
+      connected: ctx.connected,
+      mode: 'rhythm',
+      sessionId: ctx.sessionId,
+      sequence: 0,
+    });
+  }
+
   async function syncLinkedProfile() {
-    if (!ctx.connected || !bindings()?.enabled) return;
+    if (!ctx.connected || !followsProfile()) return;
     const previous = ctx.activeRgbSlot;
     await refreshActiveRgbSlot();
-    if (previous !== ctx.activeRgbSlot) await selectLinkedProfile(true);
+    if (previous !== ctx.activeRgbSlot && bindings()?.enabled) await selectLinkedProfile(true);
+    await applyLinkedRhythm();
   }
 
   function pollProfileLinks() {
-    if (!ctx.connected || !bindings()?.enabled || ctx.tachyon || ctx.configurationBusy ||
-        ctx.updating || ctx.closing || ctx.mode === 'rhythm') return;
-    return exclusive(syncLinkedProfile).catch(() => {
-      // On the next poll a fresh readback is required before using a slot again.
+    if (!ctx.connected || !followsProfile() || ctx.tachyon || ctx.configurationBusy ||
+        ctx.updating || ctx.closing) return;
+    return exclusive(syncLinkedProfile).catch(error => {
       ctx.activeRgbSlot = null;
+      ctx.lastError = error instanceof Error ? error.message : String(error);
     });
+  }
+
+  async function configureHotkey(mode: 'custom' | 'rhythm', hotkey: unknown) {
+    if (hotkey !== null && !isRgbToggleHotkey(hotkey)) {
+      throw Error('Choose a supported key with Ctrl, Alt, Shift or Win.');
+    }
+    const rhythm = mode === 'rhythm';
+    const setting = rhythm ? 'rhythmToggleHotkey' : 'rgbToggleHotkey';
+    const errorSetting = rhythm ? 'rhythmHotkeyError' : 'rgbHotkeyError';
+    const other = rhythm ? ctx.rgbToggleHotkey : ctx.rhythmToggleHotkey;
+    if (hotkey && other && hotkey.split('+').sort().join('+') === other.split('+').sort().join('+')) {
+      throw Error('This hotkey is already used by the other RGB mode.');
+    }
+    const previous = ctx[setting];
+    await getBridge().configureRgbHotkey(hotkey, mode);
+    ctx[setting] = hotkey;
+    try {
+      ctx.persistProfiles();
+    } catch (error) {
+      ctx[setting] = previous;
+      await getBridge().configureRgbHotkey(previous, mode).catch(reason => {
+        ctx[errorSetting] = reason instanceof Error ? reason.message : String(reason);
+      });
+      throw error;
+    }
+    ctx[errorSetting] = null;
   }
 
   function configureProfileLinks(input: Record<string, unknown>) {
     return exclusive(async () => {
-      if (input.hotkey !== undefined) {
-        if (input.hotkey !== null && !isRgbToggleHotkey(input.hotkey)) {
-          throw Error('Choose a supported key with Ctrl, Alt, Shift or Win.');
-        }
-        const previousHotkey = ctx.rgbToggleHotkey;
-        await getBridge().configureRgbHotkey(input.hotkey);
-        ctx.rgbToggleHotkey = input.hotkey;
-        try {
-          ctx.persistProfiles();
-        } catch (error) {
-          ctx.rgbToggleHotkey = previousHotkey;
-          await getBridge().configureRgbHotkey(previousHotkey).catch(reason => {
-            ctx.rgbHotkeyError = reason instanceof Error ? reason.message : String(reason);
-          });
-          throw error;
-        }
-        ctx.rgbHotkeyError = null;
-        return;
-      }
+      if (input.hotkey !== undefined) return configureHotkey('custom', input.hotkey);
 
       const { model, enabled, slot } = input;
       if (!isBoardModelId(model) || getBoard(model).protocol !== 'bytetech') {
@@ -939,28 +1052,90 @@ export function createRgbController({
       }
       if (activeModel && (!next.enabled || ctx.activeRgbSlot !== null) &&
           (typeof enabled === 'boolean' || slot === ctx.activeRgbSlot)) {
-        if (!next.enabled) ctx.activeRgbSlot = null;
+        if (!followsProfile()) ctx.activeRgbSlot = null;
         await selectLinkedProfile(true);
       }
     });
   }
 
+  function configureRhythmLinks(input: Record<string, unknown>) {
+    return exclusive(async () => {
+      if (input.hotkey !== undefined) return configureHotkey('rhythm', input.hotkey);
+      const { model, enabled, slot } = input;
+      if (!isBoardModelId(model) || getBoard(model).protocol !== 'bytetech') {
+        throw Error('Profile-linked Rhythm Sync requires a HERO keyboard.');
+      }
+      const existing = ctx.rhythmProfileBindings[model];
+      const next = { enabled: existing?.enabled ?? false, profiles: { ...existing?.profiles } };
+      if (typeof enabled === 'boolean') {
+        next.enabled = enabled;
+        if (enabled) {
+          const initial = input.configuration === undefined
+            ? ctx.globalRhythmConfig
+            : validateServiceRhythm(input.configuration);
+          for (const linkedSlot of RGB_PROFILE_SLOTS) {
+            next.profiles[linkedSlot] ??= structuredClone(initial);
+          }
+        }
+      } else if (isRgbProfileSlot(slot) && next.enabled) {
+        next.profiles[slot] = validateServiceRhythm(input.configuration);
+      } else {
+        throw Error('Invalid RGB profile setting.');
+      }
+
+      if (!ctx.connected && next.enabled) await connect().catch(() => {});
+      const activeModel = ctx.connected && ctx.deviceModel === model;
+      if (activeModel && next.enabled) await refreshActiveRgbSlot().catch(() => {});
+      ctx.rhythmProfileBindings[model] = next;
+      try {
+        ctx.persistProfiles();
+      } catch (error) {
+        if (existing) ctx.rhythmProfileBindings[model] = existing;
+        else delete ctx.rhythmProfileBindings[model];
+        throw error;
+      }
+      if (activeModel) {
+        if (!followsProfile()) ctx.activeRgbSlot = null;
+        if (!next.enabled || ctx.activeRgbSlot !== null) await applyLinkedRhythm();
+      }
+    });
+  }
+
+  function validateServiceRhythm(input: unknown): RhythmConfiguration {
+    const config = validateRhythm(input);
+    if (config.endpoint.startsWith('web-')) throw Error('Choose a Windows audio source for this preset.');
+    nativeRhythmCommand(config);
+    return config;
+  }
+
   async function restoreRgbHotkey() {
-    if (!ctx.rgbToggleHotkey) return;
-    try {
-      await getBridge().configureRgbHotkey(ctx.rgbToggleHotkey);
-    } catch (error) {
-      ctx.rgbHotkeyError = error instanceof Error ? error.message : String(error);
+    for (const mode of ['custom', 'rhythm'] as const) {
+      const rhythm = mode === 'rhythm';
+      const binding = rhythm ? ctx.rhythmToggleHotkey : ctx.rgbToggleHotkey;
+      if (!binding) continue;
+      try {
+        await getBridge().configureRgbHotkey(binding, mode);
+      } catch (error) {
+        ctx[rhythm ? 'rhythmHotkeyError' : 'rgbHotkeyError'] =
+          error instanceof Error ? error.message : String(error);
+      }
     }
   }
 
-  let toggleInFlight = false;
-  async function toggleFromHotkey() {
-    if (toggleInFlight || !ctx.rgbToggleHotkey) return;
-    toggleInFlight = true;
+  const toggling = new Set<'custom' | 'rhythm'>();
+  async function toggleFromHotkey(mode: 'custom' | 'rhythm') {
+    const rhythm = mode === 'rhythm';
+    if (toggling.has(mode) || !(rhythm ? ctx.rhythmToggleHotkey : ctx.rgbToggleHotkey)) return;
+    toggling.add(mode);
     try {
       await exclusive(async () => {
-        if (ctx.closing || ctx.updating || ctx.configurationBusy || ctx.tachyon || ctx.mode === 'rhythm') return;
+        if (ctx.closing || ctx.updating || ctx.configurationBusy || ctx.tachyon) return;
+        if (rhythm) {
+          if (ctx.mode === 'rhythm') await stopRhythm();
+          else await runRhythmRequest('/start', {});
+          return;
+        }
+        if (ctx.mode === 'rhythm') return;
         if (ctx.mode === 'custom') {
           if (ctx.deviceModel && getBoard(ctx.deviceModel).protocol === 'bytetech') {
             await runRgbModeRequest('/stop', {});
@@ -976,7 +1151,7 @@ export function createRgbController({
     } catch (error) {
       ctx.lastError = error instanceof Error ? error.message : String(error);
     } finally {
-      toggleInFlight = false;
+      toggling.delete(mode);
     }
   }
 
@@ -993,6 +1168,9 @@ export function createRgbController({
     setTachyon,
     profileLinksStatus,
     configureProfileLinks,
+    configureRhythmLinks,
+    selectedRhythm,
+    restoreRhythm,
     pollProfileLinks,
     restoreRgbHotkey,
     toggleFromHotkey,

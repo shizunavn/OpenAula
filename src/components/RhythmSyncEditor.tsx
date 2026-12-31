@@ -11,6 +11,9 @@ import {
 import Hero68Preview from './Hero68Preview';
 import RgbColorPicker from './RgbColorPicker';
 import { RgbPreviewPanel, RgbToolbarSlot } from './RgbWorkspace';
+import { RgbProfileBar } from './RgbProfileBar';
+import type { HeroDeviceModelId } from '../keyboard/registry/types';
+import type { RgbProfileSlot } from '../protocol/hero68/rgbProfileLinks';
 import { UndoRedoButtons, useUndoRedoState } from '../app/components/UndoRedoButtons';
 import {
   defaultRhythm,
@@ -283,12 +286,22 @@ export default function RhythmSyncEditor({
   onSetup,
   visible = true,
   advancedBindings = [],
-  onboardProfile
+  onboardProfile,
+  linkModel,
+  slot,
+  activeSlot,
+  profileBusy,
+  onSelectProfileSlot
 }: {
   onSetup: () => void;
   visible?: boolean;
   advancedBindings?: AdvancedBinding[];
   onboardProfile?: RgbProfile;
+  linkModel?: HeroDeviceModelId;
+  slot?: RgbProfileSlot;
+  activeSlot?: RgbProfileSlot | null;
+  profileBusy?: boolean;
+  onSelectProfileSlot?: (slot: RgbProfileSlot) => void;
 }) {
   const { tr } = useI18n();
   const contextModel = useContext(DeviceModelContext);
@@ -306,6 +319,8 @@ export default function RhythmSyncEditor({
   const [session, setSession] = useState<string | null>(null);
   const action = useRef(0);
   const pendingDraft = useRef(false);
+  const sharedConfig = useRef(config);
+  const [loadedProfile, setLoadedProfile] = useState<string | null>(null);
   const current = useRef(config);
   const queue = useRef<ReturnType<typeof latestUpdates<RhythmConfiguration>> | null>(null);
   current.current = config;
@@ -314,6 +329,12 @@ export default function RhythmSyncEditor({
   const locked = !isWin68 && !demo && (checking || !compatible);
   const serviceLive = Boolean(status?.mode === 'rhythm' && status.enabled);
   const live = serviceLive || xsydLive;
+  const links = status?.rhythmProfileLinks;
+  const linked = Boolean(linkModel && links?.models[linkModel]?.enabled);
+  const serviceSlot = linked && links?.model === linkModel ? links?.activeSlot : null;
+  const profileKey = serviceSlot != null ? `${draftKey}:${linkModel}:${serviceSlot}` : null;
+  const profileReady = !linked || (profileKey !== null && loadedProfile === profileKey);
+  const selectedConfiguration = links?.selectedConfiguration;
   const applied = xsydLive || (!!session && status?.sessionId === session && serviceLive);
   const sideSupported =
     isWin68 ||
@@ -338,13 +359,25 @@ export default function RhythmSyncEditor({
     const validated = validateRhythm(next);
     current.current = validated;
     pendingDraft.current = true;
+    if (profileKey && profileReady) {
+      try {
+        localStorage.setItem(profileKey, JSON.stringify(validated));
+      } catch {}
+    }
     setError(null);
     setConfig(validated);
     if (xsydLive && validated.endpoint === xsydStats.configuration?.endpoint) {
       updateXsydRhythmConfig(validated);
       pendingDraft.current = false;
     }
-    if (compatible && serviceLive && session && !demo && !validated.endpoint.startsWith('web-')) {
+    if (
+      compatible &&
+      serviceLive &&
+      session &&
+      profileReady &&
+      !demo &&
+      !validated.endpoint.startsWith('web-')
+    ) {
       if (!(status?.supportedRhythmModes?.includes(validated.keyMode) ?? true)) {
         setError(tr('Update the background app to use this rhythm mode.'));
         return;
@@ -367,10 +400,61 @@ export default function RhythmSyncEditor({
 
   const rhythmHistory = useUndoRedoState(config, applyRhythmConfiguration, session ?? 'local');
 
+  // A keyboard profile change loads its own draft/preset and discards queued writes for the previous session.
+  useEffect(() => {
+    if (!visible || busy || reconnecting) return;
+    if (linked) {
+      if (profileKey === null || loadedProfile === profileKey || !selectedConfiguration) return;
+      if (loadedProfile === null) sharedConfig.current = current.current;
+      let draft: RhythmConfiguration | undefined;
+      try {
+        const saved = localStorage.getItem(profileKey);
+        if (saved) draft = restoreRhythm(JSON.parse(saved));
+      } catch {}
+      action.current++;
+      queue.current?.close();
+      queue.current = null;
+      pendingDraft.current = Boolean(draft);
+      const next = draft ?? restoreRhythm(selectedConfiguration);
+      current.current = next;
+      setConfig(next);
+      setLoadedProfile(profileKey);
+      setSession(serviceLive ? (status?.sessionId ?? null) : null);
+      setError(null);
+    } else if (loadedProfile !== null) {
+      action.current++;
+      queue.current?.close();
+      queue.current = null;
+      pendingDraft.current = false;
+      setLoadedProfile(null);
+      setSession(null);
+      setConfig(sharedConfig.current);
+    }
+  }, [
+    visible,
+    busy,
+    reconnecting,
+    linked,
+    profileKey,
+    loadedProfile,
+    selectedConfiguration,
+    serviceLive,
+    status?.sessionId
+  ]);
+
+  function clearProfileDraft(key: string | null) {
+    if (key) {
+      try {
+        localStorage.removeItem(key);
+      } catch {}
+    }
+    pendingDraft.current = false;
+  }
+
   // Rejoin the service's current configuration. Merely opening this editor never
   // writes the old local draft or restarts audio capture.
   useEffect(() => {
-    if (busy || demo || reconnecting) {
+    if (busy || demo || reconnecting || !profileReady) {
       return;
     }
     if (
@@ -384,7 +468,7 @@ export default function RhythmSyncEditor({
       queue.current?.close();
       queue.current = null;
       if (pendingDraft.current) {
-        if (session !== null) setSession(null);
+        setSession(linked ? status.sessionId : null);
         return;
       }
       const restored = restoreRhythm(status.rhythmConfiguration);
@@ -400,12 +484,24 @@ export default function RhythmSyncEditor({
       queue.current = null;
       setSession(null);
     }
-  }, [compatible, serviceLive, xsydLive, status, session, busy, demo, reconnecting]);
+  }, [
+    compatible,
+    serviceLive,
+    xsydLive,
+    status,
+    session,
+    busy,
+    demo,
+    reconnecting,
+    linked,
+    profileReady
+  ]);
   useEffect(() => {
+    if (linked || loadedProfile !== null) return;
     try {
       localStorage.setItem(draftKey, JSON.stringify(config));
     } catch {}
-  }, [config]);
+  }, [config, linked, loadedProfile]);
   useEffect(() => {
     let cancelled = false;
     if (compatible) {
@@ -427,7 +523,15 @@ export default function RhythmSyncEditor({
     };
   }, [compatible, status?.rhythmApplicationAudio]);
   useEffect(() => {
-    if (!applied || demo || !serviceLive || !session || !compatible || reconnecting) {
+    if (
+      !applied ||
+      demo ||
+      !serviceLive ||
+      !session ||
+      !compatible ||
+      reconnecting ||
+      !profileReady
+    ) {
       queue.current?.close();
       queue.current = null;
       return;
@@ -448,13 +552,15 @@ export default function RhythmSyncEditor({
           return;
         }
         if (configuration.endpoint.startsWith('web-')) return;
-        const result = await rgbService.rhythmUpdate(configuration, session!);
+        const target =
+          linkModel && serviceSlot != null ? { linkModel, slot: serviceSlot } : undefined;
+        const result = await rgbService.rhythmUpdate(configuration, session, target);
         if (
           !disposed &&
           token === action.current &&
           getRgbServiceState().status?.sessionId === session
         ) {
-          if (current.current === configuration) pendingDraft.current = false;
+          if (current.current === configuration) clearProfileDraft(profileKey);
           publishRgbServiceStatus(result);
         }
       },
@@ -473,7 +579,18 @@ export default function RhythmSyncEditor({
         queue.current = null;
       }
     };
-  }, [applied, compatible, serviceLive, session, demo, reconnecting]);
+  }, [
+    applied,
+    compatible,
+    serviceLive,
+    session,
+    demo,
+    reconnecting,
+    profileKey,
+    profileReady,
+    linkModel,
+    serviceSlot
+  ]);
   useEffect(
     () => () => {
       action.current++;
@@ -488,7 +605,7 @@ export default function RhythmSyncEditor({
     });
   }
   async function apply() {
-    if (busy) {
+    if (busy || !profileReady || profileBusy) {
       return;
     }
     if (!compatible && !browserSource && !isWin68) {
@@ -531,11 +648,13 @@ export default function RhythmSyncEditor({
           const serviceConfig: RhythmConfiguration = isWin68
             ? { ...current.current, sideMode: 500 }
             : current.current;
-          const result = await rgbService.rhythmStart(serviceConfig);
+          const target =
+            linkModel && serviceSlot != null ? { linkModel, slot: serviceSlot } : undefined;
+          const result = await rgbService.rhythmStart(serviceConfig, target);
           if (token === action.current) {
             publishRgbServiceStatus(result);
             setSession(result.sessionId ?? null);
-            pendingDraft.current = false;
+            clearProfileDraft(profileKey);
             if (result.connected && !isWin68 && !xsydDeviceManager.connected) {
               await hero68DeviceManager.connectViaService();
             }
@@ -568,8 +687,8 @@ export default function RhythmSyncEditor({
       if (xsydLive) {
         await stopXsydRhythm(onboardProfile);
       }
-      if (status?.enabled) {
-        const result = await rgbService.stop();
+      if (serviceLive) {
+        const result = links ? await rgbService.rhythmStop() : await rgbService.stop();
         if (token === action.current) {
           publishRgbServiceStatus(result);
         }
@@ -631,24 +750,69 @@ export default function RhythmSyncEditor({
             type="button"
             className="apply-button"
             onClick={() => void apply()}
-            disabled={busy || (!isWin68 && checking) || locked || !sideSupported || !keySupported}
+            disabled={
+              busy ||
+              profileBusy ||
+              !profileReady ||
+              (!isWin68 && checking) ||
+              locked ||
+              !sideSupported ||
+              !keySupported
+            }
           >
             <Play size={15} />
             {busy ? tr('Working…') : tr('Start Rhythm')}
           </button>
         )}
-        {(status?.enabled || xsydLive) && (
+        {live && (
           <button
             type="button"
             className="secondary-button"
-            title={tr('Return to onboard')}
             disabled={busy}
             onClick={() => void stop()}
           >
-            <Square size={14} /> {tr('Back to onboard')}
+            <Square size={14} /> {tr('Stop Rhythm')}
           </button>
         )}
       </RgbToolbarSlot>
+      {(linkModel || (links && !browserSource)) && (
+        <RgbProfileBar
+          key={linkModel ?? 'rhythm'}
+          visible={visible}
+          mode="rhythm"
+          links={links}
+          disabled={busy || profileBusy || reconnecting || demo}
+          slot={linked ? (serviceSlot ?? slot) : slot}
+          activeSlot={serviceSlot ?? activeSlot}
+          linked={linked}
+          onSelect={linkModel ? onSelectProfileSlot : undefined}
+          onFollow={
+            linkModel
+              ? enabled =>
+                  rgbService.configureRhythmLinks({
+                    model: linkModel,
+                    enabled,
+                    configuration: enabled ? current.current : undefined
+                  })
+              : undefined
+          }
+          onHotkey={hotkey => rgbService.configureRhythmLinks({ hotkey })}
+          canSave={profileReady && sideSupported && keySupported}
+          onSave={
+            !serviceLive && linkModel && serviceSlot != null
+              ? async () => {
+                  const result = await rgbService.configureRhythmLinks({
+                    model: linkModel,
+                    slot: serviceSlot,
+                    configuration: current.current
+                  });
+                  clearProfileDraft(profileKey);
+                  return result;
+                }
+              : undefined
+          }
+        />
+      )}
       <RgbToolbarSlot visible={visible} notice>
         {serviceLive && status?.configurationBusy && (
           <p className="rgb-inline-note" role="status">
@@ -703,7 +867,7 @@ export default function RhythmSyncEditor({
       </RgbToolbarSlot>
       <section
         className={`rhythm-editor custom-rgb-content${locked ? ' is-locked' : ''}`}
-        inert={locked}
+        inert={locked || !profileReady || profileBusy}
         aria-label="Rhythm Sync"
       >
         <RhythmPreview

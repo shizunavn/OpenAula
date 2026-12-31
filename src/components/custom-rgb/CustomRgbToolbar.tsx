@@ -1,5 +1,4 @@
 import { Play, Save, Square } from 'lucide-react';
-import type { ReactNode } from 'react';
 import { RgbToolbarSlot } from '../RgbWorkspace';
 import { UndoRedoButtons } from '../../app/components/UndoRedoButtons';
 import { useI18n } from '../../i18n';
@@ -22,7 +21,7 @@ type CustomRgbToolbarProps = {
   onStartCustom: () => void;
   onSaveRgbPreset?: () => void;
   savedNotice?: string | null;
-  profileSelector?: ReactNode;
+  showDraftNotice: boolean;
 };
 
 export function CustomRgbToolbar({
@@ -42,10 +41,11 @@ export function CustomRgbToolbar({
   onStartCustom,
   onSaveRgbPreset,
   savedNotice,
-  profileSelector
+  showDraftNotice
 }: CustomRgbToolbarProps) {
   const { tr } = useI18n();
   const { status, checking, applied, updateRequired } = playback;
+  const rhythmPlaying = status?.mode === 'rhythm' && status.enabled;
   return (
     <>
       <RgbToolbarSlot visible={visible}>
@@ -84,7 +84,13 @@ export function CustomRgbToolbar({
         {!applied && (
           <button
             className="apply-button"
-            disabled={disabled || directWritable === false || (!isWin68 && (checking || locked))}
+            disabled={
+              disabled ||
+              rhythmPlaying ||
+              directWritable === false ||
+              (!isWin68 && (checking || locked))
+            }
+            title={rhythmPlaying ? tr('Stop Rhythm Sync before starting Custom RGB.') : undefined}
             onClick={onStartCustom}
           >
             <Play size={15} />
@@ -113,27 +119,22 @@ export function CustomRgbToolbar({
             disabled={disabled}
             onClick={onSaveRgbPreset}
           >
-            <Save size={15} /> {savedNotice ?? tr('Save RGB preset')}
+            <Save size={15} /> {savedNotice ?? tr('Save to library')}
           </button>
         )}
       </RgbToolbarSlot>
       <RgbToolbarSlot visible={visible} notice>
-        {(profileSelector || playback.backup) && (
-          <div className="rgb-toolbar-profile-row">
-            {profileSelector}
-            {playback.backup && (
-              <div className="rgb-draft-recovery">
-                {!profileSelector && <span>{tr('Your previous draft is available.')}</span>}
-                <button
-                  type="button"
-                  className="secondary-button"
-                  disabled={disabled}
-                  onClick={playback.restoreDraft}
-                >
-                  {tr('Restore draft')}
-                </button>
-              </div>
-            )}
+        {showDraftNotice && playback.backup && (
+          <div className="rgb-draft-recovery">
+            <span>{tr('Your previous draft is available.')}</span>
+            <button
+              type="button"
+              className="secondary-button"
+              disabled={disabled}
+              onClick={playback.restoreDraft}
+            >
+              {tr('Restore draft')}
+            </button>
           </div>
         )}
         {(playback.error || previewError) && (

@@ -8,6 +8,7 @@ import type { HeroDeviceModelId } from '../keyboard/registry/types';
 export type RgbServiceStatus = {
   supportsWin60Se?: boolean;
   rgbProfileLinks?: RgbProfileLinksStatus;
+  rhythmProfileLinks?: RgbProfileLinksStatus & { selectedConfiguration: RhythmConfiguration };
   deviceModel?: HeroDeviceModelId;
   supportsFullUpdate?: boolean;
   coreVersion?: string;
@@ -171,15 +172,17 @@ export const rgbService = {
     request('/tachyon', {
       enabled
     }),
-  rhythmStart: (configuration: RhythmConfiguration) =>
-    request('/rhythm/start', {
-      configuration
-    }),
-  rhythmUpdate: (configuration: RhythmConfiguration, sessionId: string) =>
-    request('/rhythm/config', {
-      configuration,
-      sessionId
-    }),
+  rhythmStart: (configuration: RhythmConfiguration, target?: RgbEditTarget) =>
+    request('/rhythm/start', { configuration, ...target }),
+  rhythmStop: () => request('/rhythm/stop', {}),
+  configureRhythmLinks: (
+    settings:
+      | { model: HeroDeviceModelId; enabled: boolean; configuration?: RhythmConfiguration }
+      | { model: HeroDeviceModelId; slot: RgbProfileSlot; configuration: RhythmConfiguration }
+      | { hotkey: string | null }
+  ) => request('/rhythm/profile-links', settings),
+  rhythmUpdate: (configuration: RhythmConfiguration, sessionId: string, target?: RgbEditTarget) =>
+    request('/rhythm/config', { configuration, sessionId, ...target }),
   async audioDevices(): Promise<AudioEndpoint[]> {
     const response = await fetchLocalService(endpoint + '/audio/devices', {}, 5000);
     const result = await response.json();

@@ -73,8 +73,7 @@ type Props = {
   onDeleteSavedPreset?: (id: string) => void;
   savedNotice?: string | null;
   slot?: number;
-  profileControls?: React.ReactNode;
-  profileSelector?: React.ReactNode;
+  showDraftNotice?: boolean;
   canUndo?: boolean;
   canRedo?: boolean;
   onUndo?: () => void;
@@ -96,8 +95,7 @@ export default function CustomRgbEditor({
   onDeleteSavedPreset,
   savedNotice,
   slot = 1,
-  profileControls,
-  profileSelector,
+  showDraftNotice = true,
   canUndo = false,
   canRedo = false,
   onUndo,
@@ -743,7 +741,7 @@ export default function CustomRgbEditor({
         }
         onSaveRgbPreset={onSaveRgbPreset}
         savedNotice={savedNotice}
-        profileSelector={profileSelector}
+        showDraftNotice={showDraftNotice}
       />
       <div className={`custom-rgb-content ${locked ? 'is-locked' : ''}`} inert={locked}>
         <CustomRgbPreviewSection
@@ -987,13 +985,11 @@ export default function CustomRgbEditor({
             xsydConnected={xsydConnected}
             live={live}
             synced={synced}
-            demo={demo}
             status={status}
             onSetup={onSetup}
             onRefreshService={() => void refreshRgbService()}
           />
         </section>
-        {profileControls}
       </div>
       {locked && (
         <CustomRgbLockOverlay

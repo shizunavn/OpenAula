@@ -137,6 +137,9 @@ export function createServiceServer({
       gamepad: gamepadController.gamepadStatus(),
       autoProfile: ctx.autoProfileSwitcher.getTelemetry(),
       rgbProfileLinks: rgbController.profileLinksStatus(),
+      rhythmProfileLinks: { ...rgbController.profileLinksStatus('rhythm'),
+        selectedConfiguration: rgbController.selectedRhythm(),
+      },
       sharedHall: true,
       supportsWin60Se: true,
       cpuPercent: ctx.cpuPercent,
@@ -430,6 +433,8 @@ export function createServiceServer({
         '/preset',
         '/rhythm/start',
         '/rhythm/config',
+        '/rhythm/stop',
+        '/rhythm/profile-links',
         '/shutdown',
         '/updates/apply',
         '/updates/tray-check',
@@ -583,6 +588,7 @@ export function createServiceServer({
       if (
         req.url === '/rhythm/start' ||
         req.url === '/rhythm/config' ||
+        req.url === '/rhythm/stop' ||
         (req.url === '/start' && !Object.keys(input).length && ctx.savedMode === 'rhythm')
       ) {
         await rgbController.handleRhythmRequest(req.url, input);
@@ -593,6 +599,12 @@ export function createServiceServer({
       if (req.url === '/device/request' || req.url === '/device/batch') {
         const responsePayload = await handleDeviceRequests(req.url, input);
         json(200, responsePayload);
+        return;
+      }
+
+      if (req.url === '/rhythm/profile-links') {
+        await rgbController.configureRhythmLinks(input);
+        json(200, status());
         return;
       }
 

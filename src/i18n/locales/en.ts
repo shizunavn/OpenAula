@@ -1,5 +1,24 @@
 // English baseline dictionary for Profile UI & Auto-Profile strings
 export const EN_PROFILES_AND_SERVICE: Readonly<Record<string, string>> = {
+  'Rhythm profile': 'Rhythm profile',
+  'Follow profile': 'Follow profile',
+  'Playback details': 'Playback details',
+  Hotkey: 'Hotkey',
+  'Custom RGB hotkey': 'Custom RGB hotkey',
+  'Rhythm Sync hotkey': 'Rhythm Sync hotkey',
+  'Set hotkey': 'Set hotkey',
+  'Save profile lighting': 'Save profile lighting',
+  'Save to library': 'Save to library',
+  'Stop Rhythm': 'Stop Rhythm',
+  'Update the Windows background service to use profiles and hotkeys.':
+    'Update the Windows background service to use profiles and hotkeys.',
+  'This hotkey is already used by the other RGB mode.':
+    'This hotkey is already used by the other RGB mode.',
+  'Stop Rhythm Sync before starting Custom RGB.': 'Stop Rhythm Sync before starting Custom RGB.',
+  'Choose a Windows audio source for this preset.':
+    'Choose a Windows audio source for this preset.',
+  'Profile-linked Rhythm Sync requires a HERO keyboard.':
+    'Profile-linked Rhythm Sync requires a HERO keyboard.',
   'Custom RGB profile': 'Custom RGB profile',
   'Profile {slot}': 'Profile {slot}',
   'Linked to keyboard P{slot}': 'Linked to keyboard P{slot}',
